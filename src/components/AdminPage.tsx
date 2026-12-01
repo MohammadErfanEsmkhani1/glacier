@@ -5,6 +5,8 @@ import { applyPalette, defaultCopy, defaultSeo, getPalette, type PageSeo, type P
 
 type AdminTab = 'catalogue' | 'downloads' | 'content' | 'seo' | 'appearance'
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
+type DownloadVersion = 'subbed' | 'dubbed'
+const downloadVersions: DownloadVersion[] = ['subbed', 'dubbed']
 const downloadQualities: DownloadQuality[] = ['360p', '480p', '720p', '1080p']
 type Draft = Omit<CatalogTitle, 'id'> & { id?: string }
 const emptyDraft: Draft = { title: '', kind: 'movie', year: new Date().getFullYear(), genre: '', description: '', poster_url: null, featured: false }
@@ -14,9 +16,12 @@ const sectionLabels: Record<string, string> = { homeHero: 'Home hero', recommend
 export default function AdminPage() {
   const [tab, setTab] = useState<AdminTab>('catalogue')
   const [titles, setTitles] = useState<CatalogTitle[]>([])
-  const [downloadLinks, setDownloadLinks] = useState<Record<string, Partial<Record<DownloadQuality, string>>>>({})
+  const [downloadLinks, setDownloadLinks] = useState<Record<string, Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>>>>({})
   const [downloadTitleId, setDownloadTitleId] = useState('')
-  const [downloadDraft, setDownloadDraft] = useState<Record<DownloadQuality, string>>({ '360p': '', '480p': '', '720p': '', '1080p': '' })
+  const [downloadDraft, setDownloadDraft] = useState<Record<DownloadVersion, Record<DownloadQuality, string>>>({
+    subbed: { '360p': '', '480p': '', '720p': '', '1080p': '' },
+    dubbed: { '360p': '', '480p': '', '720p': '', '1080p': '' },
+  })
   const [draft, setDraft] = useState<Draft>(emptyDraft)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [copy, setCopy] = useState<Record<string, SiteCopy>>(defaultCopy)
@@ -40,7 +45,7 @@ export default function AdminPage() {
         supabase.from('site_sections').select('section_key,title,description'),
         supabase.from('site_pages').select('slug,seo_title,seo_description'),
         supabase.from('site_settings').select('palette').eq('id', true).maybeSingle(),
-        supabase.from('title_download_links').select('title_id,quality,url'),
+        supabase.from('title_download_links').select('title_id,version,quality,url'),
       ])
       const failure = catalogResult.error || sectionResult.error || pageResult.error || settingsResult.error || downloadResult.error
       if (failure) {
@@ -49,12 +54,14 @@ export default function AdminPage() {
       }
       const loadedTitles = (catalogResult.data ?? []).map((item) => ({ id: item.id, slug: item.slug, title: item.title, kind: item.kind, year: item.release_year ?? 0, genre: item.genre, description: item.description, poster_url: item.poster_url, featured: item.featured }))
       setTitles(loadedTitles)
-      const linksByTitle: Record<string, Partial<Record<DownloadQuality, string>>> = {}
+      const linksByTitle: Record<string, Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>>> = {}
       for (const row of downloadResult.data ?? []) {
         const quality = row.quality as DownloadQuality
-        if (downloadQualities.includes(quality)) {
+        const version = row.version as DownloadVersion
+        if (downloadQualities.includes(quality) && downloadVersions.includes(version)) {
           linksByTitle[row.title_id] ??= {}
-          linksByTitle[row.title_id][quality] = row.url
+          linksByTitle[row.title_id][version] ??= {}
+          linksByTitle[row.title_id][version]![quality] = row.url
         }
       }
       setDownloadLinks(linksByTitle)
@@ -128,7 +135,12 @@ export default function AdminPage() {
 
   useEffect(() => {
     const links = downloadLinks[downloadTitleId] ?? {}
-    setDownloadDraft({ '360p': links['360p'] ?? '', '480p': links['480p'] ?? '', '720p': links['720p'] ?? '', '1080p': links['1080p'] ?? '' })
+    const subbed = links.subbed ?? {}
+    const dubbed = links.dubbed ?? {}
+    setDownloadDraft({
+      subbed: { '360p': subbed['360p'] ?? '', '480p': subbed['480p'] ?? '', '720p': subbed['720p'] ?? '', '1080p': subbed['1080p'] ?? '' },
+      dubbed: { '360p': dubbed['360p'] ?? '', '480p': dubbed['480p'] ?? '', '720p': dubbed['720p'] ?? '', '1080p': dubbed['1080p'] ?? '' },
+    })
   }, [downloadTitleId, downloadLinks])
 
   const saveDownloadLinks = async () => {
@@ -136,28 +148,38 @@ export default function AdminPage() {
     setSavingDownloadLinks(true)
     setNotice('')
     try {
-      const rows = downloadQualities.flatMap((quality) => {
-        const url = downloadDraft[quality].trim()
-        return url ? [{ title_id: downloadTitleId, quality, url }] : []
-      })
+      const rows = downloadVersions.flatMap((version) => downloadQualities.flatMap((quality) => {
+        const url = downloadDraft[version][quality].trim()
+        return url ? [{ title_id: downloadTitleId, version, quality, url }] : []
+      }))
       const { error: saveError } = rows.length
-        ? await supabase.from('title_download_links').upsert(rows, { onConflict: 'title_id,quality' })
+        ? await supabase.from('title_download_links').upsert(rows, { onConflict: 'title_id,version,quality' })
         : { error: null }
       if (saveError) {
         setNotice('Could not save download links: ' + saveError.message)
         return
       }
-      for (const quality of downloadQualities) {
-        if (downloadDraft[quality].trim()) continue
-        const { error } = await supabase.from('title_download_links').delete().eq('title_id', downloadTitleId).eq('quality', quality)
-        if (error) {
-          setNotice('Some links could not be cleared: ' + error.message)
-          await loadData()
-          return
+      for (const version of downloadVersions) {
+        for (const quality of downloadQualities) {
+          if (downloadDraft[version][quality].trim()) continue
+          const { error } = await supabase.from('title_download_links')
+            .delete()
+            .eq('title_id', downloadTitleId)
+            .eq('version', version)
+            .eq('quality', quality)
+          if (error) {
+            setNotice('Some links could not be cleared: ' + error.message)
+            await loadData()
+            return
+          }
         }
       }
-      setDownloadLinks((current) => ({ ...current, [downloadTitleId]: Object.fromEntries(rows.map((row) => [row.quality, row.url])) }))
-      setNotice('Download links saved for this title.')
+      const nextVersions: Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>> = {
+        subbed: Object.fromEntries(rows.filter((row) => row.version === 'subbed').map((row) => [row.quality, row.url])),
+        dubbed: Object.fromEntries(rows.filter((row) => row.version === 'dubbed').map((row) => [row.quality, row.url])),
+      }
+      setDownloadLinks((current) => ({ ...current, [downloadTitleId]: nextVersions }))
+      setNotice('Subbed and dubbed download links saved for this title.')
     } catch (error) {
       setNotice('Could not save download links: ' + (error instanceof Error ? error.message : 'Please try again.'))
     } finally {
@@ -230,7 +252,7 @@ export default function AdminPage() {
             {titles.length === 0 && <p className="rounded-xl border border-dashed border-[var(--line)] p-8 text-center text-sm text-[var(--muted)]">Your catalogue is empty. Add a title to begin.</p>}</div>
           </div>
         </section>}
-        {tab === 'downloads' && <section className="admin-panel mt-7"><h2 className="font-serif text-2xl text-[var(--text)]">Title download links</h2><p className="mt-2 text-sm text-[var(--muted)]">Add a URL for each available quality. Leave a field empty to hide that quality on the title page.</p>{titles.length === 0 ? <p className="mt-5 text-sm text-[var(--muted)]">Add a title to the catalogue first.</p> : <><label className="admin-label mt-6">Choose title<select value={downloadTitleId} onChange={(e) => setDownloadTitleId(e.target.value)} className="admin-field">{sortedTitles.map((item) => <option key={item.id} value={item.id}>{item.title} ({item.year})</option>)}</select></label><div className="mt-6 grid gap-4 sm:grid-cols-2">{downloadQualities.map((quality) => <label key={quality} className="admin-label">{quality} download URL<input type="url" value={downloadDraft[quality]} onChange={(e) => setDownloadDraft((current) => ({ ...current, [quality]: e.target.value }))} className="admin-field" placeholder="https://..." /></label>)}</div><div className="mt-6 flex flex-wrap items-center gap-3"><button disabled={savingDownloadLinks || !downloadTitleId} type="button" onClick={() => void saveDownloadLinks()} className="admin-primary">{savingDownloadLinks ? 'Saving…' : 'Save download links'}</button><span className="text-xs text-[var(--muted)]">Only non-empty links appear to visitors.</span></div></>}</section>}
+        {tab === 'downloads' && <section className="admin-panel mt-7"><h2 className="font-serif text-2xl text-[var(--text)]">Title download links</h2><p className="mt-2 text-sm text-[var(--muted)]">Add separate URLs for subtitled and Persian-dubbed versions. Leave a field empty to hide that quality on the title page.</p>{titles.length === 0 ? <p className="mt-5 text-sm text-[var(--muted)]">Add a title to the catalogue first.</p> : <><label className="admin-label mt-6">Choose title<select value={downloadTitleId} onChange={(e) => setDownloadTitleId(e.target.value)} className="admin-field">{sortedTitles.map((item) => <option key={item.id} value={item.id}>{item.title} ({item.year})</option>)}</select></label><div className="mt-6 grid gap-6 md:grid-cols-2">{downloadVersions.map((version) => <div key={version} className="rounded-xl border border-[var(--line)] p-4"><h3 className="font-serif text-xl text-[var(--text)]">{version === 'subbed' ? 'Subtitled' : 'Dubbed'}</h3><p className="mt-2 text-sm text-[var(--muted)]">{version === 'subbed' ? 'Movie with Persian subtitles' : 'Movie dubbed in Persian'}</p><div className="mt-4 space-y-3">{downloadQualities.map((quality) => <label key={quality} className="admin-label">{quality} download URL<input type="url" value={downloadDraft[version][quality]} onChange={(e) => setDownloadDraft((current) => ({ ...current, [version]: { ...current[version], [quality]: e.target.value } }))} className="admin-field" placeholder="https://..." /></label>)}</div></div>)}</div><div className="mt-6 flex flex-wrap items-center gap-3"><button disabled={savingDownloadLinks || !downloadTitleId} type="button" onClick={() => void saveDownloadLinks()} className="admin-primary">{savingDownloadLinks ? 'Saving…' : 'Save download links'}</button><span className="text-xs text-[var(--muted)]">Only non-empty links appear to visitors.</span></div></>}</section>}
         {tab === 'content' && <section className="admin-panel mt-7"><h2 className="font-serif text-2xl text-[var(--text)]">Edit section titles and descriptions</h2><p className="mt-2 text-sm text-[var(--muted)]">Changes are saved to the shared database.</p><div className="mt-6 grid gap-5 md:grid-cols-2">{Object.entries(sectionLabels).map(([key,label]) => <div key={key} className="rounded-xl border border-[var(--line)] p-4"><p className="mb-3 text-xs font-semibold uppercase tracking-wider text-[var(--accent)]">{label}</p><label className="admin-label">Title<input value={copy[key]?.title ?? ''} onChange={(e) => setCopy((c) => ({...c,[key]:{...(c[key] ?? {title:'',description:''}),title:e.target.value}}))} className="admin-field" /></label><label className="admin-label mt-3">Description<textarea rows={3} value={copy[key]?.description ?? ''} onChange={(e) => setCopy((c) => ({...c,[key]:{...(c[key] ?? {title:'',description:''}),description:e.target.value}}))} className="admin-field" /></label></div>)}</div><button disabled={busy} type="button" onClick={() => void saveCopy()} className="admin-primary mt-6">{busy ? 'Saving…' : 'Save section content'}</button></section>}
         {tab === 'seo' && <section className="admin-panel mt-7"><h2 className="font-serif text-2xl text-[var(--text)]">Search engine settings</h2><p className="mt-2 text-sm text-[var(--muted)]">Set the browser title and search description for every page.</p><div className="mt-6 space-y-4">{Object.entries(pageLabels).map(([key,label]) => <div key={key} className="grid gap-3 rounded-xl border border-[var(--line)] p-4 md:grid-cols-[140px_1fr]"><p className="pt-2 text-sm font-medium text-[var(--text)]">{label}</p><div className="space-y-3"><label className="admin-label">SEO title<input value={seo[key]?.title ?? ''} onChange={(e) => setSeo((c) => ({...c,[key]:{...(c[key] ?? {title:'',description:''}),title:e.target.value}}))} className="admin-field" /></label><label className="admin-label">SEO description<textarea rows={2} value={seo[key]?.description ?? ''} onChange={(e) => setSeo((c) => ({...c,[key]:{...(c[key] ?? {title:'',description:''}),description:e.target.value}}))} className="admin-field" /></label></div></div>)}</div><button disabled={busy} type="button" onClick={() => void saveSeo()} className="admin-primary mt-6">{busy ? 'Saving…' : 'Save SEO settings'}</button></section>}
         {tab === 'appearance' && <section className="admin-panel mt-7"><h2 className="font-serif text-2xl text-[var(--text)]">Website colour palette</h2><p className="mt-2 text-sm text-[var(--muted)]">Choose one of three palettes. The header switch separately controls light and dark appearance.</p><div className="mt-6 grid gap-4 md:grid-cols-3">{([{id:'glacier',name:'Glacier',base:'#0b1626',surface:'#142b3b',accent:'#a28dff',description:'Midnight navy and violet'},{id:'aurora',name:'Aurora',base:'#101d2a',surface:'#1b3b43',accent:'#78d8ce',description:'Deep teal and icy mint'},{id:'ember',name:'Ember',base:'#211923',surface:'#3b2936',accent:'#f1bf79',description:'Plum and warm gold'}] as const).map((item) => <button key={item.id} type="button" onClick={() => void selectPalette(item.id)} aria-pressed={palette === item.id} className={palette === item.id ? 'palette-card is-selected' : 'palette-card'}><div className="flex gap-2"><span className="h-9 flex-1 rounded-lg" style={{background:item.base}}/><span className="h-9 flex-1 rounded-lg" style={{background:item.surface}}/><span className="h-9 w-9 rounded-lg" style={{background:item.accent}}/></div><p className="mt-4 font-semibold text-[var(--text)]">{item.name}</p><p className="mt-1 text-xs text-[var(--muted)]">{item.description}</p>{palette === item.id && <p className="mt-3 text-xs font-semibold text-[var(--accent)]">Currently selected</p>}</button>)}</div></section>}
