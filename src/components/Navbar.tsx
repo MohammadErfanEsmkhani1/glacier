@@ -121,8 +121,7 @@ export default function Navbar({ mode, onToggleMode }: NavbarProps) {
   }
 
   return (
-    <>
-      <header data-preloader-pending={sessionReady ? undefined : 'true'} className="appearance-header fixed left-4 right-4 top-5 z-50 flex items-center justify-between gap-2">
+    <header data-preloader-pending={sessionReady ? undefined : 'true'} className="glacier-homebar">
         <a href={signedIn ? '/account' : '/register'} className="account-header-link">
           <span>{signedIn ? 'Your Account' : 'Sign in / Create account ↗'}</span>
           <svg className="account-header-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -134,14 +133,12 @@ export default function Navbar({ mode, onToggleMode }: NavbarProps) {
           <span className="text-xs font-medium">Dark/Light mode</span>
           <span className={mode === 'light' ? 'theme-track is-on' : 'theme-track'} aria-hidden="true"><span /></span>
         </button>
-      </header>
-      <div className="pointer-events-none fixed left-0 right-0 top-5 z-50 flex justify-center px-4">
       <motion.nav
         aria-label="Primary navigation"
         initial={{ opacity: 0, y: -14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: 'easeOut' }}
-        className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/[0.075] px-2.5 py-1.5 shadow-[0_12px_44px_rgba(0,0,0,.4),inset_0_1px_0_rgba(255,255,255,.16)] backdrop-blur-[22px]"
+        className="glacier-homebar-nav inline-flex items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/[0.075] px-2.5 py-1.5 shadow-[0_12px_44px_rgba(0,0,0,.4),inset_0_1px_0_rgba(255,255,255,.16)] backdrop-blur-[22px]"
       >
         {items.map(({ key, label, Icon }) => {
           const isActive = active === key
@@ -153,7 +150,7 @@ export default function Navbar({ mode, onToggleMode }: NavbarProps) {
               aria-label={label}
               title={label}
               aria-current={isActive ? 'location' : undefined}
-              className={`glacier-focus relative flex h-10 w-[60px] cursor-pointer items-center justify-center rounded-full border-0 bg-transparent transition-colors ${isActive ? 'text-white' : 'text-white/65 hover:text-white'}`}
+              className={`glacier-focus relative flex h-10 w-[52px] cursor-pointer sm:w-[60px] items-center justify-center rounded-full border-0 bg-transparent transition-colors ${isActive ? 'text-white' : 'text-white/65 hover:text-white'}`}
             >
               {isActive && (
                 <motion.span
@@ -167,7 +164,6 @@ export default function Navbar({ mode, onToggleMode }: NavbarProps) {
           )
         })}
       </motion.nav>
-      </div>
-    </>
+    </header>
   )
 }
