@@ -12,13 +12,11 @@ type Draft = Omit<CatalogTitle, 'id'> & { id?: string }
 const emptyDraft: Draft = { title: '', kind: 'movie', year: new Date().getFullYear(), genre: '', description: '', poster_url: null, featured: false }
 
 function matchesTitleSearch(item: CatalogTitle, query: string) {
-  const normalize = (value: unknown) => String(value ?? '')
-    .normalize('NFKD')
-    .replace(/\\p{M}/gu, '')
-    .toLocaleLowerCase()
-  const normalizedQuery = normalize(query.trim())
+  const normalizedQuery = String(query ?? '').trim().toLocaleLowerCase()
   if (!normalizedQuery) return true
-  return [item.title, item.year, item.genre].some((value) => normalize(value).includes(normalizedQuery))
+  return [item.title, item.year, item.genre].some((value) =>
+    String(value ?? '').toLocaleLowerCase().includes(normalizedQuery)
+  )
 }
 
 function TitleSearch({ value, onChange, resultCount, totalCount }: { value: string; onChange: (value: string) => void; resultCount: number; totalCount: number }) {
