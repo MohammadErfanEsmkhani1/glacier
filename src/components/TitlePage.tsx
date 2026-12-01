@@ -8,6 +8,7 @@ import { readPersonalIds, writePersonalIds } from '../lib/personalCache'
 
 type TitlePageProps = { titleId?: string; titleSlug?: string }
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
+type DownloadVersion = 'subbed' | 'dubbed'
 
 const downloadQualities: {
   value: DownloadQuality
@@ -39,7 +40,8 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [selectedQuality, setSelectedQuality] = useState<DownloadQuality>('720p')
-  const [downloadLinks, setDownloadLinks] = useState<Partial<Record<DownloadQuality, string>>>({})
+  const [selectedVersion, setSelectedVersion] = useState<DownloadVersion>('subbed')
+  const [downloadLinks, setDownloadLinks] = useState<Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>>>({})
 
   useEffect(() => {
     let active = true
@@ -72,17 +74,37 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         featured: data.featured,
       }
       setTitle(item)
-      const { data: linkRows, error: linkError } = await supabase.from('title_download_links').select('quality,url').eq('title_id', item.id)
+      const { data: linkRows, error: linkError } = await supabase.from('title_download_links').select('version,quality,url').eq('title_id', item.id)
       if (!active) return
       if (linkError) console.error('Could not load title download links:', linkError.message)
-      const nextLinks: Partial<Record<DownloadQuality, string>> = {}
+      const nextLinks: Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>> = {
+        subbed: {},
+        dubbed: {},
+      }
       for (const row of linkRows ?? []) {
-        if (['360p', '480p', '720p', '1080p'].includes(row.quality) && typeof row.url === 'string' && row.url.trim()) {
-          nextLinks[row.quality as DownloadQuality] = row.url
+        const version = row.version as DownloadVersion
+        if (
+          (version === 'subbed' || version === 'dubbed')
+          && ['360p', '480p', '720p', '1080p'].includes(row.quality)
+          && typeof row.url === 'string'
+          && row.url.trim()
+        ) {
+          nextLinks[version]![row.quality as DownloadQuality] = row.url
         }
       }
       setDownloadLinks(nextLinks)
-      if (!nextLinks[selectedQuality]) setSelectedQuality((['720p', '1080p', '480p', '360p'] as DownloadQuality[]).find((quality) => nextLinks[quality]) ?? '720p')
+      const currentSelectionExists = Boolean(nextLinks[selectedVersion]?.[selectedQuality])
+      if (!currentSelectionExists) {
+        const preferredSelections: [DownloadVersion, DownloadQuality][] = [
+          ['subbed', '720p'], ['subbed', '1080p'], ['subbed', '480p'], ['subbed', '360p'],
+          ['dubbed', '720p'], ['dubbed', '1080p'], ['dubbed', '480p'], ['dubbed', '360p'],
+        ]
+        const firstAvailable = preferredSelections.find(([version, quality]) => Boolean(nextLinks[version]?.[quality]))
+        if (firstAvailable) {
+          setSelectedVersion(firstAvailable[0])
+          setSelectedQuality(firstAvailable[1])
+        }
+      }
       setLoading(false)
 
       const canonicalUrl = getTitleUrl(item)
@@ -112,10 +134,65 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
     return () => { active = false }
   }, [titleId, titleSlug])
 
-  const availableDownloadQualities = downloadQualities.filter((quality) => Boolean(downloadLinks[quality.value]))
-  const activeDownloadQuality = availableDownloadQualities.find((quality) => quality.value === selectedQuality) ?? availableDownloadQualities[0]
+  const availableSubbedQualities = downloadQualities.filter((quality) => Boolean(downloadLinks.subbed?.[quality.value]))
+  const availableDubbedQualities = downloadQualities.filter((quality) => Boolean(downloadLinks.dubbed?.[quality.value]))
+  const totalDownloadOptions = availableSubbedQualities.length + availableDubbedQualities.length
+  const requestedQualityAvailable = Boolean(downloadLinks[selectedVersion]?.[selectedQuality])
+  const activeDownloadVersion: DownloadVersion = requestedQualityAvailable
+    ? selectedVersion
+    : availableSubbedQualities.length > 0 ? 'subbed' : 'dubbed'
+  const activeDownloadList = activeDownloadVersion === 'subbed' ? availableSubbedQualities : availableDubbedQualities
+  const activeDownloadQuality = activeDownloadList.find((quality) => quality.value === selectedQuality) ?? activeDownloadList[0]
   const isFavorite = Boolean(title && favoriteIds.includes(title.id))
   const returnTo = getSafeReturnPath()
+
+  const renderDownloadGroup = (
+    version: DownloadVersion,
+    heading: string,
+    description: string,
+    availableQualities: typeof downloadQualities,
+  ) => (
+    <div key={version} className="min-w-0">
+      <div>
+        <h3 className="font-serif text-xl text-[var(--text)]">{heading}</h3>
+        <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{description}</p>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-3" role="group" aria-label={heading + ' download qualities'}>
+        {availableQualities.map((quality, qualityIndex) => {
+          const isSelected = selectedVersion === version && selectedQuality === quality.value
+          const versionLabel = version === 'subbed' ? 'Subbed' : 'Dubbed'
+          return (
+            <button
+              key={quality.value}
+              type="button"
+              aria-pressed={isSelected}
+              aria-label={quality.value + ' (' + quality.name + ') - ' + versionLabel}
+              onClick={() => { setSelectedVersion(version); setSelectedQuality(quality.value) }}
+              className={'download-quality-card' + (isSelected ? ' is-selected' : '')}
+            >
+              <span className="flex w-full items-center justify-between gap-2">
+                <span className="download-quality-resolution">{quality.value}</span>
+                {isSelected ? (
+                  <span className="download-quality-check" aria-label="Selected">✓</span>
+                ) : (
+                  <span className="download-quality-radio" aria-hidden="true" />
+                )}
+              </span>
+              <span className="download-quality-name">{quality.value} ({quality.name}) - {versionLabel}</span>
+              <span className="download-quality-description">{quality.description}</span>
+              <span className="download-quality-meter" aria-label={'Quality level ' + (qualityIndex + 1) + ' of ' + availableQualities.length}>
+                {Array.from({ length: availableQualities.length }, (_, index) => (
+                  <span key={index} className={index <= qualityIndex ? 'is-filled' : ''} />
+                ))}
+              </span>
+              {quality.recommended && <span className="download-recommended">RECOMMENDED</span>}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+
 
   return (
     <main data-preloader-pending={loading || favoritesLoading ? 'true' : undefined} className="min-h-screen px-5 pb-24 pt-36 sm:px-8">
@@ -146,7 +223,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
               </div>
             </motion.article>
 
-            {availableDownloadQualities.length > 0 && <motion.section
+            {totalDownloadOptions > 0 && <motion.section
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.12 }}
@@ -159,54 +236,45 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                   <div>
                     <p className="download-eyebrow">Your viewing experience</p>
                     <h2 id="download-heading" className="mt-3 font-serif text-3xl text-[var(--text)] sm:text-4xl">Download</h2>
-                    <p className="mt-3 max-w-xl text-sm leading-7 text-[var(--muted)]">Choose the picture quality that works best for you. You can change your selection at any time.</p>
+                    <p className="mt-3 max-w-xl text-sm leading-7 text-[var(--muted)]">Choose a subtitled or Persian-dubbed version and select the picture quality you prefer.</p>
                   </div>
                   <div className="download-format-chip">
                     <span className="download-format-dot" aria-hidden="true" />
                     <span>VIDEO QUALITY</span>
                     <span className="download-format-divider" />
-                    <span>{availableDownloadQualities.length} OPTIONS</span>
+                    <span>{totalDownloadOptions} OPTIONS</span>
                   </div>
                 </div>
 
-                <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4" role="group" aria-label="Choose download quality">
-                  {availableDownloadQualities.map((quality, qualityIndex) => {
-                    const isSelected = selectedQuality === quality.value
-                    return (
-                      <button
-                        key={quality.value}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => setSelectedQuality(quality.value)}
-                        className={'download-quality-card' + (isSelected ? ' is-selected' : '')}
-                      >
-                        <span className="flex w-full items-center justify-between gap-2">
-                          <span className="download-quality-resolution">{quality.value}</span>
-                          {isSelected ? (
-                            <span className="download-quality-check" aria-label="Selected">✓</span>
-                          ) : (
-                            <span className="download-quality-radio" aria-hidden="true" />
-                          )}
-                        </span>
-                        <span className="download-quality-name">{quality.name}</span>
-                        <span className="download-quality-description">{quality.description}</span>
-                        <span className="download-quality-meter" aria-label={`Quality level ${qualityIndex + 1} of ${availableDownloadQualities.length}`}>
-                          {Array.from({ length: availableDownloadQualities.length }, (_, index) => (
-                            <span key={index} className={index <= qualityIndex ? 'is-filled' : ''} />
-                          ))}
-                        </span>
-                        {quality.recommended && <span className="download-recommended">RECOMMENDED</span>}
-                      </button>
-                    )
-                  })}
+                <div className={availableSubbedQualities.length > 0 && availableDubbedQualities.length > 0 ? 'mt-8 grid gap-8 md:grid-cols-2' : 'mt-8 grid gap-8'}>
+                  {availableSubbedQualities.length > 0 && renderDownloadGroup(
+                    'subbed',
+                    'Subtitled',
+                    'Movie with Persian subtitles',
+                    availableSubbedQualities,
+                  )}
+                  {availableDubbedQualities.length > 0 && renderDownloadGroup(
+                    'dubbed',
+                    'Dubbed',
+                    'Movie dubbed in Persian',
+                    availableDubbedQualities,
+                  )}
                 </div>
 
                 <div className="download-action-row">
                   <div className="min-w-0">
                     <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">Selected quality</p>
-                    <p className="mt-1 font-serif text-xl text-[var(--text)]">{activeDownloadQuality?.value}</p>
+                    <p className="mt-1 text-sm font-semibold text-[var(--text)]">
+                      {activeDownloadQuality ? activeDownloadQuality.value + ' (' + activeDownloadQuality.name + ') - ' + (activeDownloadVersion === 'subbed' ? 'Subbed' : 'Dubbed') : ''}
+                    </p>
                   </div>
-                  <a href={activeDownloadQuality ? downloadLinks[activeDownloadQuality.value] : undefined} target="_blank" rel="noopener noreferrer" className="download-action-button" download>
+                  <a
+                    href={activeDownloadQuality ? downloadLinks[activeDownloadVersion]?.[activeDownloadQuality.value] : undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="download-action-button"
+                    download
+                  >
                     <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
                       <path d="M10 2.75v9.5m0 0 3.5-3.5M10 12.25l-3.5-3.5M3.25 13.5v2.25c0 .55.45 1 1 1h11.5c.55 0 1-.45 1-1V13.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
