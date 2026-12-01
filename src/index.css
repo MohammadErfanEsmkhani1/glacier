@@ -54,6 +54,10 @@
 .admin-panel { border:1px solid var(--line); border-radius:1.25rem; background:var(--surface); padding:1.4rem; }
 .admin-label { display:block; color:var(--muted); font-size:.75rem; font-weight:600; }
 .admin-field { display:block; width:100%; margin-top:.5rem; border:1px solid var(--line); border-radius:.75rem; background:var(--page); padding:.78rem .9rem; color:var(--text); font-size:.82rem; outline:none; }
+/* Search controls use a fixed-height field and an independently centered icon. */
+.admin-search-wrap { position:relative; display:flex; align-items:center; }
+.admin-search-icon { position:absolute; z-index:1; left:.9rem; top:0; bottom:0; width:1rem; height:1rem; margin:auto 0; color:var(--muted); pointer-events:none; }
+.admin-field.admin-search-field { height:2.9rem; margin-top:0; padding:.7rem .9rem .7rem 2.75rem; }
 .admin-field:focus { border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 18%,transparent); }
 .admin-primary { display:inline-flex; align-items:center; justify-content:center; border-radius:999px; background:var(--accent); padding:.78rem 1.2rem; color:#101628; font-size:.82rem; font-weight:700; transition:filter .2s,transform .2s; }
 .admin-primary:hover { filter:brightness(1.08); transform:translateY(-1px); }
