@@ -71,6 +71,61 @@
 .palette-card.is-selected { box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%,transparent); }
 @media(max-width:520px) { .site-header > div { flex-wrap:wrap; justify-content:space-between; } .site-header nav { order:3; width:100%; justify-content:center; } .site-nav-link { padding:.5rem .6rem; } }
 
+/* One enclosing glass bar keeps the account action, section navigation, and appearance switch together. */
+.glacier-homebar {
+  position:fixed;
+  z-index:50;
+  top:1.25rem;
+  left:1rem;
+  right:1rem;
+  width:calc(100% - 2rem);
+  max-width:76rem;
+  margin-inline:auto;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  align-items:center;
+  gap:1rem;
+  padding:.55rem .8rem;
+  border:1px solid rgba(255,255,255,.14);
+  border-radius:1.35rem;
+  background:rgba(255,255,255,.075);
+  box-shadow:0 12px 44px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.12);
+  backdrop-filter:blur(22px);
+  -webkit-backdrop-filter:blur(22px);
+}
+.glacier-homebar > .account-header-link { justify-self:start; }
+.glacier-homebar > .theme-control { justify-self:end; }
+.glacier-homebar-nav { justify-self:center; }
+
+@media (max-width:760px) {
+  .glacier-homebar {
+    top:.75rem;
+    left:.65rem;
+    right:.65rem;
+    width:auto;
+    grid-template-columns:minmax(0,1fr) auto;
+    gap:.45rem;
+    padding:.5rem;
+  }
+  .glacier-homebar > .account-header-link { grid-column:1; grid-row:1; }
+  .glacier-homebar > .theme-control { grid-column:2; grid-row:1; }
+  .glacier-homebar-nav {
+    grid-column:1 / -1;
+    grid-row:2;
+    justify-self:center;
+    gap:.25rem;
+  }
+}
+@media (max-width:380px) {
+  .glacier-homebar {
+    grid-template-columns:minmax(0,1fr);
+    gap:.4rem;
+  }
+  .glacier-homebar > .account-header-link { grid-column:1; grid-row:1; }
+  .glacier-homebar > .theme-control { grid-column:1; grid-row:2; }
+  .glacier-homebar-nav { grid-column:1; grid-row:3; }
+}
+
 /* Keep the appearance control independent of the centered glass dock. */
 .appearance-header { top: 1.25rem; right: 1rem; pointer-events:none; }
 .appearance-header > * { pointer-events:auto; }
