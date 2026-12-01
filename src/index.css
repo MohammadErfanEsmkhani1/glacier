@@ -93,9 +93,9 @@
   backdrop-filter:blur(22px);
   -webkit-backdrop-filter:blur(22px);
 }
-.glacier-homebar > .account-header-link { justify-self:start; }
-.glacier-homebar > .theme-control { justify-self:end; }
-.glacier-homebar-nav { justify-self:center; }
+.glacier-homebar > .account-header-link { grid-column:1; grid-row:1; justify-self:start; }
+.glacier-homebar-nav { grid-column:2; grid-row:1; justify-self:center; }
+.glacier-homebar > .theme-control { grid-column:3; grid-row:1; justify-self:end; }
 
 @media (max-width:760px) {
   .glacier-homebar {
