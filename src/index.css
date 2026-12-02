@@ -666,3 +666,112 @@
   .download-quality-card::after,
   .download-action-button { transition:none; }
 }
+
+
+/* Shared responsive behavior for homepage and inner-page navigation bars. */
+@media (max-width:760px) {
+  .glacier-homebar {
+    top:.7rem;
+    left:.55rem;
+    right:.55rem;
+    width:auto;
+    padding:.45rem;
+    gap:.4rem;
+  }
+  .glacier-homebar .account-header-label,
+  .glacier-homebar .theme-control-label,
+  .glacier-pagebar .home-header-label {
+    display:none !important;
+  }
+  .glacier-homebar > .account-header-link {
+    min-width:2.55rem;
+    min-height:2.5rem;
+    justify-content:center;
+    padding:.42rem;
+    gap:0;
+  }
+  .glacier-homebar > .account-header-link .account-header-icon {
+    width:18px;
+    height:18px;
+  }
+  .glacier-homebar > .theme-control {
+    min-height:2.5rem;
+    justify-content:center;
+    padding:.35rem .48rem;
+    gap:.32rem;
+  }
+  .glacier-homebar > .theme-control .theme-control-icon {
+    width:1.5rem;
+    height:1.5rem;
+  }
+  .glacier-homebar .theme-track { width:1.8rem; }
+  .glacier-homebar-nav {
+    min-width:0;
+    max-width:100%;
+    padding:.2rem .25rem;
+    gap:.15rem;
+  }
+  .glacier-homebar-nav > button {
+    width:48px;
+    height:42px;
+    flex:none;
+  }
+
+  /* Inner pages keep account, Home, and appearance controls on one compact row. */
+  .glacier-pagebar {
+    grid-template-columns:auto minmax(0,1fr) auto;
+    gap:.3rem;
+    padding:.4rem .5rem;
+  }
+  .glacier-pagebar > .account-header-link {
+    grid-column:1;
+    grid-row:1;
+  }
+  .glacier-pagebar > .home-header-link-centered {
+    position:static;
+    left:auto;
+    top:auto;
+    grid-column:2;
+    grid-row:1;
+    justify-self:center;
+    min-width:2.5rem;
+    min-height:2.5rem;
+    padding:.4rem;
+    gap:0;
+    font-size:0;
+    transform:none;
+  }
+  .glacier-pagebar > .home-header-link-centered:hover { transform:none; }
+  .glacier-pagebar > .home-header-link-centered > span[aria-hidden="true"] {
+    font-size:1.25rem;
+    line-height:1;
+  }
+  .glacier-pagebar > .theme-control {
+    grid-column:3;
+    grid-row:1;
+  }
+}
+
+@media (max-width:380px) {
+  .glacier-homebar {
+    top:.55rem;
+    left:.4rem;
+    right:.4rem;
+    padding:.35rem;
+    gap:.25rem;
+  }
+  .glacier-homebar-nav {
+    gap:.1rem;
+    padding:.18rem .2rem;
+  }
+  .glacier-homebar-nav > button {
+    width:46px;
+    height:40px;
+  }
+  .glacier-pagebar {
+    left:.4rem;
+    right:.4rem;
+    gap:.2rem;
+    padding:.32rem .38rem;
+  }
+}
