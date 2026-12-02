@@ -66,6 +66,7 @@ export default function Visit() {
             <h3 className="mt-3 font-serif text-lg leading-tight text-[var(--text)] group-hover:text-[var(--accent)]">{item.title}</h3>
           </a>
           <p className="mt-1 text-[10px] text-[var(--muted)]">{item.year} · {item.genre}</p>
+          {item.short_description && <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-[var(--muted)]">{item.short_description}</p>}
         </motion.article>
       ))}
     </div>
