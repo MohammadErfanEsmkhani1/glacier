@@ -139,6 +139,7 @@ export default function AccountPage() {
                       <h3 className="mt-3 font-serif text-lg leading-tight text-[var(--text)] group-hover:text-[var(--accent)]">{item.title}</h3>
                     </a>
                     <p className="mt-1 text-[10px] text-[var(--muted)]">{item.year} · {item.genre}</p>
+                    {item.short_description && <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-[var(--muted)]">{item.short_description}</p>}
                     <button type="button" aria-pressed="true" onClick={() => void toggleFavorite(item.id)} className="mt-3 rounded-full border border-[var(--line)] px-3 py-2 text-xs font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:bg-[var(--surface)]">Remove from favorites</button>
                   </motion.article>
                 ))}
@@ -178,6 +179,7 @@ export default function AccountPage() {
                       <h3 className="mt-3 font-serif text-lg leading-tight text-[var(--text)] group-hover:text-[var(--accent)]">{item.title}</h3>
                     </a>
                     <p className="mt-1 text-[10px] text-[var(--muted)]">{item.year} · {item.genre}</p>
+                    {item.short_description && <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-[var(--muted)]">{item.short_description}</p>}
                   </motion.article>
                 ))}
               </div>
