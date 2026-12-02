@@ -51,7 +51,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         return
       }
       const titleQuery = supabase.from('titles')
-        .select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,poster_url,featured')
+        .select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,featured')
       const { data, error } = titleId
         ? await titleQuery.eq('id', titleId).maybeSingle()
         : await titleQuery.eq('slug', titleSlug ?? '').maybeSingle()
@@ -72,6 +72,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         short_description: data.short_description ?? '',
         full_description: data.full_description ?? '',
         actors: data.actors ?? '',
+        director: data.director ?? '',
         poster_url: data.poster_url,
         featured: data.featured,
       }
@@ -216,22 +217,40 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                 <p className="mt-5 text-sm text-[var(--muted)]">{title.year}{title.genre ? ' · ' + title.genre : ''}</p>
                 {title.short_description && <p className="mt-5 max-w-2xl whitespace-pre-line text-sm leading-7 text-[var(--muted)]">{title.short_description}</p>}
                 <div className="mt-8 h-px w-20 bg-[var(--accent)]/60" />
-                <details className="title-info-accordion mt-8">
-                  <summary>
-                    <span>About the story &amp; cast</span>
-                    <span className="title-info-summary-hint">Movie details and actors</span>
-                  </summary>
-                  <div className="title-info-content grid gap-6 sm:grid-cols-[1.35fr_.85fr]">
-                    <section>
-                      <h2 className="font-serif text-xl text-[var(--text)]">About the movie</h2>
-                      <p className="mt-3 whitespace-pre-line text-sm leading-7 text-[var(--muted)]">{title.full_description || 'A full description for this title will be added soon.'}</p>
-                    </section>
-                    <section className="border-t border-[var(--line)] pt-5 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
-                      <h3 className="font-serif text-xl text-[var(--text)]">Cast &amp; actors</h3>
-                      <p className="mt-3 whitespace-pre-line text-sm leading-7 text-[var(--muted)]">{title.actors || 'Cast information will be added soon.'}</p>
-                    </section>
-                  </div>
-                </details>
+                <div className="title-info-stack mt-8">
+                  <details className="title-info-accordion">
+                    <summary><span>About the movie</span><span className="title-info-summary-hint">Full description</span></summary>
+                    <div className="title-info-content">
+                      <p className="whitespace-pre-line text-sm leading-7 text-[var(--muted)]">{title.full_description || 'A full description for this title will be added soon.'}</p>
+                    </div>
+                  </details>
+                  <details className="title-info-accordion">
+                    <summary><span>Actors</span><span className="title-info-summary-hint">Cast members</span></summary>
+                    <div className="title-info-content">
+                      {title.actors.trim() ? (
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          {title.actors.split(/\\r?\\n/).map((actor, index) => actor.trim()).filter(Boolean).map((actor, index) => (
+                            <div key={index} className="title-person-card">
+                              <div className="title-person-photo" aria-label="Actor photo placeholder"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.3"/><path d="M5.5 20c.5-3.5 2.8-5.3 6.5-5.3s6 1.8 6.5 5.3"/></svg></div>
+                              <span className="text-sm font-medium text-[var(--text)]">{actor}</span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : <p className="text-sm text-[var(--muted)]">Actor information will be added soon.</p>}
+                    </div>
+                  </details>
+                  <details className="title-info-accordion">
+                    <summary><span>Director</span><span className="title-info-summary-hint">Director information</span></summary>
+                    <div className="title-info-content">
+                      {title.director.trim() ? (
+                        <div className="title-person-card title-director-card">
+                          <div className="title-person-photo" aria-label="Director photo placeholder"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.3"/><path d="M5.5 20c.5-3.5 2.8-5.3 6.5-5.3s6 1.8 6.5 5.3"/></svg></div>
+                          <span className="text-sm font-medium text-[var(--text)]">{title.director}</span>
+                        </div>
+                      ) : <p className="text-sm text-[var(--muted)]">Director information will be added soon.</p>}
+                    </div>
+                  </details>
+                </div>
                 {userId ? (
                   <button type="button" disabled={favoritesLoading} aria-pressed={isFavorite} onClick={() => void toggleFavorite(title.id)} className="mt-9 rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:bg-[var(--surface)] disabled:opacity-50">{isFavorite ? '♥ Saved to favorites' : '♡ Add to favorites'}</button>
                 ) : (
