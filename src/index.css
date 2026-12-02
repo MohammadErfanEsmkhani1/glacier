@@ -895,3 +895,34 @@
   stroke-linejoin:round;
 }
 .title-director-card { max-width:24rem; }
+
+/* Always-visible cast and director carousels on title pages. */
+.title-people-section { min-width:0; }
+.title-people-heading {
+  margin-bottom:.8rem;
+  color:var(--text);
+  font-family:Georgia,'Times New Roman',serif;
+  font-size:1.35rem;
+  line-height:1.3;
+}
+.title-people-scroll {
+  display:flex;
+  gap:.8rem;
+  overflow-x:auto;
+  overscroll-behavior-x:contain;
+  padding:.15rem .1rem .85rem;
+  scroll-snap-type:x proximity;
+  scrollbar-width:thin;
+  scrollbar-color:color-mix(in srgb,var(--accent) 58%,var(--line)) transparent;
+}
+.title-people-scroll::-webkit-scrollbar { height:.38rem; }
+.title-people-scroll::-webkit-scrollbar-track { background:color-mix(in srgb,var(--line) 55%,transparent); border-radius:999px; }
+.title-people-scroll::-webkit-scrollbar-thumb { background:color-mix(in srgb,var(--accent) 58%,var(--line)); border-radius:999px; }
+.title-people-scroll .title-person-card {
+  width:15.5rem;
+  min-width:15.5rem;
+  min-height:6.25rem;
+  flex:0 0 15.5rem;
+  scroll-snap-align:start;
+}
+
