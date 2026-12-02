@@ -51,7 +51,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         return
       }
       const titleQuery = supabase.from('titles')
-        .select('id,slug,title,kind,release_year,genre,description,poster_url,featured')
+        .select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,poster_url,featured')
       const { data, error } = titleId
         ? await titleQuery.eq('id', titleId).maybeSingle()
         : await titleQuery.eq('slug', titleSlug ?? '').maybeSingle()
@@ -69,7 +69,9 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         kind: data.kind as CatalogKind,
         year: data.release_year ?? 0,
         genre: data.genre,
-        description: data.description,
+        short_description: data.short_description ?? '',
+        full_description: data.full_description ?? '',
+        actors: data.actors ?? '',
         poster_url: data.poster_url,
         featured: data.featured,
       }
@@ -113,7 +115,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
       }
       document.title = item.title + ' — Glacier'
       const descriptionMeta = document.querySelector<HTMLMetaElement>('meta[name="description"]')
-      if (descriptionMeta) descriptionMeta.content = item.description || 'Discover ' + item.title + ' on Glacier.'
+      if (descriptionMeta) descriptionMeta.content = item.short_description || 'Discover ' + item.title + ' on Glacier.'
 
       const { data: authData } = await supabase.auth.getUser()
       const viewerId = authData.user?.id
@@ -212,9 +214,24 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                 <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{title.kind === 'movie' ? 'Movie' : 'Series'} · Glacier catalogue</p>
                 <h1 className="mt-5 font-serif text-4xl leading-tight text-[var(--text)] sm:text-5xl">{title.title}</h1>
                 <p className="mt-5 text-sm text-[var(--muted)]">{title.year}{title.genre ? ' · ' + title.genre : ''}</p>
+                {title.short_description && <p className="mt-5 max-w-2xl whitespace-pre-line text-sm leading-7 text-[var(--muted)]">{title.short_description}</p>}
                 <div className="mt-8 h-px w-20 bg-[var(--accent)]/60" />
-                <h2 className="mt-8 font-serif text-2xl text-[var(--text)]">About this title</h2>
-                <p className="mt-4 max-w-2xl whitespace-pre-line text-sm leading-8 text-[var(--muted)]">{title.description || 'More details about this title will be added soon.'}</p>
+                <details className="title-info-accordion mt-8">
+                  <summary>
+                    <span>About the story &amp; cast</span>
+                    <span className="title-info-summary-hint">Movie details and actors</span>
+                  </summary>
+                  <div className="title-info-content grid gap-6 sm:grid-cols-[1.35fr_.85fr]">
+                    <section>
+                      <h2 className="font-serif text-xl text-[var(--text)]">About the movie</h2>
+                      <p className="mt-3 whitespace-pre-line text-sm leading-7 text-[var(--muted)]">{title.full_description || 'A full description for this title will be added soon.'}</p>
+                    </section>
+                    <section className="border-t border-[var(--line)] pt-5 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
+                      <h3 className="font-serif text-xl text-[var(--text)]">Cast &amp; actors</h3>
+                      <p className="mt-3 whitespace-pre-line text-sm leading-7 text-[var(--muted)]">{title.actors || 'Cast information will be added soon.'}</p>
+                    </section>
+                  </div>
+                </details>
                 {userId ? (
                   <button type="button" disabled={favoritesLoading} aria-pressed={isFavorite} onClick={() => void toggleFavorite(title.id)} className="mt-9 rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:bg-[var(--surface)] disabled:opacity-50">{isFavorite ? '♥ Saved to favorites' : '♡ Add to favorites'}</button>
                 ) : (
