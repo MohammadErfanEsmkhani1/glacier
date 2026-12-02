@@ -950,28 +950,41 @@
   height:calc(100% + 3rem);
   object-fit:cover;
   object-position:center 22%;
-  filter:blur(24px) saturate(.82);
-  opacity:.46;
-  transform:scale(1.04);
+  filter:blur(13px) saturate(.9);
+  opacity:.52;
+  transform:scale(1.035);
 }
 .title-page-banner-fade {
   position:absolute;
   inset:0;
   background:linear-gradient(
     to bottom,
-    color-mix(in srgb,var(--page) 12%,transparent) 0%,
-    color-mix(in srgb,var(--page) 25%,transparent) 42%,
+    color-mix(in srgb,var(--page) 8%,transparent) 0%,
+    color-mix(in srgb,var(--page) 22%,transparent) 42%,
     color-mix(in srgb,var(--page) 72%,transparent) 70%,
     var(--page) 100%
   );
 }
 @media (max-width:760px) {
   .title-page-banner {
-    height:min(58rem,max(48rem,112vh));
+    height:clamp(34rem,88vh,42rem);
   }
   .title-page-banner-image {
-    object-position:center 18%;
-    filter:blur(22px) saturate(.82);
-    opacity:.4;
+    inset:0;
+    width:100%;
+    height:100%;
+    object-position:center 28%;
+    filter:none;
+    opacity:.82;
+    transform:none;
+  }
+  .title-page-banner-fade {
+    background:linear-gradient(
+      to bottom,
+      color-mix(in srgb,var(--page) 8%,transparent) 0%,
+      color-mix(in srgb,var(--page) 18%,transparent) 48%,
+      color-mix(in srgb,var(--page) 68%,transparent) 76%,
+      var(--page) 100%
+    );
   }
 }
