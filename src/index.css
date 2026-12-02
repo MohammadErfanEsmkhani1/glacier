@@ -804,7 +804,9 @@
   }
 }
 
-/* Expandable story and cast information on each title page. */
+.title-info-stack { display:grid; gap:.7rem; }
+
+/* Expandable story, actors and director information on each title page. */
 .title-info-accordion {
   width:100%;
   max-width:48rem;
@@ -839,14 +841,16 @@
   border:1px solid var(--line);
   border-radius:50%;
   color:var(--accent);
-  content:"+";
-  font-size:1.15rem;
-  font-weight:500;
+  content:"";
+  border-right:1.8px solid var(--accent);
+  border-bottom:1.8px solid var(--accent);
+  width:.55rem;
+  height:.55rem;
+  transform:translateY(-.15rem) rotate(45deg);
   transition:transform .2s ease;
 }
 .title-info-accordion[open] > summary::after {
-  content:"−";
-  transform:rotate(180deg);
+  transform:translateY(.15rem) rotate(225deg);
 }
 .title-info-summary-hint {
   margin-left:auto;
@@ -863,3 +867,36 @@
   .title-info-summary-hint { display:none; }
   .title-info-content { padding:1rem .9rem 1.1rem; }
 }
+
+
+.title-person-card {
+  display:flex;
+  min-height:6.25rem;
+  align-items:center;
+  gap:1rem;
+  border:1px solid var(--line);
+  border-radius:.9rem;
+  padding:.75rem;
+  background:color-mix(in srgb,var(--surface) 72%,transparent);
+}
+.title-person-photo {
+  display:grid;
+  width:4.25rem;
+  height:4.25rem;
+  flex:none;
+  place-items:center;
+  overflow:hidden;
+  border:1px dashed color-mix(in srgb,var(--accent) 48%,var(--line));
+  border-radius:.75rem;
+  background:color-mix(in srgb,var(--surface) 80%,transparent);
+  color:var(--muted);
+}
+.title-person-photo svg {
+  width:1.65rem;
+  height:1.65rem;
+  stroke:currentColor;
+  stroke-width:1.35;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.title-director-card { max-width:24rem; }
