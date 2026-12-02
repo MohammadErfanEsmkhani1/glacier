@@ -19,19 +19,26 @@ function matchesTitleSearch(item: CatalogTitle, query: string) {
   )
 }
 
-function TitleSearch({ value, onChange, resultCount, totalCount }: { value: string; onChange: (value: string) => void; resultCount: number; totalCount: number }) {
-  return <div className="mt-5">
-    <label className="admin-label">Search titles
-      <div className="admin-search-wrap mt-2">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-search-icon"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
-        <input type="search" value={value} onChange={(event) => onChange(event.target.value)} className="admin-field admin-search-field" placeholder="Search by title, year, or genre" />
-      </div>
-    </label>
-    {value.trim() && (resultCount === 0
-      ? <p className="mt-2 text-sm text-[var(--muted)]">No titles found. Try a different title, year, or genre.</p>
-      : <p className="mt-2 text-xs text-[var(--muted)]">Showing {resultCount} of {totalCount} titles</p>)}
-  </div>
+type DraftUpdater = <K extends keyof Draft>(key: K, value: Draft[K]) => void
+
+function TitleFormFields({ value, onChange }: { value: Draft; onChange: DraftUpdater }) {
+  return <>
+    <label className="admin-label">Title<input required value={value.title} onChange={(e) => onChange('title', e.target.value)} className="admin-field" placeholder="e.g. Arrival" /></label>
+    <div className="grid grid-cols-2 gap-3">
+      <label className="admin-label">Category<select value={value.kind} onChange={(e) => onChange('kind', e.target.value as CatalogKind)} className="admin-field"><option value="movie">Movie</option><option value="series">Series</option></select></label>
+      <label className="admin-label">Release year<input required type="number" min="1888" max="2200" value={value.year} onChange={(e) => onChange('year', Number(e.target.value))} className="admin-field" /></label>
+    </div>
+    <label className="admin-label">Genre<input value={value.genre} onChange={(e) => onChange('genre', e.target.value)} className="admin-field" placeholder="Drama · Sci-fi" /></label>
+    <label className="admin-label">Poster image URL<input type="url" value={value.poster_url ?? ''} onChange={(e) => onChange('poster_url', e.target.value || null)} className="admin-field" placeholder="https://..." /></label>
+    <label className="admin-label">Title banner image URL <span className="font-normal text-[var(--muted)]">(chosen separately for this title)</span><input type="url" value={value.banner_url ?? ''} onChange={(e) => onChange('banner_url', e.target.value || null)} className="admin-field" placeholder="https://..." /><span className="mt-1 block text-xs font-normal text-[var(--muted)]">Paste the wide image URL you want behind this title. Leave empty to use its poster as the banner.</span></label>
+    <label className="admin-label">Short description <span className="font-normal text-[var(--muted)]">(shown on cards and in favourites)</span><textarea rows={3} value={value.short_description} onChange={(e) => onChange('short_description', e.target.value)} className="admin-field" placeholder="A concise introduction for catalogue cards" /></label>
+    <label className="admin-label">Full description <span className="font-normal text-[var(--muted)]">(shown in the title-page accordion)</span><textarea rows={6} value={value.full_description} onChange={(e) => onChange('full_description', e.target.value)} className="admin-field" placeholder="Tell visitors more about the story, themes, and details of this title." /></label>
+    <label className="admin-label">Actors<textarea rows={4} value={value.actors} onChange={(e) => onChange('actors', e.target.value)} className="admin-field" placeholder="Add actors, one per line. You can include the characters they play." /><span className="mt-1 block text-xs font-normal text-[var(--muted)]">Each line will have its own reserved portrait space on the title page.</span></label>
+    <label className="admin-label">Directors<textarea rows={3} value={value.director} onChange={(e) => onChange('director', e.target.value)} className="admin-field" placeholder="Add directors, one per line." /><span className="mt-1 block text-xs font-normal text-[var(--muted)]">Add one director per line. Each name will appear as a separate card in the horizontal Directors list.</span></label>
+    <label className="flex items-center gap-2 text-sm text-[var(--muted)]"><input type="checkbox" checked={value.featured} onChange={(e) => onChange('featured', e.target.checked)} /> Feature on the home page</label>
+  </>
 }
+
 const pageLabels: Record<string, string> = { home: 'Home', categories: 'Categories', login: 'Sign in', register: 'Registration', admin: 'Admin panel' }
 const sectionLabels: Record<string, string> = { homeHero: 'Home hero', recommendations: 'Recommended titles', account: 'Account section', about: 'About Glacier', categories: 'Categories page' }
 
@@ -40,7 +47,12 @@ export default function AdminPage() {
   const [titles, setTitles] = useState<CatalogTitle[]>([])
   const [downloadLinks, setDownloadLinks] = useState<Record<string, Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>>>>({})
   const [downloadTitleId, setDownloadTitleId] = useState('')
-  const [catalogueSearch, setCatalogueSearch] = useState('')
+  const [editTitleId, setEditTitleId] = useState('')
+  const [editSearch, setEditSearch] = useState('')
+  const [editSearchOpen, setEditSearchOpen] = useState(false)
+  const editPickerRef = useRef<HTMLDivElement>(null)
+  const [addModalOpen, setAddModalOpen] = useState(false)
+  const [addDraft, setAddDraft] = useState<Draft>(emptyDraft)
   const [downloadSearch, setDownloadSearch] = useState('')
   const [downloadSearchOpen, setDownloadSearchOpen] = useState(false)
   const downloadPickerRef = useRef<HTMLDivElement>(null)
@@ -49,7 +61,6 @@ export default function AdminPage() {
     dubbed: { '360p': '', '480p': '', '720p': '', '1080p': '' },
   })
   const [draft, setDraft] = useState<Draft>(emptyDraft)
-  const [editingId, setEditingId] = useState<string | null>(null)
   const [copy, setCopy] = useState<Record<string, SiteCopy>>(defaultCopy)
   const [seo, setSeo] = useState<Record<string, PageSeo>>(defaultSeo)
   const [palette, setPalette] = useState<Palette>(getPalette())
@@ -58,8 +69,9 @@ export default function AdminPage() {
   const [savingDownloadLinks, setSavingDownloadLinks] = useState(false)
   const [initialDataReady, setInitialDataReady] = useState(false)
   const sortedTitles = useMemo(() => [...titles].sort((a, b) => a.title.localeCompare(b.title)), [titles])
-  const filteredCatalogueTitles = useMemo(() => sortedTitles.filter((item) => matchesTitleSearch(item, catalogueSearch)), [sortedTitles, catalogueSearch])
+  const filteredEditTitles = useMemo(() => sortedTitles.filter((item) => matchesTitleSearch(item, editSearch)), [sortedTitles, editSearch])
   const filteredDownloadTitles = useMemo(() => sortedTitles.filter((item) => matchesTitleSearch(item, downloadSearch)), [sortedTitles, downloadSearch])
+  const selectedEditTitle = sortedTitles.find((item) => item.id === editTitleId)
   const selectedDownloadTitle = sortedTitles.find((item) => item.id === downloadTitleId)
 
   useEffect(() => {
@@ -72,7 +84,37 @@ export default function AdminPage() {
     document.addEventListener('pointerdown', handleOutsidePointerDown)
     return () => document.removeEventListener('pointerdown', handleOutsidePointerDown)
   }, [downloadSearchOpen])
-  const updateDraft = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }))
+
+  useEffect(() => {
+    if (!editSearchOpen) return
+    const handleOutsidePointerDown = (event: PointerEvent) => {
+      if (editPickerRef.current && !editPickerRef.current.contains(event.target as Node)) {
+        setEditSearchOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', handleOutsidePointerDown)
+    return () => document.removeEventListener('pointerdown', handleOutsidePointerDown)
+  }, [editSearchOpen])
+
+  useEffect(() => {
+    if (!addModalOpen) return
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setAddModalOpen(false)
+    }
+    document.addEventListener('keydown', handleEscape)
+    return () => document.removeEventListener('keydown', handleEscape)
+  }, [addModalOpen])
+
+  const updateDraft: DraftUpdater = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }))
+  const updateAddDraft: DraftUpdater = <K extends keyof Draft>(key: K, value: Draft[K]) => setAddDraft((current) => ({ ...current, [key]: value }))
+  const selectEditTitle = (id: string) => {
+    const item = sortedTitles.find((title) => title.id === id)
+    if (!item) return
+    setEditTitleId(item.id)
+    setDraft({ slug: item.slug, title: item.title, kind: item.kind, year: item.year, genre: item.genre, short_description: item.short_description, full_description: item.full_description, actors: item.actors, director: item.director, poster_url: item.poster_url, banner_url: item.banner_url ?? null, featured: item.featured })
+    setEditSearch('')
+    setEditSearchOpen(false)
+  }
 
   const loadData = async () => {
     if (!supabase) {
@@ -122,13 +164,15 @@ export default function AdminPage() {
 
   useEffect(() => { void loadData() }, [])
 
-  const saveTitle = async (event: React.FormEvent<HTMLFormElement>) => {
+  const saveTitle = async (event: React.FormEvent<HTMLFormElement>, mode: 'add' | 'edit') => {
     event.preventDefault()
-    if (!supabase) return
+    const formDraft = mode === 'edit' ? draft : addDraft
+    const targetId = mode === 'edit' ? editTitleId : null
+    if (!supabase || (mode === 'edit' && !targetId)) return
     setBusy(true); setNotice('')
 
-    const normalizedTitle = draft.title.trim()
-    const originalTitle = editingId ? titles.find((item) => item.id === editingId) : undefined
+    const normalizedTitle = formDraft.title.trim()
+    const originalTitle = targetId ? titles.find((item) => item.id === targetId) : undefined
     let slug = originalTitle?.title.trim() === normalizedTitle && originalTitle.slug
       ? originalTitle.slug
       : slugifyTitle(normalizedTitle)
@@ -140,9 +184,9 @@ export default function AdminPage() {
       return
     }
 
-    const slugConflict = (slugRows ?? []).some((row) => row.id !== editingId)
+    const slugConflict = (slugRows ?? []).some((row) => row.id !== targetId)
     if (slugConflict) {
-      const yearSlug = slug + '-' + draft.year
+      const yearSlug = slug + '-' + formDraft.year
       const { data: yearRows, error: yearLookupError } = await supabase.from('titles').select('id').eq('slug', yearSlug)
       if (yearLookupError) {
         setBusy(false)
@@ -150,18 +194,24 @@ export default function AdminPage() {
         return
       }
       slug = yearSlug
-      if ((yearRows ?? []).some((row) => row.id !== editingId)) {
+      if ((yearRows ?? []).some((row) => row.id !== targetId)) {
         slug = yearSlug + '-' + crypto.randomUUID().slice(0, 8)
       }
     }
 
-    const payload = { title: normalizedTitle, slug, kind: draft.kind, release_year: draft.year, genre: draft.genre, short_description: draft.short_description, full_description: draft.full_description, actors: draft.actors, director: draft.director, description: draft.short_description, poster_url: draft.poster_url, banner_url: draft.banner_url, featured: draft.featured }
-    const result = editingId
-      ? await supabase.from('titles').update(payload).eq('id', editingId)
+    const payload = { title: normalizedTitle, slug, kind: formDraft.kind, release_year: formDraft.year, genre: formDraft.genre, short_description: formDraft.short_description, full_description: formDraft.full_description, actors: formDraft.actors, director: formDraft.director, description: formDraft.short_description, poster_url: formDraft.poster_url, banner_url: formDraft.banner_url, featured: formDraft.featured }
+    const result = targetId
+      ? await supabase.from('titles').update(payload).eq('id', targetId)
       : await supabase.from('titles').insert(payload)
     setBusy(false)
     if (result.error) { setNotice('Could not save title: ' + result.error.message); return }
-    setDraft(emptyDraft); setEditingId(null); setNotice('Title saved to the Glacier database.'); await loadData()
+
+    if (mode === 'add') {
+      setAddDraft(emptyDraft)
+      setAddModalOpen(false)
+    }
+    setNotice(mode === 'edit' ? 'Title changes saved to the Glacier database.' : 'Title added to the Glacier database.')
+    await loadData()
     window.dispatchEvent(new Event('glacier:catalogue-updated'))
   }
 
@@ -169,6 +219,7 @@ export default function AdminPage() {
     if (!supabase || !window.confirm('Delete this title from the shared Glacier catalogue?')) return
     const { error } = await supabase.from('titles').delete().eq('id', id)
     if (error) { setNotice('Could not delete title: ' + error.message); return }
+    if (editTitleId === id) { setEditTitleId(''); setDraft(emptyDraft) }
     setNotice('Title deleted from the Glacier database.'); await loadData()
     window.dispatchEvent(new Event('glacier:catalogue-updated'))
   }
@@ -273,30 +324,57 @@ export default function AdminPage() {
           {tabButton('catalogue', 'Catalogue')}{tabButton('downloads', 'Download links')}{tabButton('content', 'Section content')}{tabButton('seo', 'Page SEO')}{tabButton('appearance', 'Appearance')}
         </div>
         {notice && <p role="status" className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{notice}</p>}
-        {tab === 'catalogue' && <section className="mt-7 grid items-start gap-6 lg:grid-cols-[0.9fr_1.1fr]">
-          <form onSubmit={saveTitle} className="admin-panel h-fit self-start space-y-4">
-            <div><h2 className="font-serif text-2xl text-[var(--text)]">{editingId ? 'Edit title' : 'Add a title'}</h2><p className="mt-2 text-sm text-[var(--muted)]">Changes are shared with every Glacier visitor.</p></div>
-            <label className="admin-label">Title<input required value={draft.title} onChange={(e) => updateDraft('title', e.target.value)} className="admin-field" placeholder="e.g. Arrival" /></label>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="admin-label">Category<select value={draft.kind} onChange={(e) => updateDraft('kind', e.target.value as CatalogKind)} className="admin-field"><option value="movie">Movie</option><option value="series">Series</option></select></label>
-              <label className="admin-label">Release year<input required type="number" min="1888" max="2200" value={draft.year} onChange={(e) => updateDraft('year', Number(e.target.value))} className="admin-field" /></label>
+        {tab === 'catalogue' && <>
+          <section className="mt-7 space-y-6">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+              <div><h2 className="font-serif text-2xl text-[var(--text)]">Edit a title</h2><p className="mt-2 text-sm text-[var(--muted)]">Choose a title to load its details and make changes.</p></div>
+              <button type="button" onClick={() => { setAddDraft(emptyDraft); setNotice(''); setAddModalOpen(true) }} className="admin-primary">Add title</button>
             </div>
-            <label className="admin-label">Genre<input value={draft.genre} onChange={(e) => updateDraft('genre', e.target.value)} className="admin-field" placeholder="Drama · Sci-fi" /></label>
-            <label className="admin-label">Poster image URL<input type="url" value={draft.poster_url ?? ''} onChange={(e) => updateDraft('poster_url', e.target.value || null)} className="admin-field" placeholder="https://..." /></label>
-            <label className="admin-label">Title banner image URL <span className="font-normal text-[var(--muted)]">(chosen separately for this title)</span><input type="url" value={draft.banner_url ?? ''} onChange={(e) => updateDraft('banner_url', e.target.value || null)} className="admin-field" placeholder="https://..." /><span className="mt-1 block text-xs font-normal text-[var(--muted)]">Paste the wide image URL you want behind this title. Leave empty to use its poster as the banner.</span></label>
-            <label className="admin-label">Short description <span className="font-normal text-[var(--muted)]">(shown on cards and in favourites)</span><textarea rows={3} value={draft.short_description} onChange={(e) => updateDraft('short_description', e.target.value)} className="admin-field" placeholder="A concise introduction for catalogue cards" /></label>
-            <label className="admin-label">Full description <span className="font-normal text-[var(--muted)]">(shown in the title-page accordion)</span><textarea rows={6} value={draft.full_description} onChange={(e) => updateDraft('full_description', e.target.value)} className="admin-field" placeholder="Tell visitors more about the story, themes, and details of this title." /></label>
-            <label className="admin-label">Actors<textarea rows={4} value={draft.actors} onChange={(e) => updateDraft('actors', e.target.value)} className="admin-field" placeholder="Add actors, one per line. You can include the characters they play." /><span className="mt-1 block text-xs font-normal text-[var(--muted)]">Each line will have its own reserved portrait space on the title page.</span></label>
-            <label className="admin-label">Directors<textarea rows={3} value={draft.director} onChange={(e) => updateDraft('director', e.target.value)} className="admin-field" placeholder="Add directors, one per line." /><span className="mt-1 block text-xs font-normal text-[var(--muted)]">Add one director per line. Each name will appear as a separate card in the horizontal Directors list.</span></label>
-            <label className="flex items-center gap-2 text-sm text-[var(--muted)]"><input type="checkbox" checked={draft.featured} onChange={(e) => updateDraft('featured', e.target.checked)} /> Feature on the home page</label>
-            <div className="flex flex-wrap gap-2"><button disabled={busy} type="submit" className="admin-primary">{busy ? 'Saving…' : editingId ? 'Save changes' : 'Add to catalogue'}</button>{editingId && <button type="button" onClick={() => { setEditingId(null); setDraft(emptyDraft) }} className="admin-secondary">Cancel</button>}</div>
-          </form>
-          <div className="admin-panel"><div className="flex items-end justify-between gap-3"><div><h2 className="font-serif text-2xl text-[var(--text)]">Your titles</h2><p className="mt-2 text-sm text-[var(--muted)]">{titles.length} entries</p></div></div>
-            <TitleSearch value={catalogueSearch} onChange={setCatalogueSearch} resultCount={filteredCatalogueTitles.length} totalCount={titles.length} />
-            <div className="mt-5 space-y-3">{filteredCatalogueTitles.map((item) => <article key={item.id} className="flex flex-col gap-3 rounded-xl border border-[var(--line)] p-4 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="font-medium text-[var(--text)]">{item.title} <span className="ml-2 text-xs text-[var(--muted)]">{item.year}</span></p><p className="mt-1 text-xs text-[var(--muted)]">{item.kind === 'movie' ? 'Movie' : 'Series'} · {item.genre || 'No genre set'}</p>{item.short_description && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[var(--muted)]">{item.short_description}</p>}</div><div className="flex shrink-0 gap-2"><button type="button" onClick={() => { setEditingId(item.id); setDraft({ slug:item.slug, title:item.title,kind:item.kind,year:item.year,genre:item.genre,short_description:item.short_description,full_description:item.full_description,actors:item.actors,director:item.director,poster_url:item.poster_url,banner_url:item.banner_url ?? null,featured:item.featured }) }} className="admin-secondary">Edit</button><button type="button" onClick={() => void deleteTitle(item.id)} className="admin-danger">Delete</button></div></article>)}
-            {titles.length === 0 && <p className="rounded-xl border border-dashed border-[var(--line)] p-8 text-center text-sm text-[var(--muted)]">Your catalogue is empty. Add a title to begin.</p>}</div>
-          </div>
-        </section>}
+
+            {titles.length === 0
+              ? <div className="admin-panel"><p className="text-sm text-[var(--muted)]">Your catalogue is empty. Use Add title to create your first entry.</p></div>
+              : <>
+                <div ref={editPickerRef} className="admin-panel relative max-w-2xl">
+                  <label className="admin-label">Search or choose a title
+                    <div className="admin-search-wrap mt-2">
+                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-search-icon"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+                      <input type="search" role="combobox" aria-autocomplete="list" aria-expanded={editSearchOpen} aria-controls="edit-title-results" value={editSearchOpen ? editSearch : (selectedEditTitle?.title ?? '')} onFocus={() => { setEditSearch(selectedEditTitle?.title ?? ''); setEditSearchOpen(true) }} onChange={(e) => { setEditSearch(e.target.value); setEditSearchOpen(true) }} onKeyDown={(e) => { if (e.key === 'Escape') { setEditSearchOpen(false); e.preventDefault() } else if (e.key === 'Enter' && editSearchOpen && filteredEditTitles.length > 0) { e.preventDefault(); selectEditTitle(filteredEditTitles[0].id) } }} className={selectedEditTitle && !editSearchOpen ? "admin-field admin-search-field is-selected" : "admin-field admin-search-field"} placeholder="Type to search, or open to browse all titles" />
+                    </div>
+                  </label>
+                  {editSearchOpen && <div id="edit-title-results" role="listbox" aria-label="Matching titles" className="absolute left-0 right-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-2xl">
+                    <p className="px-3 py-2 text-xs text-[var(--muted)]">{editSearch.trim() ? filteredEditTitles.length === 0 ? 'No matching titles' : filteredEditTitles.length + ' matching ' + (filteredEditTitles.length === 1 ? 'title' : 'titles') : 'Browse all ' + titles.length + ' titles'}</p>
+                    {filteredEditTitles.map((item) => <button key={item.id} type="button" role="option" aria-selected={item.id === editTitleId} onClick={() => selectEditTitle(item.id)} className={item.id === editTitleId ? 'flex w-full items-center justify-between gap-3 rounded-lg border border-[var(--accent)] bg-[var(--surface)] p-3 text-left' : 'flex w-full items-center justify-between gap-3 rounded-lg border border-transparent p-3 text-left transition hover:border-[var(--line)] hover:bg-[var(--surface)]'}>
+                      <span className="min-w-0"><span className="block truncate text-sm font-medium text-[var(--text)]">{item.title} <span className="text-xs text-[var(--muted)]">({item.year})</span></span><span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? 'Movie' : 'Series'} · {item.genre || 'No genre set'}</span></span>
+                      <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{item.id === editTitleId ? 'Selected' : 'Select'}</span>
+                    </button>)}
+                    {filteredEditTitles.length === 0 && <p className="px-3 pb-3 text-sm text-[var(--muted)]">Try another title, release year, or genre.</p>}
+                  </div>}
+                  {selectedEditTitle && <p className="mt-3 text-xs text-[var(--muted)]">Selected title: <span className="font-medium text-[var(--text)]">{selectedEditTitle.title} ({selectedEditTitle.year})</span> · Click the field to change it.</p>}
+                </div>
+
+                {selectedEditTitle
+                  ? <form onSubmit={(event) => void saveTitle(event, 'edit')} className="admin-panel h-fit space-y-4">
+                      <div><h3 className="font-serif text-2xl text-[var(--text)]">Edit {selectedEditTitle.title}</h3><p className="mt-2 text-sm text-[var(--muted)]">Changes are shared with every Glacier visitor.</p></div>
+                      <TitleFormFields value={draft} onChange={updateDraft} />
+                      <div className="flex flex-wrap gap-2"><button disabled={busy} type="submit" className="admin-primary">{busy ? 'Saving…' : 'Save changes'}</button><button type="button" onClick={() => void deleteTitle(selectedEditTitle.id)} className="admin-danger">Delete title</button></div>
+                    </form>
+                  : <div className="admin-panel"><p className="text-sm text-[var(--muted)]">Select a title above to show its editing form.</p></div>}
+              </>}
+          </section>
+
+          {addModalOpen && <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/70 p-3 sm:items-center sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAddModalOpen(false) }}>
+            <div role="dialog" aria-modal="true" aria-labelledby="add-title-modal-heading" className="admin-panel my-3 w-full max-w-3xl max-h-[calc(100vh-1.5rem)] overflow-y-auto shadow-2xl">
+              <div className="flex items-start justify-between gap-4">
+                <div><h2 id="add-title-modal-heading" className="font-serif text-2xl text-[var(--text)]">Add a title</h2><p className="mt-2 text-sm text-[var(--muted)]">Add a new entry to the shared Glacier catalogue.</p></div>
+                <button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary" aria-label="Close add title form">Close</button>
+              </div>
+              <form onSubmit={(event) => void saveTitle(event, 'add')} className="mt-6 space-y-4">
+                <TitleFormFields value={addDraft} onChange={updateAddDraft} />
+                <div className="flex flex-wrap gap-2"><button disabled={busy} type="submit" className="admin-primary">{busy ? 'Saving…' : 'Add to catalogue'}</button><button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary">Cancel</button></div>
+              </form>
+            </div>
+          </div>}
+        </>}
         {tab === 'downloads' && <section className="admin-panel mt-7"><h2 className="font-serif text-2xl text-[var(--text)]">Title download links</h2><p className="mt-2 text-sm text-[var(--muted)]">Add separate URLs for subtitled and Persian-dubbed versions. Leave a field empty to hide that quality on the title page.</p>{titles.length === 0 ? <p className="mt-5 text-sm text-[var(--muted)]">Add a title to the catalogue first.</p> : <>
           <div ref={downloadPickerRef} className="relative mt-6">
             <label className="admin-label">Search or choose a title<div className="admin-search-wrap mt-2"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-search-icon"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg><input type="search" role="combobox" aria-autocomplete="list" aria-expanded={downloadSearchOpen} aria-controls="download-title-results" value={downloadSearchOpen ? downloadSearch : (selectedDownloadTitle?.title ?? '')} onFocus={() => { setDownloadSearch(selectedDownloadTitle?.title ?? ''); setDownloadSearchOpen(true) }} onChange={(e) => { setDownloadSearch(e.target.value); setDownloadSearchOpen(true) }} onKeyDown={(e) => { if (e.key === 'Escape') { setDownloadSearchOpen(false); e.preventDefault() } else if (e.key === 'Enter' && downloadSearchOpen && filteredDownloadTitles.length > 0) { e.preventDefault(); setDownloadTitleId(filteredDownloadTitles[0].id); setDownloadSearch(''); setDownloadSearchOpen(false) } }} className={selectedDownloadTitle && !downloadSearchOpen ? "admin-field admin-search-field is-selected" : "admin-field admin-search-field"} placeholder="Type to search, or open to browse all titles" /></div></label>
