@@ -229,7 +229,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                     <div className="title-info-content">
                       {title.actors.trim() ? (
                         <div className="grid gap-3 sm:grid-cols-2">
-                          {title.actors.split(/\\r?\\n/).map((actor, index) => actor.trim()).filter(Boolean).map((actor, index) => (
+                          {title.actors.split(/\r?\n/).map((actor, index) => actor.trim()).filter(Boolean).map((actor, index) => (
                             <div key={index} className="title-person-card">
                               <div className="title-person-photo" aria-label="Actor photo placeholder"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.3"/><path d="M5.5 20c.5-3.5 2.8-5.3 6.5-5.3s6 1.8 6.5 5.3"/></svg></div>
                               <span className="text-sm font-medium text-[var(--text)]">{actor}</span>
