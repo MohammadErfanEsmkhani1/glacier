@@ -368,6 +368,7 @@ export default function AdminPage() {
                 <div><h2 id="add-title-modal-heading" className="font-serif text-2xl text-[var(--text)]">Add a title</h2><p className="mt-2 text-sm text-[var(--muted)]">Add a new entry to the shared Glacier catalogue.</p></div>
                 <button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary" aria-label="Close add title form">Close</button>
               </div>
+              {notice && <p role="status" className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{notice}</p>}
               <form onSubmit={(event) => void saveTitle(event, 'add')} className="mt-6 space-y-4">
                 <TitleFormFields value={addDraft} onChange={updateAddDraft} />
                 <div className="flex flex-wrap gap-2"><button disabled={busy} type="submit" className="admin-primary">{busy ? 'Saving…' : 'Add to catalogue'}</button><button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary">Cancel</button></div>
