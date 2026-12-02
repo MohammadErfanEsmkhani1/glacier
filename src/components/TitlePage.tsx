@@ -215,7 +215,11 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                 <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{title.kind === 'movie' ? 'Movie' : 'Series'} · Glacier catalogue</p>
                 <h1 className="mt-5 font-serif text-4xl leading-tight text-[var(--text)] sm:text-5xl">{title.title}</h1>
                 <p className="mt-5 text-sm text-[var(--muted)]">{title.year}{title.genre ? ' · ' + title.genre : ''}</p>
-                {title.short_description && <p className="mt-5 max-w-2xl whitespace-pre-line text-sm leading-7 text-[var(--muted)]">{title.short_description}</p>}
+                {userId ? (
+                  <button type="button" disabled={favoritesLoading} aria-pressed={isFavorite} onClick={() => void toggleFavorite(title.id)} className="mt-5 self-start rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:bg-[var(--surface)] disabled:opacity-50">{isFavorite ? '♥ Saved to favorites' : '♡ Add to favorites'}</button>
+                ) : (
+                  <a href="/register" className="mt-5 inline-flex self-start rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]">Sign in to save</a>
+                )}
                 <div className="mt-8 h-px w-20 bg-[var(--accent)]/60" />
                 <div className="title-info-stack mt-8">
                   <details className="title-info-accordion">
@@ -251,11 +255,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                     ) : <p className="text-sm text-[var(--muted)]">Director information will be added soon.</p>}
                   </section>
                 </div>
-                {userId ? (
-                  <button type="button" disabled={favoritesLoading} aria-pressed={isFavorite} onClick={() => void toggleFavorite(title.id)} className="mt-9 rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:bg-[var(--surface)] disabled:opacity-50">{isFavorite ? '♥ Saved to favorites' : '♡ Add to favorites'}</button>
-                ) : (
-                  <a href="/register" className="mt-9 inline-flex rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]">Sign in to save</a>
-                )}
+
               </div>
             </motion.article>
 
