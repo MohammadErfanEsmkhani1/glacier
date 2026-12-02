@@ -12,6 +12,7 @@ export type CatalogTitle = {
   short_description: string
   full_description: string
   actors: string
+  director: string
   poster_url: string | null
   featured: boolean
   createdAt?: string
@@ -30,6 +31,7 @@ function readLocalCatalog(): CatalogTitle[] {
         short_description: item.short_description ?? item.description ?? '',
         full_description: item.full_description ?? '',
         actors: item.actors ?? '',
+        director: item.director ?? '',
       } as CatalogTitle
     }) : []
   } catch {
@@ -76,7 +78,7 @@ async function loadCatalog(force = false) {
     try {
       const { data, error } = await supabase
         .from('titles')
-        .select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,poster_url,featured,created_at')
+        .select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,featured,created_at')
         .order('sort_order', { ascending: true })
         .order('title', { ascending: true })
 
@@ -99,6 +101,7 @@ async function loadCatalog(force = false) {
         short_description: item.short_description ?? '',
         full_description: item.full_description ?? '',
         actors: item.actors ?? '',
+        director: item.director ?? '',
         poster_url: item.poster_url,
         featured: item.featured,
         createdAt: item.created_at,
