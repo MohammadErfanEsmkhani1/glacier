@@ -51,7 +51,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         return
       }
       const titleQuery = supabase.from('titles')
-        .select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,featured')
+        .select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured')
       const { data, error } = titleId
         ? await titleQuery.eq('id', titleId).maybeSingle()
         : await titleQuery.eq('slug', titleSlug ?? '').maybeSingle()
@@ -74,6 +74,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         actors: data.actors ?? '',
         director: data.director ?? '',
         poster_url: data.poster_url,
+        banner_url: data.banner_url ?? null,
         featured: data.featured,
       }
       setTitle(item)
@@ -201,9 +202,9 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
     <main data-preloader-pending={loading || favoritesLoading ? 'true' : undefined} className="title-page-main relative isolate min-h-screen px-5 pb-24 pt-36 sm:px-8">
       {!loading && title && (
         <div className="title-page-banner" aria-hidden="true">
-          {title.poster_url && (
+          {(title.banner_url || title.poster_url) && (
             <img
-              src={getPosterImageUrl(title.poster_url, 1200)}
+              src={getPosterImageUrl(title.banner_url || title.poster_url, 1600)}
               alt=""
               className="title-page-banner-image"
             />
