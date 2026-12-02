@@ -82,7 +82,7 @@ function App() {
   useEffect(() => installScrollRestoration(), [])
 
   useEffect(() => {
-    const isKnownPath = path === '/' || specialPaths.includes(path) || /^\\/title\\/[^/]+$/i.test(path)
+    const isKnownPath = path === '/' || specialPaths.includes(path) || /^\/title\/[^/]+$/i.test(path)
     if (isKnownPath) return
 
     // Keep the existing fallback-to-home behavior, but clean the address bar too.
