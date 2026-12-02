@@ -926,3 +926,52 @@
   scroll-snap-align:start;
 }
 
+
+
+/* Cinematic, title-specific banner that softly fades into the page. */
+.title-page-main {
+  background:var(--page);
+}
+.title-page-banner {
+  position:absolute;
+  inset:0 0 auto;
+  z-index:0;
+  height:clamp(38rem,78vh,54rem);
+  overflow:hidden;
+  background:
+    radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--accent) 15%,transparent),transparent 58%),
+    var(--page);
+  pointer-events:none;
+}
+.title-page-banner-image {
+  position:absolute;
+  inset:-1.5rem;
+  width:calc(100% + 3rem);
+  height:calc(100% + 3rem);
+  object-fit:cover;
+  object-position:center 22%;
+  filter:blur(24px) saturate(.82);
+  opacity:.46;
+  transform:scale(1.04);
+}
+.title-page-banner-fade {
+  position:absolute;
+  inset:0;
+  background:linear-gradient(
+    to bottom,
+    color-mix(in srgb,var(--page) 12%,transparent) 0%,
+    color-mix(in srgb,var(--page) 25%,transparent) 42%,
+    color-mix(in srgb,var(--page) 72%,transparent) 70%,
+    var(--page) 100%
+  );
+}
+@media (max-width:760px) {
+  .title-page-banner {
+    height:min(58rem,max(48rem,112vh));
+  }
+  .title-page-banner-image {
+    object-position:center 18%;
+    filter:blur(22px) saturate(.82);
+    opacity:.4;
+  }
+}
