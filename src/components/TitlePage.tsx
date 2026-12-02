@@ -224,32 +224,32 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                       <p className="whitespace-pre-line text-sm leading-7 text-[var(--muted)]">{title.full_description || 'A full description for this title will be added soon.'}</p>
                     </div>
                   </details>
-                  <details className="title-info-accordion">
-                    <summary><span>Actors</span><span className="title-info-summary-hint">Cast members</span></summary>
-                    <div className="title-info-content">
-                      {title.actors.trim() ? (
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          {title.actors.split(/\r?\n/).map((actor) => actor.trim()).filter(Boolean).map((actor, index) => (
-                            <div key={index} className="title-person-card">
-                              <div className="title-person-photo" aria-label="Actor photo placeholder"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.3"/><path d="M5.5 20c.5-3.5 2.8-5.3 6.5-5.3s6 1.8 6.5 5.3"/></svg></div>
-                              <span className="text-sm font-medium text-[var(--text)]">{actor}</span>
-                            </div>
-                          ))}
-                        </div>
-                      ) : <p className="text-sm text-[var(--muted)]">Actor information will be added soon.</p>}
-                    </div>
-                  </details>
-                  <details className="title-info-accordion">
-                    <summary><span>Director</span><span className="title-info-summary-hint">Director information</span></summary>
-                    <div className="title-info-content">
-                      {title.director.trim() ? (
-                        <div className="title-person-card title-director-card">
-                          <div className="title-person-photo" aria-label="Director photo placeholder"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.3"/><path d="M5.5 20c.5-3.5 2.8-5.3 6.5-5.3s6 1.8 6.5 5.3"/></svg></div>
-                          <span className="text-sm font-medium text-[var(--text)]">{title.director}</span>
-                        </div>
-                      ) : <p className="text-sm text-[var(--muted)]">Director information will be added soon.</p>}
-                    </div>
-                  </details>
+                  <section className="title-people-section" aria-labelledby="actors-heading">
+                    <h2 id="actors-heading" className="title-people-heading">Actors</h2>
+                    {title.actors.trim() ? (
+                      <div className="title-people-scroll" aria-label="Actors, horizontally scrollable">
+                        {title.actors.split(/\r?\n/).map((actor) => actor.trim()).filter(Boolean).map((actor, index) => (
+                          <div key={index} className="title-person-card">
+                            <div className="title-person-photo" aria-label="Actor photo placeholder"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.3"/><path d="M5.5 20c.5-3.5 2.8-5.3 6.5-5.3s6 1.8 6.5 5.3"/></svg></div>
+                            <span className="text-sm font-medium text-[var(--text)]">{actor}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : <p className="text-sm text-[var(--muted)]">Actor information will be added soon.</p>}
+                  </section>
+                  <section className="title-people-section" aria-labelledby="directors-heading">
+                    <h2 id="directors-heading" className="title-people-heading">Directors</h2>
+                    {title.director.trim() ? (
+                      <div className="title-people-scroll" aria-label="Directors, horizontally scrollable">
+                        {title.director.split(/\r?\n/).map((director) => director.trim()).filter(Boolean).map((director, index) => (
+                          <div key={index} className="title-person-card">
+                            <div className="title-person-photo" aria-label="Director photo placeholder"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.3"/><path d="M5.5 20c.5-3.5 2.8-5.3 6.5-5.3s6 1.8 6.5 5.3"/></svg></div>
+                            <span className="text-sm font-medium text-[var(--text)]">{director}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : <p className="text-sm text-[var(--muted)]">Director information will be added soon.</p>}
+                  </section>
                 </div>
                 {userId ? (
                   <button type="button" disabled={favoritesLoading} aria-pressed={isFavorite} onClick={() => void toggleFavorite(title.id)} className="mt-9 rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:bg-[var(--surface)] disabled:opacity-50">{isFavorite ? '♥ Saved to favorites' : '♡ Add to favorites'}</button>
