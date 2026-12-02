@@ -9,7 +9,9 @@ export type CatalogTitle = {
   kind: CatalogKind
   year: number
   genre: string
-  description: string
+  short_description: string
+  full_description: string
+  actors: string
   poster_url: string | null
   featured: boolean
   createdAt?: string
@@ -21,7 +23,15 @@ function readLocalCatalog(): CatalogTitle[] {
   try {
     const saved = localStorage.getItem('glacier-catalogue')
     const parsed: unknown = saved ? JSON.parse(saved) : []
-    return Array.isArray(parsed) ? parsed as CatalogTitle[] : []
+    return Array.isArray(parsed) ? parsed.map((entry) => {
+      const item = entry as Partial<CatalogTitle> & { description?: string }
+      return {
+        ...item,
+        short_description: item.short_description ?? item.description ?? '',
+        full_description: item.full_description ?? '',
+        actors: item.actors ?? '',
+      } as CatalogTitle
+    }) : []
   } catch {
     return []
   }
@@ -66,7 +76,7 @@ async function loadCatalog(force = false) {
     try {
       const { data, error } = await supabase
         .from('titles')
-        .select('id,slug,title,kind,release_year,genre,description,poster_url,featured,created_at')
+        .select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,poster_url,featured,created_at')
         .order('sort_order', { ascending: true })
         .order('title', { ascending: true })
 
@@ -86,7 +96,9 @@ async function loadCatalog(force = false) {
         kind: item.kind,
         year: item.release_year ?? 0,
         genre: item.genre,
-        description: item.description,
+        short_description: item.short_description ?? '',
+        full_description: item.full_description ?? '',
+        actors: item.actors ?? '',
         poster_url: item.poster_url,
         featured: item.featured,
         createdAt: item.created_at,
