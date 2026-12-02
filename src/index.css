@@ -989,4 +989,7 @@
   }
 }
 
-.palette-swatch { border:1px solid #fff; }
+.palette-swatch {
+  border:1px solid var(--accent);
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent),0 2px 8px color-mix(in srgb,var(--accent) 18%,transparent);
+}
