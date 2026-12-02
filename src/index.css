@@ -759,7 +759,11 @@
     right:.4rem;
     padding:.35rem;
     gap:.25rem;
+    grid-template-columns:minmax(0,1fr) auto;
   }
+  .glacier-homebar > .account-header-link { grid-column:1; grid-row:1; }
+  .glacier-homebar > .theme-control { grid-column:2; grid-row:1; }
+  .glacier-homebar-nav { grid-column:1 / -1; grid-row:2; }
   .glacier-homebar-nav {
     gap:.1rem;
     padding:.18rem .2rem;
