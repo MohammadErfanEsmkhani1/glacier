@@ -9,7 +9,7 @@ type DownloadVersion = 'subbed' | 'dubbed'
 const downloadVersions: DownloadVersion[] = ['subbed', 'dubbed']
 const downloadQualities: DownloadQuality[] = ['360p', '480p', '720p', '1080p']
 type Draft = Omit<CatalogTitle, 'id'> & { id?: string }
-const emptyDraft: Draft = { title: '', kind: 'movie', year: new Date().getFullYear(), genre: '', short_description: '', full_description: '', actors: '', poster_url: null, featured: false }
+const emptyDraft: Draft = { title: '', kind: 'movie', year: new Date().getFullYear(), genre: '', short_description: '', full_description: '', actors: '', director: '', poster_url: null, featured: false }
 
 function matchesTitleSearch(item: CatalogTitle, query: string) {
   const normalizedQuery = String(query ?? '').trim().toLocaleLowerCase()
@@ -81,7 +81,7 @@ export default function AdminPage() {
     }
     try {
       const [catalogResult, sectionResult, pageResult, settingsResult, downloadResult] = await Promise.all([
-        supabase.from('titles').select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,poster_url,featured').order('sort_order').order('title'),
+        supabase.from('titles').select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,featured').order('sort_order').order('title'),
         supabase.from('site_sections').select('section_key,title,description'),
         supabase.from('site_pages').select('slug,seo_title,seo_description'),
         supabase.from('site_settings').select('palette').eq('id', true).maybeSingle(),
@@ -92,7 +92,7 @@ export default function AdminPage() {
         setNotice('Could not load saved settings: ' + failure.message)
         return
       }
-      const loadedTitles = (catalogResult.data ?? []).map((item) => ({ id: item.id, slug: item.slug, title: item.title, kind: item.kind, year: item.release_year ?? 0, genre: item.genre, short_description: item.short_description ?? '', full_description: item.full_description ?? '', actors: item.actors ?? '', poster_url: item.poster_url, featured: item.featured }))
+      const loadedTitles = (catalogResult.data ?? []).map((item) => ({ id: item.id, slug: item.slug, title: item.title, kind: item.kind, year: item.release_year ?? 0, genre: item.genre, short_description: item.short_description ?? '', full_description: item.full_description ?? '', actors: item.actors ?? '', director: item.director ?? '', poster_url: item.poster_url, featured: item.featured }))
       setTitles(loadedTitles)
       const linksByTitle: Record<string, Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>>> = {}
       for (const row of downloadResult.data ?? []) {
@@ -155,7 +155,7 @@ export default function AdminPage() {
       }
     }
 
-    const payload = { title: normalizedTitle, slug, kind: draft.kind, release_year: draft.year, genre: draft.genre, short_description: draft.short_description, full_description: draft.full_description, actors: draft.actors, description: draft.short_description, poster_url: draft.poster_url, featured: draft.featured }
+    const payload = { title: normalizedTitle, slug, kind: draft.kind, release_year: draft.year, genre: draft.genre, short_description: draft.short_description, full_description: draft.full_description, actors: draft.actors, director: draft.director, description: draft.short_description, poster_url: draft.poster_url, featured: draft.featured }
     const result = editingId
       ? await supabase.from('titles').update(payload).eq('id', editingId)
       : await supabase.from('titles').insert(payload)
@@ -285,13 +285,14 @@ export default function AdminPage() {
             <label className="admin-label">Poster image URL<input type="url" value={draft.poster_url ?? ''} onChange={(e) => updateDraft('poster_url', e.target.value || null)} className="admin-field" placeholder="https://..." /></label>
             <label className="admin-label">Short description <span className="font-normal text-[var(--muted)]">(shown on cards and in favourites)</span><textarea rows={3} value={draft.short_description} onChange={(e) => updateDraft('short_description', e.target.value)} className="admin-field" placeholder="A concise introduction for catalogue cards" /></label>
             <label className="admin-label">Full description <span className="font-normal text-[var(--muted)]">(shown in the title-page accordion)</span><textarea rows={6} value={draft.full_description} onChange={(e) => updateDraft('full_description', e.target.value)} className="admin-field" placeholder="Tell visitors more about the story, themes, and details of this title." /></label>
-            <label className="admin-label">Actors / cast<textarea rows={4} value={draft.actors} onChange={(e) => updateDraft('actors', e.target.value)} className="admin-field" placeholder="Add actors, one per line. You can include the characters they play." /></label>
+            <label className="admin-label">Actors<textarea rows={4} value={draft.actors} onChange={(e) => updateDraft('actors', e.target.value)} className="admin-field" placeholder="Add actors, one per line. You can include the characters they play." /><span className="mt-1 block text-xs font-normal text-[var(--muted)]">Each line will have its own reserved portrait space on the title page.</span></label>
+            <label className="admin-label">Director<input value={draft.director} onChange={(e) => updateDraft('director', e.target.value)} className="admin-field" placeholder="Director name" /><span className="mt-1 block text-xs font-normal text-[var(--muted)]">A separate portrait space will be reserved for the director.</span></label>
             <label className="flex items-center gap-2 text-sm text-[var(--muted)]"><input type="checkbox" checked={draft.featured} onChange={(e) => updateDraft('featured', e.target.checked)} /> Feature on the home page</label>
             <div className="flex flex-wrap gap-2"><button disabled={busy} type="submit" className="admin-primary">{busy ? 'Saving…' : editingId ? 'Save changes' : 'Add to catalogue'}</button>{editingId && <button type="button" onClick={() => { setEditingId(null); setDraft(emptyDraft) }} className="admin-secondary">Cancel</button>}</div>
           </form>
           <div className="admin-panel"><div className="flex items-end justify-between gap-3"><div><h2 className="font-serif text-2xl text-[var(--text)]">Your titles</h2><p className="mt-2 text-sm text-[var(--muted)]">{titles.length} entries</p></div></div>
             <TitleSearch value={catalogueSearch} onChange={setCatalogueSearch} resultCount={filteredCatalogueTitles.length} totalCount={titles.length} />
-            <div className="mt-5 space-y-3">{filteredCatalogueTitles.map((item) => <article key={item.id} className="flex flex-col gap-3 rounded-xl border border-[var(--line)] p-4 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="font-medium text-[var(--text)]">{item.title} <span className="ml-2 text-xs text-[var(--muted)]">{item.year}</span></p><p className="mt-1 text-xs text-[var(--muted)]">{item.kind === 'movie' ? 'Movie' : 'Series'} · {item.genre || 'No genre set'}</p>{item.short_description && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[var(--muted)]">{item.short_description}</p>}</div><div className="flex shrink-0 gap-2"><button type="button" onClick={() => { setEditingId(item.id); setDraft({ slug:item.slug, title:item.title,kind:item.kind,year:item.year,genre:item.genre,short_description:item.short_description,full_description:item.full_description,actors:item.actors,poster_url:item.poster_url,featured:item.featured }) }} className="admin-secondary">Edit</button><button type="button" onClick={() => void deleteTitle(item.id)} className="admin-danger">Delete</button></div></article>)}
+            <div className="mt-5 space-y-3">{filteredCatalogueTitles.map((item) => <article key={item.id} className="flex flex-col gap-3 rounded-xl border border-[var(--line)] p-4 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="font-medium text-[var(--text)]">{item.title} <span className="ml-2 text-xs text-[var(--muted)]">{item.year}</span></p><p className="mt-1 text-xs text-[var(--muted)]">{item.kind === 'movie' ? 'Movie' : 'Series'} · {item.genre || 'No genre set'}</p>{item.short_description && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[var(--muted)]">{item.short_description}</p>}</div><div className="flex shrink-0 gap-2"><button type="button" onClick={() => { setEditingId(item.id); setDraft({ slug:item.slug, title:item.title,kind:item.kind,year:item.year,genre:item.genre,short_description:item.short_description,full_description:item.full_description,actors:item.actors,director:item.director,poster_url:item.poster_url,featured:item.featured }) }} className="admin-secondary">Edit</button><button type="button" onClick={() => void deleteTitle(item.id)} className="admin-danger">Delete</button></div></article>)}
             {titles.length === 0 && <p className="rounded-xl border border-dashed border-[var(--line)] p-8 text-center text-sm text-[var(--muted)]">Your catalogue is empty. Add a title to begin.</p>}</div>
           </div>
         </section>}
