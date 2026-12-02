@@ -833,19 +833,14 @@
 }
 .title-info-accordion > summary::-webkit-details-marker { display:none; }
 .title-info-accordion > summary::after {
-  display:grid;
-  width:1.85rem;
-  height:1.85rem;
-  flex:none;
-  place-items:center;
-  border:1px solid var(--line);
-  border-radius:50%;
-  color:var(--accent);
-  content:"";
-  border-right:1.8px solid var(--accent);
-  border-bottom:1.8px solid var(--accent);
+  display:block;
   width:.55rem;
   height:.55rem;
+  flex:none;
+  border:0;
+  border-right:1.8px solid var(--accent);
+  border-bottom:1.8px solid var(--accent);
+  content:"";
   transform:translateY(-.15rem) rotate(45deg);
   transition:transform .2s ease;
 }
