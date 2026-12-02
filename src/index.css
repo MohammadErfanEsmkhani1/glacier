@@ -988,3 +988,6 @@
     );
   }
 }
+
+.palette-swatch { border:1px solid #000; }
+:root[data-mode="light"] .palette-swatch { border-color:#fff; }
