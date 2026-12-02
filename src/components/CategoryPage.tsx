@@ -18,7 +18,7 @@ export default function CategoryPage() {
   const filtered = useMemo(() => titles.filter((item) => {
     const term = query.trim().toLowerCase()
     return (kind === 'all' || item.kind === kind) &&
-      (!term || (item.title + ' ' + item.genre + ' ' + item.year + ' ' + item.description).toLowerCase().includes(term))
+      (!term || (item.title + ' ' + item.genre + ' ' + item.year + ' ' + item.short_description).toLowerCase().includes(term))
   }), [titles, kind, query])
   const heading = kind === 'all' ? 'Everything' : kind === 'movie' ? 'Movies' : 'Series'
 
@@ -56,7 +56,7 @@ export default function CategoryPage() {
                 <h3 className="mt-2 min-w-0 break-words font-serif text-xs leading-snug text-[var(--text)] group-hover:text-[var(--accent)] sm:text-sm lg:text-base">{item.title}</h3>
               </a>
               <p className="mt-1 text-[10px] text-[var(--muted)]">{item.year} · {item.genre}</p>
-              <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[var(--muted)]">{item.description}</p>
+              <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[var(--muted)]">{item.short_description}</p>
               {userId ? (
                 <button type="button" aria-pressed={favoriteIds.includes(item.id)} onClick={() => void toggleFavorite(item.id)} className="mt-3 rounded-full border border-[var(--line)] px-3 py-2 text-xs font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:bg-[var(--surface)]">
                   {favoriteIds.includes(item.id) ? '♥ Saved' : '♡ Add to favorites'}
