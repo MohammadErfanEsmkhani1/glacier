@@ -198,8 +198,20 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
 
 
   return (
-    <main data-preloader-pending={loading || favoritesLoading ? 'true' : undefined} className="min-h-screen px-5 pb-24 pt-36 sm:px-8">
-      <div className="mx-auto max-w-6xl">
+    <main data-preloader-pending={loading || favoritesLoading ? 'true' : undefined} className="title-page-main relative isolate min-h-screen px-5 pb-24 pt-36 sm:px-8">
+      {!loading && title && (
+        <div className="title-page-banner" aria-hidden="true">
+          {title.poster_url && (
+            <img
+              src={getPosterImageUrl(title.poster_url, 1200)}
+              alt=""
+              className="title-page-banner-image"
+            />
+          )}
+          <div className="title-page-banner-fade" />
+        </div>
+      )}
+      <div className="relative z-10 mx-auto max-w-6xl">
         <a href={returnTo} className="inline-flex items-center gap-2 text-sm text-[var(--muted)] transition hover:text-[var(--text)]">← Back</a>
         {loading ? (
           <div className="py-28 text-center text-sm text-[var(--muted)]">Loading title…</div>
