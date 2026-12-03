@@ -170,6 +170,14 @@
 }
 .hero-video-layer-active { opacity:1; }
 .hero-video-layer-next { opacity:0; }
+
+/* On narrow screens, preserve the full widescreen frame instead of zoom-cropping it. */
+@media (max-width:760px) {
+  .hero-video-layer {
+    object-fit:contain;
+    object-position:center center;
+  }
+}
 @media (prefers-reduced-motion:reduce) {
   .hero-video-layer { transition:none; }
 }
