@@ -171,11 +171,14 @@
 .hero-video-layer-active { opacity:1; }
 .hero-video-layer-next { opacity:0; }
 
-/* Stretch the hero video to the full viewport on small screens. */
+/* Give the video a wider mobile frame without distorting its original aspect ratio. */
 @media (max-width:760px) {
   .hero-video-layer {
-    object-fit:fill;
-    object-position:center center;
+    width:135%;
+    max-width:none;
+    left:-17.5%;
+    object-fit:cover;
+    object-position:center 55%;
   }
 }
 @media (prefers-reduced-motion:reduce) {
