@@ -171,11 +171,11 @@
 .hero-video-layer-active { opacity:1; }
 .hero-video-layer-next { opacity:0; }
 
-/* Keep the cinematic full-bleed crop on phones, with a soft finish for compression artifacts. */
+/* Stretch the hero video to the full viewport on small screens. */
 @media (max-width:760px) {
   .hero-video-layer {
-    filter:blur(2.5px);
-    transform:scale(1.03);
+    object-fit:fill;
+    object-position:center center;
   }
 }
 @media (prefers-reduced-motion:reduce) {
