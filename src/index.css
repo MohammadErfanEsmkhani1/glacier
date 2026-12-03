@@ -171,11 +171,11 @@
 .hero-video-layer-active { opacity:1; }
 .hero-video-layer-next { opacity:0; }
 
-/* On narrow screens, preserve the full widescreen frame instead of zoom-cropping it. */
+/* Keep the cinematic full-bleed crop on phones, with a soft finish for compression artifacts. */
 @media (max-width:760px) {
   .hero-video-layer {
-    object-fit:contain;
-    object-position:center center;
+    filter:blur(1.25px);
+    transform:scale(1.015);
   }
 }
 @media (prefers-reduced-motion:reduce) {
