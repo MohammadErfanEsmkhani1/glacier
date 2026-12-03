@@ -174,8 +174,8 @@
 /* Keep the cinematic full-bleed crop on phones, with a soft finish for compression artifacts. */
 @media (max-width:760px) {
   .hero-video-layer {
-    filter:blur(1.25px);
-    transform:scale(1.015);
+    filter:blur(2.5px);
+    transform:scale(1.03);
   }
 }
 @media (prefers-reduced-motion:reduce) {
