@@ -428,6 +428,9 @@ function startPersonalLists() {
     publishSnapshot({ loadingFavorites: false, loadingRecent: false })
     return
   }
+  // Capture the narrowed client once; callbacks execute after this function
+  // returns, so TypeScript cannot safely narrow the imported nullable binding.
+  const client = supabase
 
   try {
     if (typeof BroadcastChannel !== 'undefined') {
@@ -472,13 +475,13 @@ function startPersonalLists() {
   window.addEventListener('storage', handleStorage)
 
   let initialAuthEventReceived = false
-  const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+  const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
     initialAuthEventReceived = true
-    if (session?.access_token) void supabase.realtime.setAuth(session.access_token)
+    if (session?.access_token) void client.realtime.setAuth(session.access_token)
     Promise.resolve().then(() => activateUser(session?.user.id ?? null))
   })
 
-  void supabase.auth.getSession().then(({ data }) => {
+  void client.auth.getSession().then(({ data }) => {
     if (!initialAuthEventReceived) activateUser(data.session?.user.id ?? null)
   })
 
