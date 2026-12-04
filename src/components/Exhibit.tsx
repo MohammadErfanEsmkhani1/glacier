@@ -16,7 +16,7 @@ export default function Exhibit() {
   return (
     <section id="exhibit" className="recommendations-atmosphere scroll-mt-0 px-6 py-24 md:px-10 md:py-32">
       <div className="mx-auto max-w-6xl">
-        <SectionHeading eyebrow="Explore · selected by Glacier" title={copy.title} intro={copy.description} />
+        <SectionHeading eyebrow={copy.eyebrow || 'Explore · selected by Glacier'} title={copy.title} intro={copy.description} />
         <div className="mt-12 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap gap-2" aria-label="Filter recommendations">
             {([['all', 'Everything'], ['movie', 'Movies'], ['series', 'Series']] as const).map(([value, label]) => (
@@ -45,7 +45,7 @@ export default function Exhibit() {
         </div>
         {favoriteError && <p role="status" className="mt-4 text-xs text-[var(--muted)]">Favorites could not be updated. Please try again.</p>}
         {visible.length === 0 && <p className="mt-8 rounded-2xl border border-dashed border-[var(--line)] p-9 text-center text-sm text-[var(--muted)]">No titles in this category yet.</p>}
-        <a href="/categories" className="mx-auto mt-10 flex w-fit rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:bg-[var(--surface)]">Browse all categories</a>
+        <a href="/categories" className="mx-auto mt-10 flex w-fit rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:bg-[var(--surface)]">{copy.buttonText || 'Browse all categories'}</a>
       </div>
     </section>
   )
