@@ -73,11 +73,15 @@ export function useFavorites() {
     // Replay optimistic changes before reading the server. This prevents an
     // older database response from erasing a save made just before Back.
     await Promise.all(pending.map(async (change) => {
-      const result = await persistFavoriteChange(id, change.titleId, change.present)
-      if (!result.error) {
-        clearPendingPersonalChange('favorites', id, change.titleId, change.updatedAt)
-      } else {
-        setError(result.error.message)
+      try {
+        const result = await persistFavoriteChange(id, change.titleId, change.present)
+        if (!result.error) {
+          clearPendingPersonalChange('favorites', id, change.titleId, change.updatedAt)
+        } else {
+          setError(result.error.message)
+        }
+      } catch (requestError) {
+        setError(requestError instanceof Error ? requestError.message : 'A favorite is still waiting to sync.')
       }
     }))
 
