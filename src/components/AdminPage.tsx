@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { slugifyTitle, type CatalogKind, type CatalogTitle } from '../lib/catalog'
-import { applyPalette, defaultCopy, defaultSeo, getPalette, type PageSeo, type Palette, type SiteCopy } from '../lib/siteStorage'
+import { applyPalette, applySiteBranding, defaultBranding, defaultCopy, defaultSeo, getPalette, type BrandIcon, type PageSeo, type Palette, type SiteBranding, type SiteCopy } from '../lib/siteStorage'
 
 type AdminTab = 'catalogue' | 'downloads' | 'content' | 'seo' | 'appearance'
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
@@ -62,6 +62,7 @@ export default function AdminPage() {
   })
   const [draft, setDraft] = useState<Draft>(emptyDraft)
   const [copy, setCopy] = useState<Record<string, SiteCopy>>(defaultCopy)
+  const [branding, setBranding] = useState<SiteBranding>(defaultBranding)
   const [seo, setSeo] = useState<Record<string, PageSeo>>(defaultSeo)
   const [palette, setPalette] = useState<Palette>(getPalette())
   const [notice, setNotice] = useState('')
@@ -124,9 +125,9 @@ export default function AdminPage() {
     try {
       const [catalogResult, sectionResult, pageResult, settingsResult, downloadResult] = await Promise.all([
         supabase.from('titles').select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured').order('sort_order').order('title'),
-        supabase.from('site_sections').select('section_key,title,description'),
+        supabase.from('site_sections').select('section_key,title,description,eyebrow,button_text,supporting_text,extra_copy'),
         supabase.from('site_pages').select('slug,seo_title,seo_description'),
-        supabase.from('site_settings').select('palette').eq('id', true).maybeSingle(),
+        supabase.from('site_settings').select('palette,site_name,brand_icon,brand_tagline').eq('id', true).maybeSingle(),
         supabase.from('title_download_links').select('title_id,version,quality,url'),
       ])
       const failure = catalogResult.error || sectionResult.error || pageResult.error || settingsResult.error || downloadResult.error
@@ -149,12 +150,24 @@ export default function AdminPage() {
       setDownloadLinks(linksByTitle)
       setDownloadTitleId((current) => loadedTitles.some((item) => item.id === current) ? current : '')
       const nextCopy = { ...defaultCopy }
-      for (const item of sectionResult.data ?? []) nextCopy[item.section_key] = { title: item.title, description: item.description }
+      for (const item of sectionResult.data ?? []) {
+        const fallback = defaultCopy[item.section_key] ?? { title: '', description: '' }
+        nextCopy[item.section_key] = {
+          ...fallback,
+          title: item.title ?? fallback.title,
+          description: item.description ?? fallback.description,
+          eyebrow: item.eyebrow || fallback.eyebrow || '',
+          buttonText: item.button_text || fallback.buttonText || '',
+          supportingText: item.supporting_text || fallback.supportingText || '',
+          extras: { ...(fallback.extras ?? {}), ...((item.extra_copy ?? {}) as Record<string, string>) },
+        }
+      }
       setCopy(nextCopy)
       const nextSeo = { ...defaultSeo }
       for (const item of pageResult.data ?? []) nextSeo[item.slug] = { title: item.seo_title, description: item.seo_description }
       setSeo(nextSeo)
       if (settingsResult.data?.palette) setPalette(settingsResult.data.palette as Palette)
+      if (settingsResult.data) setBranding({ name: settingsResult.data.site_name || defaultBranding.name, icon: (settingsResult.data.brand_icon || defaultBranding.icon) as BrandIcon, tagline: settingsResult.data.brand_tagline ?? defaultBranding.tagline })
     } catch (error) {
       setNotice('Could not load saved settings: ' + (error instanceof Error ? error.message : 'Please try again.'))
     } finally {
@@ -283,7 +296,9 @@ export default function AdminPage() {
     setBusy(true)
     const rows = Object.entries(copy).map(([section_key, value], sort_order) => ({
       page_slug: section_key === 'categories' ? 'categories' : 'home',
-      section_key, title: value.title, description: value.description, sort_order,
+      section_key, title: value.title, description: value.description,
+      eyebrow: value.eyebrow ?? '', button_text: value.buttonText ?? '',
+      supporting_text: value.supportingText ?? '', extra_copy: value.extras ?? {}, sort_order,
     }))
     const { error } = await supabase.from('site_sections').upsert(rows, { onConflict: 'page_slug,section_key' })
     setBusy(false)
@@ -299,6 +314,23 @@ export default function AdminPage() {
     setBusy(false)
     setNotice(error ? 'Could not save SEO settings: ' + error.message : 'SEO settings saved to the Glacier database.')
     if (!error) window.dispatchEvent(new Event('glacier:seo-updated'))
+  }
+
+  const updateCopyField = (key: string, field: 'title' | 'description' | 'eyebrow' | 'buttonText' | 'supportingText', value: string) => {
+    setCopy((current) => ({ ...current, [key]: { ...(current[key] ?? { title: '', description: '' }), [field]: value } }))
+  }
+  const updateCopyExtra = (key: string, field: string, value: string) => {
+    setCopy((current) => ({ ...current, [key]: { ...(current[key] ?? { title: '', description: '' }), extras: { ...(current[key]?.extras ?? {}), [field]: value } } }))
+  }
+  const saveBranding = async () => {
+    if (!supabase) return
+    setBusy(true)
+    const normalized = { ...branding, name: branding.name.trim() || defaultBranding.name }
+    const { error } = await supabase.from('site_settings').update({ site_name: normalized.name, brand_icon: normalized.icon, brand_tagline: normalized.tagline }).eq('id', true)
+    setBusy(false)
+    if (error) { setNotice('Could not save site identity: ' + error.message); return }
+    setBranding(normalized); applySiteBranding(normalized)
+    setNotice('Website name and hero identity saved across the site.')
   }
 
   const selectPalette = async (value: Palette) => {
@@ -389,9 +421,140 @@ export default function AdminPage() {
           </div>
           {selectedDownloadTitle && <><div className="mt-6 grid gap-6 md:grid-cols-2">{downloadVersions.map((version) => <div key={version} className="rounded-xl border border-[var(--line)] p-4"><h3 className="font-serif text-xl text-[var(--text)]">{version === 'subbed' ? 'Subtitled' : 'Dubbed'}</h3><p className="mt-2 text-sm text-[var(--muted)]">{version === 'subbed' ? 'Movie with Persian subtitles' : 'Movie dubbed in Persian'}</p><div className="mt-4 space-y-3">{downloadQualities.map((quality) => <label key={quality} className="admin-label">{quality} download URL<input type="url" value={downloadDraft[version][quality]} onChange={(e) => setDownloadDraft((current) => ({ ...current, [version]: { ...current[version], [quality]: e.target.value } }))} className="admin-field" placeholder="https://..." /></label>)}</div></div>)}</div><div className="mt-6 flex flex-wrap items-center gap-3"><button disabled={savingDownloadLinks || !downloadTitleId} type="button" onClick={() => void saveDownloadLinks()} className="admin-primary">{savingDownloadLinks ? 'Saving…' : 'Save download links'}</button><span className="text-xs text-[var(--muted)]">Only non-empty links appear to visitors.</span></div></>}
         </div>}</section>}
-        {tab === 'content' && <section className="admin-panel mt-7"><h2 className="font-serif text-2xl text-[var(--text)]">Edit section titles and descriptions</h2><p className="mt-2 text-sm text-[var(--muted)]">Changes are saved to the shared database.</p><div className="mt-6 grid gap-5 md:grid-cols-2">{Object.entries(sectionLabels).map(([key,label]) => <div key={key} className="rounded-xl border border-[var(--line)] p-4"><p className="mb-3 text-xs font-semibold uppercase tracking-wider text-[var(--accent)]">{label}</p><label className="admin-label">Title<input value={copy[key]?.title ?? ''} onChange={(e) => setCopy((c) => ({...c,[key]:{...(c[key] ?? {title:'',description:''}),title:e.target.value}}))} className="admin-field" /></label><label className="admin-label mt-3">Description<textarea rows={3} value={copy[key]?.description ?? ''} onChange={(e) => setCopy((c) => ({...c,[key]:{...(c[key] ?? {title:'',description:''}),description:e.target.value}}))} className="admin-field" /></label></div>)}</div><button disabled={busy} type="button" onClick={() => void saveCopy()} className="admin-primary mt-6">{busy ? 'Saving…' : 'Save section content'}</button></section>}
-        {tab === 'seo' && <section className="admin-panel mt-7"><h2 className="font-serif text-2xl text-[var(--text)]">Search engine settings</h2><p className="mt-2 text-sm text-[var(--muted)]">Set the browser title and search description for every page.</p><div className="mt-6 space-y-4">{Object.entries(pageLabels).map(([key,label]) => <div key={key} className="grid gap-3 rounded-xl border border-[var(--line)] p-4 md:grid-cols-[140px_1fr]"><p className="pt-2 text-sm font-medium text-[var(--text)]">{label}</p><div className="space-y-3"><label className="admin-label">SEO title<input value={seo[key]?.title ?? ''} onChange={(e) => setSeo((c) => ({...c,[key]:{...(c[key] ?? {title:'',description:''}),title:e.target.value}}))} className="admin-field" /></label><label className="admin-label">SEO description<textarea rows={2} value={seo[key]?.description ?? ''} onChange={(e) => setSeo((c) => ({...c,[key]:{...(c[key] ?? {title:'',description:''}),description:e.target.value}}))} className="admin-field" /></label></div></div>)}</div><button disabled={busy} type="button" onClick={() => void saveSeo()} className="admin-primary mt-6">{busy ? 'Saving…' : 'Save SEO settings'}</button></section>}
-        {tab === 'appearance' && <section className="admin-panel mt-7"><h2 className="font-serif text-2xl text-[var(--text)]">Website colour palette</h2><p className="mt-2 text-sm text-[var(--muted)]">Choose one of three palettes. The header switch separately controls light and dark appearance.</p><div className="mt-6 grid gap-4 md:grid-cols-3">{([{id:'glacier',name:'Glacier',base:'#0b1626',surface:'#142b3b',accent:'#a28dff',description:'Midnight navy and violet'},{id:'aurora',name:'Aurora',base:'#101d2a',surface:'#1b3b43',accent:'#78d8ce',description:'Deep teal and icy mint'},{id:'ember',name:'Ember',base:'#211923',surface:'#3b2936',accent:'#f1bf79',description:'Plum and warm gold'}] as const).map((item) => <button key={item.id} type="button" onClick={() => void selectPalette(item.id)} aria-pressed={palette === item.id} className={palette === item.id ? 'palette-card is-selected' : 'palette-card'}><div className="flex gap-2"><span className="palette-swatch h-9 flex-1 rounded-lg" style={{background:item.base}}/><span className="palette-swatch h-9 flex-1 rounded-lg" style={{background:item.surface}}/><span className="palette-swatch h-9 w-9 rounded-lg" style={{background:item.accent}}/></div><p className="mt-4 font-semibold text-[var(--text)]">{item.name}</p><p className="mt-1 text-xs text-[var(--muted)]">{item.description}</p>{palette === item.id && <p className="mt-3 text-xs font-semibold text-[var(--accent)]">Currently selected</p>}</button>)}</div></section>}
+        {tab === 'content' && <section className="mt-7 space-y-7">
+          <div className="admin-panel">
+            <h2 className="font-serif text-2xl text-[var(--text)]">Home hero</h2>
+            <p className="mt-2 text-sm text-[var(--muted)]">Edit the hero headline, description, button and closing line.</p>
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <label className="admin-label">Headline<input value={copy.homeHero?.title ?? ''} onChange={(e) => updateCopyField('homeHero', 'title', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label">Button text<input value={copy.homeHero?.buttonText ?? ''} onChange={(e) => updateCopyField('homeHero', 'buttonText', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">Description<textarea rows={3} value={copy.homeHero?.description ?? ''} onChange={(e) => updateCopyField('homeHero', 'description', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">Closing line<input value={copy.homeHero?.supportingText ?? ''} onChange={(e) => updateCopyField('homeHero', 'supportingText', e.target.value)} className="admin-field" /></label>
+            </div>
+          </div>
+          <div className="admin-panel">
+            <h2 className="font-serif text-2xl text-[var(--text)]">Recommended titles</h2>
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <label className="admin-label">Eyebrow<input value={copy.recommendations?.eyebrow ?? ''} onChange={(e) => updateCopyField('recommendations', 'eyebrow', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label">Button text<input value={copy.recommendations?.buttonText ?? ''} onChange={(e) => updateCopyField('recommendations', 'buttonText', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">Title<input value={copy.recommendations?.title ?? ''} onChange={(e) => updateCopyField('recommendations', 'title', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">Description<textarea rows={3} value={copy.recommendations?.description ?? ''} onChange={(e) => updateCopyField('recommendations', 'description', e.target.value)} className="admin-field" /></label>
+            </div>
+          </div>
+          <div className="admin-panel">
+            <h2 className="font-serif text-2xl text-[var(--text)]">My movies</h2>
+            <p className="mt-2 text-sm text-[var(--muted)]">The section, sign-in card, recently watched shelf and favorites shelf are all editable.</p>
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <label className="admin-label">Eyebrow<input value={copy.myMovies?.eyebrow ?? ''} onChange={(e) => updateCopyField('myMovies', 'eyebrow', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label">Section title<input value={copy.myMovies?.title ?? ''} onChange={(e) => updateCopyField('myMovies', 'title', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">Visitor description<textarea rows={3} value={copy.myMovies?.description ?? ''} onChange={(e) => updateCopyField('myMovies', 'description', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">Signed-in description<textarea rows={2} value={copy.myMovies?.supportingText ?? ''} onChange={(e) => updateCopyField('myMovies', 'supportingText', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label">Sign-in button text<input value={copy.myMovies?.buttonText ?? ''} onChange={(e) => updateCopyField('myMovies', 'buttonText', e.target.value)} className="admin-field" /></label>
+              {([
+                ['accountBadge', 'Account badge'],
+                ['panelTitle', 'Sign-in panel title'],
+                ['panelDescription', 'Sign-in panel description'],
+                ['favoriteTitle', 'Favorites card title'],
+                ['favoriteDescription', 'Favorites card description'],
+                ['recentTitle', 'Recently viewed card title'],
+                ['recentDescription', 'Recently viewed card description'],
+                ['footnote', 'Panel footnote'],
+                ['recentEyebrow', 'Recently watched eyebrow'],
+                ['favoritesEyebrow', 'Favorites eyebrow'],
+                ['recentHeading', 'Recently watched heading'],
+                ['favoritesHeading', 'Favorites heading'],
+                ['favoritesLinkText', 'Favorites link text'],
+                ['emptyRecentMessage', 'Empty recently watched message'],
+                ['emptyFavoritesMessage', 'Empty favorites message'],
+              ] as const).map(([field, label]) => <label key={field} className="admin-label">{label}<textarea rows={field.includes('Description') || field.includes('Message') ? 2 : 1} value={copy.myMovies?.extras?.[field] ?? ''} onChange={(e) => updateCopyExtra('myMovies', field, e.target.value)} className="admin-field" /></label>)}
+            </div>
+          </div>
+          <div className="admin-panel">
+            <h2 className="font-serif text-2xl text-[var(--text)]">About section</h2>
+            <p className="mt-2 text-sm text-[var(--muted)]">Edit its introduction and the three cards individually. Open each card dropdown for its full content.</p>
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <label className="admin-label">Eyebrow<input value={copy.about?.eyebrow ?? ''} onChange={(e) => updateCopyField('about', 'eyebrow', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label">Intro quote<input value={copy.about?.supportingText ?? ''} onChange={(e) => updateCopyField('about', 'supportingText', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">Main heading<input value={copy.about?.title ?? ''} onChange={(e) => updateCopyField('about', 'title', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">Main description<textarea rows={3} value={copy.about?.description ?? ''} onChange={(e) => updateCopyField('about', 'description', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label">Cards heading<input value={copy.about?.extras?.cardsEyebrow ?? ''} onChange={(e) => updateCopyExtra('about', 'cardsEyebrow', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label">Cards caption<input value={copy.about?.extras?.cardsCaption ?? ''} onChange={(e) => updateCopyExtra('about', 'cardsCaption', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">Closing line<input value={copy.about?.extras?.closingLine ?? ''} onChange={(e) => updateCopyExtra('about', 'closingLine', e.target.value)} className="admin-field" /></label>
+            </div>
+            <div className="mt-6 space-y-3">
+              {([
+                ['aboutCard1', 'Card 1'],
+                ['aboutCard2', 'Card 2'],
+                ['aboutCard3', 'Card 3'],
+              ] as const).map(([key, label]) => <details key={key} className="rounded-xl border border-[var(--line)] p-4">
+                <summary className="cursor-pointer font-medium text-[var(--text)]">{label} — {copy[key]?.title ?? ''}<span className="ml-2 text-xs text-[var(--muted)]">Edit card</span></summary>
+                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                  <label className="admin-label">Card title<input value={copy[key]?.title ?? ''} onChange={(e) => updateCopyField(key, 'title', e.target.value)} className="admin-field" /></label>
+                  <label className="admin-label">Short description<input value={copy[key]?.description ?? ''} onChange={(e) => updateCopyField(key, 'description', e.target.value)} className="admin-field" /></label>
+                  <label className="admin-label md:col-span-2">Full card description<textarea rows={4} value={copy[key]?.extras?.detail ?? ''} onChange={(e) => updateCopyExtra(key, 'detail', e.target.value)} className="admin-field" /></label>
+                  <label className="admin-label">Card number<input value={copy[key]?.extras?.number ?? ''} onChange={(e) => updateCopyExtra(key, 'number', e.target.value)} className="admin-field" /></label>
+                  <label className="admin-label">Card icon / symbol<input value={copy[key]?.extras?.symbol ?? ''} onChange={(e) => updateCopyExtra(key, 'symbol', e.target.value)} className="admin-field" /></label>
+                  <label className="admin-label">Accent colour<input type="color" value={copy[key]?.extras?.accent ?? '#78d8ce'} onChange={(e) => updateCopyExtra(key, 'accent', e.target.value)} className="admin-field h-12 p-1" /></label>
+                </div>
+              </details>)}
+            </div>
+          </div>
+          <div className="admin-panel">
+            <h2 className="font-serif text-2xl text-[var(--text)]">Categories page</h2>
+            <p className="mt-2 text-sm text-[var(--muted)]">Customize the page headline, filters, search prompt, result labels and empty state.</p>
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <label className="admin-label">Eyebrow<input value={copy.categories?.eyebrow ?? ''} onChange={(e) => updateCopyField('categories', 'eyebrow', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label">Page title<input value={copy.categories?.title ?? ''} onChange={(e) => updateCopyField('categories', 'title', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">Page description<textarea rows={3} value={copy.categories?.description ?? ''} onChange={(e) => updateCopyField('categories', 'description', e.target.value)} className="admin-field" /></label>
+              {([
+                ['allFilterLabel', 'All filter label'],
+                ['moviesFilterLabel', 'Movies filter label'],
+                ['seriesFilterLabel', 'Series filter label'],
+                ['allHeading', 'All results heading'],
+                ['moviesHeading', 'Movies results heading'],
+                ['seriesHeading', 'Series results heading'],
+                ['searchPlaceholder', 'Search placeholder'],
+                ['resultSingular', 'Singular result label'],
+                ['resultPlural', 'Plural result label'],
+                ['emptyMessage', 'No results message'],
+              ] as const).map(([field, label]) => <label key={field} className="admin-label">{label}<textarea rows={field === 'emptyMessage' ? 2 : 1} value={copy.categories?.extras?.[field] ?? ''} onChange={(e) => updateCopyExtra('categories', field, e.target.value)} className="admin-field" /></label>)}
+            </div>
+          </div>
+          <div className="admin-panel">
+            <h2 className="font-serif text-2xl text-[var(--text)]">Account section</h2>
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <label className="admin-label">Title<input value={copy.account?.title ?? ''} onChange={(e) => updateCopyField('account', 'title', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label">Description<textarea rows={2} value={copy.account?.description ?? ''} onChange={(e) => updateCopyField('account', 'description', e.target.value)} className="admin-field" /></label>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3"><button disabled={busy} type="button" onClick={() => void saveCopy()} className="admin-primary">{busy ? 'Saving…' : 'Save all page content'}</button><span className="text-xs text-[var(--muted)]">Saved copy is shared with every visitor.</span></div>
+        </section>}
+                {tab === 'seo' && <section className="admin-panel mt-7"><h2 className="font-serif text-2xl text-[var(--text)]">Search engine settings</h2><p className="mt-2 text-sm text-[var(--muted)]">Set the browser title and search description for every page.</p><div className="mt-6 space-y-4">{Object.entries(pageLabels).map(([key,label]) => <div key={key} className="grid gap-3 rounded-xl border border-[var(--line)] p-4 md:grid-cols-[140px_1fr]"><p className="pt-2 text-sm font-medium text-[var(--text)]">{label}</p><div className="space-y-3"><label className="admin-label">SEO title<input value={seo[key]?.title ?? ''} onChange={(e) => setSeo((c) => ({...c,[key]:{...(c[key] ?? {title:'',description:''}),title:e.target.value}}))} className="admin-field" /></label><label className="admin-label">SEO description<textarea rows={2} value={seo[key]?.description ?? ''} onChange={(e) => setSeo((c) => ({...c,[key]:{...(c[key] ?? {title:'',description:''}),description:e.target.value}}))} className="admin-field" /></label></div></div>)}</div><button disabled={busy} type="button" onClick={() => void saveSeo()} className="admin-primary mt-6">{busy ? 'Saving…' : 'Save SEO settings'}</button></section>}
+        {tab === 'appearance' && <section className="mt-7 space-y-7">
+          <section className="admin-panel">
+            <h2 className="font-serif text-2xl text-[var(--text)]">Website identity</h2>
+            <p className="mt-2 text-sm text-[var(--muted)]">The website name is reused across site branding and text that refers to Glacier.</p>
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <label className="admin-label">Website name<input value={branding.name} onChange={(e) => setBranding((current) => ({ ...current, name: e.target.value }))} className="admin-field" placeholder="Glacier" /></label>
+              <label className="admin-label">Hero tagline<input value={branding.tagline} onChange={(e) => setBranding((current) => ({ ...current, tagline: e.target.value }))} className="admin-field" placeholder="Movies · Series · Discovery" /></label>
+            </div>
+            <p className="mt-5 text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">Icon beside the website name</p>
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {([
+                ['diamond', '◇', 'Diamond'],
+                ['snowflake', '❄', 'Snowflake'],
+                ['sparkle', '✳', 'Sparkle'],
+                ['star', '✦', 'Star'],
+              ] as const).map(([value, glyph, label]) => <button key={value} type="button" onClick={() => setBranding((current) => ({ ...current, icon: value }))} aria-pressed={branding.icon === value} className={branding.icon === value ? 'palette-card is-selected' : 'palette-card'}>
+                <span className="block text-3xl text-[var(--accent)]">{glyph}</span><span className="mt-2 block text-sm font-medium text-[var(--text)]">{label}</span>
+              </button>)}
+            </div>
+            <button disabled={busy || !branding.name.trim()} type="button" onClick={() => void saveBranding()} className="admin-primary mt-6">{busy ? 'Saving…' : 'Save website identity'}</button>
+          </section>
+          <section className="admin-panel">
+            <h2 className="font-serif text-2xl text-[var(--text)]">Website colour palette</h2><p className="mt-2 text-sm text-[var(--muted)]">Choose one of three palettes. The header switch separately controls light and dark appearance.</p><div className="mt-6 grid gap-4 md:grid-cols-3">{([{id:'glacier',name:'Glacier',base:'#0b1626',surface:'#142b3b',accent:'#a28dff',description:'Midnight navy and violet'},{id:'aurora',name:'Aurora',base:'#101d2a',surface:'#1b3b43',accent:'#78d8ce',description:'Deep teal and icy mint'},{id:'ember',name:'Ember',base:'#211923',surface:'#3b2936',accent:'#f1bf79',description:'Plum and warm gold'}] as const).map((item) => <button key={item.id} type="button" onClick={() => void selectPalette(item.id)} aria-pressed={palette === item.id} className={palette === item.id ? 'palette-card is-selected' : 'palette-card'}><div className="flex gap-2"><span className="palette-swatch h-9 flex-1 rounded-lg" style={{background:item.base}}/><span className="palette-swatch h-9 flex-1 rounded-lg" style={{background:item.surface}}/><span className="palette-swatch h-9 w-9 rounded-lg" style={{background:item.accent}}/></div><p className="mt-4 font-semibold text-[var(--text)]">{item.name}</p><p className="mt-1 text-xs text-[var(--muted)]">{item.description}</p>{palette === item.id && <p className="mt-3 text-xs font-semibold text-[var(--accent)]">Currently selected</p>}</button>)}</div>
+          </section>
+        </section>}
       </div>
     </main>
   )
