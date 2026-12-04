@@ -602,39 +602,28 @@ export function togglePersonalFavorite(titleId: string): Promise<boolean> {
   return Promise.resolve(true)
 }
 
-export async function recordRecentlyWatched(title: CatalogTitle, knownUserId?: string | null) {
-  if (!supabase) return
+export function recordRecentlyWatched(title: CatalogTitle, userId: string | null) {
+  // Match the Home Favorites button: once the signed-in user is known, update
+  // the local list and shared snapshot synchronously before starting any I/O.
+  if (!supabase || !userId) return
+  if (snapshot.userId !== userId) activateUser(userId)
+  if (snapshot.userId !== userId) return
+
   const titleId = title.id
-
-  // Prefer the account already exposed by the shared hook. This avoids
-  // waiting for another auth-session read before writing the local shelf.
-  let userId = snapshot.userId ?? knownUserId ?? null
-  if (userId && snapshot.userId !== userId) activateUser(userId)
-  if (!userId) {
-    try {
-      const { data } = await supabase.auth.getSession()
-      userId = data.session?.user.id ?? null
-      if (userId) activateUser(userId)
-    } catch (error) {
-      console.error('Could not resolve the viewer for recently watched history:', error)
-      return
-    }
-  }
-  if (!userId || snapshot.userId !== userId) return
-
-  // Store the complete title before touching the network. The Home and Account
-  // shelves can render this exact record without waiting for the catalogue query.
-  const cachedTitles = writeRecentTitleDetails(userId, title)
-  publishSnapshot({ recentTitles: cachedTitles })
-
   const before = [...snapshot.recentIds]
   const key = 'recent:' + userId + ':' + titleId
   if (!rollbackSnapshots.has(key)) rollbackSnapshots.set(key, before)
+
+  // Persist the title details and pending ID locally first. applyChange updates
+  // the same external store used by Home's Favorites button and notifies React.
+  writeRecentTitleDetails(userId, title)
   const updatedAt = createChangeVersion('recent', userId, titleId)
   queuePendingPersonalChange('recent', userId, titleId, true, updatedAt)
 
   const change: ListChange = { kind: 'recent', userId, titleId, present: true, updatedAt }
   applyChange(change, true)
+
+  // Network work is deliberately queued after the optimistic local update.
   enqueuePendingWrite('recent', userId, titleId, updatedAt, before)
 }
 
