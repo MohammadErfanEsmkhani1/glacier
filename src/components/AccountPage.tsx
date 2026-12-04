@@ -10,7 +10,15 @@ export default function AccountPage() {
   const branding = useSiteBranding()
   const catalog = useCatalog()
   const catalogReady = useCatalogReady()
-  const { favoriteIds, loading: favoritesLoading, error: favoritesError, toggleFavorite, recentIds, recentLoading } = useFavorites()
+  const {
+    favoriteIds,
+    loading: favoritesLoading,
+    error: favoritesError,
+    toggleFavorite,
+    recentIds,
+    recentTitles: personalRecentTitles,
+    recentLoading,
+  } = useFavorites()
   const [checkingSession, setCheckingSession] = useState(true)
   const [signedIn, setSignedIn] = useState(false)
   const [emailName, setEmailName] = useState('')
@@ -37,9 +45,10 @@ export default function AccountPage() {
     }
   }, [])
 
-  const recentTitles = recentIds.map((id) => catalog.find((item) => item.id === id)).filter((item) => item !== undefined)
-
-  const favoriteTitles = favoriteIds.map((id) => catalog.find((item) => item.id === id)).filter((item) => item !== undefined)
+  const knownTitles = new Map(catalog.map((item) => [item.id, item]))
+  personalRecentTitles.forEach((item) => knownTitles.set(item.id, item))
+  const recentTitles = recentIds.map((id) => knownTitles.get(id)).filter((item) => item !== undefined)
+  const favoriteTitles = favoriteIds.map((id) => knownTitles.get(id)).filter((item) => item !== undefined)
 
   const logOut = async () => {
     if (!supabase || signingOut) return
