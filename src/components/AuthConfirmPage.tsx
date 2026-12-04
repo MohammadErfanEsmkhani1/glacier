@@ -17,7 +17,7 @@ export default function AuthConfirmPage() {
     const secret = params.get('handoff_secret') ?? ''
     if (!id || !secret) {
       setFailed(true)
-      setMessage('This confirmation link is incomplete. Return to ${branding.name} and request a fresh link.')
+      setMessage(`This confirmation link is incomplete. Return to ${branding.name} and request a fresh link.`)
       return
     }
     setHandoffId(id)
@@ -27,14 +27,14 @@ export default function AuthConfirmPage() {
     const checkSession = async () => {
       if (!confirmationSupabase) {
         setFailed(true)
-        setMessage('${branding.name} authentication is not configured. Please return to ${branding.name}.')
+        setMessage(`${branding.name} authentication is not configured. Please return to ${branding.name}.`)
         return
       }
       const { data, error } = await confirmationSupabase.auth.getSession()
       if (!active) return
       if (error || !data.session) {
         setFailed(true)
-        setMessage('Your email link could not be verified. It may have expired; return to ${branding.name} and request a fresh one.')
+        setMessage(`Your email link could not be verified. It may have expired; return to ${branding.name} and request a fresh one.`)
         return
       }
       setMessage('Your email is confirmed. Complete the sign-in handoff to the browser where you created your account.')
@@ -66,7 +66,7 @@ export default function AuthConfirmPage() {
         localStorage.removeItem('glacier-auth-handoff-secret')
         localStorage.removeItem('glacier-auth-pending-email')
         setConfirmed(true)
-        setMessage('Your email is confirmed. You’re signed in to ${branding.name}.')
+        setMessage(`Your email is confirmed. You’re signed in to ${branding.name}.`)
         window.setTimeout(() => window.location.replace('/'), 700)
       } else {
         const { error: publishError } = await confirmationSupabase.functions.invoke('email-verification-handoff', {
@@ -80,7 +80,7 @@ export default function AuthConfirmPage() {
         })
         if (publishError) throw publishError
         setConfirmed(true)
-        setMessage('Email confirmed. Return to the original ${branding.name} browser — it will finish signing you in automatically.')
+        setMessage(`Email confirmed. Return to the original ${branding.name} browser — it will finish signing you in automatically.`)
         window.history.replaceState({}, document.title, '/auth/confirm')
       }
     } catch (error) {
@@ -105,7 +105,7 @@ export default function AuthConfirmPage() {
         <p role={failed ? 'alert' : 'status'} className="mt-4 text-sm leading-7 text-[var(--muted)]">{message}</p>
         {!failed && !confirmed && (
           <button type="button" onClick={completeHandoff} disabled={busy || !handoffId || !handoffSecret} className="mt-8 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628] disabled:cursor-not-allowed disabled:opacity-60">
-            {busy ? 'Finishing…' : 'Continue to {branding.name}'}
+            {busy ? 'Finishing…' : `Continue to ${branding.name}`}
           </button>
         )}
         {(failed || confirmed) && <a href="/" className="mt-8 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">Back to {branding.name}</a>}
