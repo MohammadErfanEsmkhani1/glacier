@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { useSiteBranding } from '../lib/siteStorage'
 
 type Props = { initialMode: 'login' | 'register' }
 
@@ -31,6 +32,7 @@ function safeReturnPath() {
 }
 
 export default function AuthPage({ initialMode }: Props) {
+  const branding = useSiteBranding()
   const [mode, setMode] = useState(initialMode)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -160,7 +162,7 @@ export default function AuthPage({ initialMode }: Props) {
         setVerificationBusy(true)
         const { data: verified, error: verifyError } = await supabase!.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token })
         if (verifyError) throw verifyError
-        if (!verified.session) throw new Error('Your email is confirmed, but Glacier could not start your session. Please sign in.')
+        if (!verified.session) throw new Error('Your email is confirmed, but ${branding.name} could not start your session. Please sign in.')
         const { error: ackError } = await supabase!.functions.invoke('email-verification-handoff', { body: { action: 'ack', handoff_id: handoffId, secret: handoffSecret } })
         if (ackError) throw ackError
         localStorage.removeItem('glacier-auth-handoff-id')
@@ -221,7 +223,7 @@ export default function AuthPage({ initialMode }: Props) {
         })
         if (challengeError) throw challengeError
         if (challengeData?.code === 'email_exists') {
-          throw new Error(challengeData.error || 'This email is already associated with a Glacier account. Please sign in or use a different email address.')
+          throw new Error(challengeData.error || 'This email is already associated with a ${branding.name} account. Please sign in or use a different email address.')
         }
         if (challengeData?.ok !== true) {
           throw new Error('We could not validate this email address. Please try again.')
@@ -275,7 +277,7 @@ export default function AuthPage({ initialMode }: Props) {
         : ''
       const authMessage = caught instanceof Error ? caught.message.toLowerCase() : ''
       if (mode === 'login' && (authCode === 'email_not_confirmed' || authMessage.includes('email not confirmed'))) {
-        setError('This email has not been confirmed yet. Open the confirmation link from the Glacier browser where you started registration, or create a fresh registration request.')
+        setError('This email has not been confirmed yet. Open the confirmation link from the ${branding.name} browser where you started registration, or create a fresh registration request.')
       } else {
         setError(caught instanceof Error ? caught.message : 'Authentication failed. Please try again.')
       }
@@ -327,8 +329,8 @@ export default function AuthPage({ initialMode }: Props) {
   return (
     <main className="flex min-h-screen items-center justify-center px-5 pb-16 pt-36">
       <section className="auth-card w-full max-w-md rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-7 shadow-2xl sm:p-9">
-        <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[var(--accent)]">Your Glacier account</p>
-        <h1 className="mt-4 font-serif text-4xl text-[var(--text)]">{mode === 'login' ? 'Welcome back.' : 'Join Glacier.'}</h1>
+        <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[var(--accent)]">Your {branding.name} account</p>
+        <h1 className="mt-4 font-serif text-4xl text-[var(--text)]">{mode === 'login' ? 'Welcome back.' : 'Join {branding.name}.'}</h1>
         <p className="mt-3 text-sm leading-6 text-[var(--muted)]">{mode === 'login' ? 'Sign in to your account to continue.' : 'Create an account with your email address and a password.'}</p>
         <form noValidate onSubmit={submit} className="mt-8 space-y-4">
           <label className="block text-xs font-medium text-[var(--muted)]">Email address
@@ -401,7 +403,7 @@ export default function AuthPage({ initialMode }: Props) {
         <p className="mt-7 text-center text-sm text-[var(--muted)]">{mode === 'login' ? "Don't have an account?" : 'Already have an account?'}{' '}
           <button type="button" onClick={changeMode} className="font-semibold text-[var(--accent)] hover:underline">{mode === 'login' ? 'Create one' : 'Sign in'}</button>
         </p>
-        <a href="/" className="mt-6 block text-center text-xs text-[var(--muted)] hover:text-[var(--text)]">Back to Glacier</a>
+        <a href="/" className="mt-6 block text-center text-xs text-[var(--muted)] hover:text-[var(--text)]">Back to {branding.name}</a>
       </section>
 
       {verificationOpen && (
@@ -419,14 +421,14 @@ export default function AuthPage({ initialMode }: Props) {
                 <path d="m16.5 3.5 1 1 2-2" />
               </svg>
             </div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--accent)]">A little note from Glacier</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--accent)]">A little note from {branding.name}</p>
             <h2 id="glacier-verification-title" className="mt-3 font-serif text-3xl text-[var(--text)]">Your place is almost ready.</h2>
             <p className="mt-3 text-sm leading-6 text-[var(--muted)]">
               We’ve sent a confirmation link to <span className="font-semibold text-[var(--text)]">{pendingEmail}</span>. Open it whenever you’re ready. If you use another device to open it, this browser will still be the one that signs in.
             </p>
 
             <div className="mt-7 rounded-2xl border border-[var(--line)] bg-[var(--page)] p-4 text-sm leading-6 text-[var(--muted)]" role="status">
-              {verificationBusy ? 'Your email is confirmed. We’re getting Glacier ready…' : 'We’re keeping this page ready. As soon as you confirm your email, you’ll be signed in here automatically.'}
+              {verificationBusy ? `Your email is confirmed. We’re getting ${branding.name} ready…` : 'We’re keeping this page ready. As soon as you confirm your email, you’ll be signed in here automatically.'}
             </div>
 
             {verificationError && <p role="alert" className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs leading-5 text-[var(--text)]">{verificationError}</p>}
@@ -438,7 +440,7 @@ export default function AuthPage({ initialMode }: Props) {
               </button>
               <button type="button" onClick={closeVerification} className="text-[var(--muted)] transition hover:text-[var(--text)]">Use a different email</button>
             </div>
-            <p className="mt-6 text-center text-xs leading-5 text-[var(--muted)]">If the email isn’t in your inbox, check your spam folder. If you didn’t ask for a Glacier account, you can simply close this window.</p>
+            <p className="mt-6 text-center text-xs leading-5 text-[var(--muted)]">If the email isn’t in your inbox, check your spam folder. If you didn’t ask for a {branding.name} account, you can simply close this window.</p>
           </section>
         </div>
       )}
