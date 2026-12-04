@@ -10,14 +10,12 @@ export default function AccountPage() {
   const branding = useSiteBranding()
   const catalog = useCatalog()
   const catalogReady = useCatalogReady()
-  const { userId, favoriteIds, loading: favoritesLoading, error: favoritesError, toggleFavorite } = useFavorites()
+  const { userId, favoriteIds, loading: favoritesLoading, error: favoritesError, toggleFavorite, recentIds, recentLoading } = useFavorites()
   const [checkingSession, setCheckingSession] = useState(true)
   const [signedIn, setSignedIn] = useState(false)
   const [emailName, setEmailName] = useState('')
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState('')
-  const [recentIds, setRecentIds] = useState<string[]>([])
-  const [recentLoading, setRecentLoading] = useState(false)
 
   useEffect(() => {
     if (!supabase) {
@@ -38,40 +36,6 @@ export default function AccountPage() {
       subscription.unsubscribe()
     }
   }, [])
-
-  useEffect(() => {
-    if (!supabase || !userId) {
-      setRecentIds([])
-      setRecentLoading(false)
-      return
-    }
-    const client = supabase
-    let active = true
-    setRecentLoading(true)
-    const loadRecent = async () => {
-      const { data, error } = await client.from('user_recently_watched')
-        .select('title_id').eq('user_id', userId)
-        .order('watched_at', { ascending: false }).limit(50)
-      if (!active) return
-      if (!error) setRecentIds((data ?? []).map((row) => row.title_id))
-      setRecentLoading(false)
-    }
-    void loadRecent()
-    const refresh = () => { void loadRecent() }
-    window.addEventListener('glacier:recently-watched-updated', refresh)
-    window.addEventListener('pageshow', refresh)
-    window.addEventListener('focus', refresh)
-    window.addEventListener('popstate', refresh)
-    document.addEventListener('visibilitychange', refresh)
-    return () => {
-      active = false
-      window.removeEventListener('glacier:recently-watched-updated', refresh)
-      window.removeEventListener('pageshow', refresh)
-      window.removeEventListener('focus', refresh)
-      window.removeEventListener('popstate', refresh)
-      document.removeEventListener('visibilitychange', refresh)
-    }
-  }, [userId])
 
   const recentTitles = recentIds.map((id) => catalog.find((item) => item.id === id)).filter((item) => item !== undefined)
 
