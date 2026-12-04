@@ -15,7 +15,7 @@ function fetchFavorites(id: string) {
   return supabase!.from('user_favorites').select('title_id').eq('user_id', id).order('created_at', { ascending: false })
 }
 
-let favoritesRequest: { userId: string; promise: ReturnType<typeof fetchFavorites> } | null = null
+let favoritesLoadVersion = 0
 
 function applyFavoriteChange(current: string[], change: FavoriteChange) {
   if (change.saved) return current.includes(change.titleId) ? current : [change.titleId, ...current]
@@ -86,14 +86,11 @@ export function useFavorites() {
     }))
 
     if (currentUserId.current !== id) return
-    if (!favoritesRequest || favoritesRequest.userId !== id) {
-      favoritesRequest = { userId: id, promise: fetchFavorites(id) }
-    }
-    const request = favoritesRequest
-    const { data, error: queryError } = await request.promise
-    if (favoritesRequest?.promise === request.promise) favoritesRequest = null
+    const requestVersion = ++favoritesLoadVersion
+    const { data, error: queryError } = await fetchFavorites(id)
 
-    if (currentUserId.current !== id) return
+    // Ignore any response from an older request that finished out of order.
+    if (currentUserId.current !== id || requestVersion !== favoritesLoadVersion) return
     if (queryError) {
       setError(queryError.message)
     } else {
