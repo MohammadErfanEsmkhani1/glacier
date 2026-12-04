@@ -1,8 +1,11 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
+import type { CatalogTitle } from './catalog'
 import { supabase } from './supabase'
 import {
   clearPendingPersonalChange,
+  readRecentTitleDetails,
+  writeRecentTitleDetails,
   queuePendingPersonalChange,
   readPendingPersonalChanges,
   readPersonalIds,
@@ -15,6 +18,7 @@ type PersonalListsSnapshot = {
   userId: string | null
   favoriteIds: string[]
   recentIds: string[]
+  recentTitles: CatalogTitle[]
   loadingFavorites: boolean
   loadingRecent: boolean
   error: string
@@ -32,6 +36,7 @@ const EMPTY_SNAPSHOT: PersonalListsSnapshot = {
   userId: null,
   favoriteIds: [],
   recentIds: [],
+  recentTitles: [],
   loadingFavorites: true,
   loadingRecent: true,
   error: '',
@@ -66,9 +71,17 @@ function idsFor(kind: ListKind) {
   return kind === 'favorites' ? snapshot.favoriteIds : snapshot.recentIds
 }
 
-function setIds(kind: ListKind, ids: string[]) {
+function cachedRecentTitles(ids: string[], userId: string) {
+  const byId = new Map(readRecentTitleDetails(userId).map((title) => [title.id, title]))
+  return ids.map((id) => byId.get(id)).filter((title): title is CatalogTitle => Boolean(title))
+}
+
+function setIds(kind: ListKind, ids: string[], userId?: string) {
   if (kind === 'favorites') publishSnapshot({ favoriteIds: ids })
-  else publishSnapshot({ recentIds: ids })
+  else publishSnapshot({
+    recentIds: ids,
+    ...(userId ? { recentTitles: cachedRecentTitles(ids, userId) } : {}),
+  })
 }
 
 function applyChangeToIds(ids: string[], titleId: string, present: boolean) {
@@ -102,7 +115,7 @@ function applyChange(change: ListChange, broadcastToOtherTabs = false) {
   const next = change.kind === 'recent' ? nextIds.slice(0, 50) : nextIds
   revisions[change.kind] += 1
   cacheIds(change.kind, change.userId, next)
-  setIds(change.kind, next)
+  setIds(change.kind, next, change.userId)
 
   if (broadcastToOtherTabs) {
     try {
@@ -175,7 +188,7 @@ async function persistPendingChange(
           if (rollback && snapshot.userId === userId) {
             revisions[kind] += 1
             cacheIds(kind, userId, rollback)
-            setIds(kind, rollback)
+            setIds(kind, rollback, userId)
           } else if (snapshot.userId === userId) {
             // A pending operation restored from a previous page load has no
             // in-memory rollback snapshot. Invalidate older reads and reconcile.
@@ -284,7 +297,7 @@ function syncPersonalLists(userId: string) {
         userId,
       )
       cacheIds('recent', userId, ids)
-      publishSnapshot({ recentIds: ids })
+      publishSnapshot({ recentIds: ids, recentTitles: cachedRecentTitles(ids, userId) })
     } else if (recent.error) {
       console.error('Could not synchronize recently watched titles:', recent.error.message)
     }
@@ -396,7 +409,11 @@ function hydrateFromCache(userId: string) {
   if (snapshot.userId !== userId) return
   const favoriteIds = applyPendingChanges('favorites', readPersonalIds('favorites', userId), userId)
   const recentIds = applyPendingChanges('recent', readPersonalIds('recent', userId), userId)
-  publishSnapshot({ favoriteIds, recentIds })
+  publishSnapshot({
+    favoriteIds,
+    recentIds,
+    recentTitles: cachedRecentTitles(recentIds, userId),
+  })
 }
 
 function handleLocalBroadcast(raw: unknown) {
@@ -518,6 +535,7 @@ function activateUser(userId: string | null) {
 
   const favoriteIds = applyPendingChanges('favorites', readPersonalIds('favorites', userId), userId)
   const recentIds = applyPendingChanges('recent', readPersonalIds('recent', userId), userId)
+  const recentTitles = cachedRecentTitles(recentIds, userId)
   const hasFavoriteCache = favoriteIds.length > 0 || readPendingPersonalChanges('favorites', userId).length > 0
   const hasRecentCache = recentIds.length > 0 || readPendingPersonalChanges('recent', userId).length > 0
 
@@ -525,6 +543,7 @@ function activateUser(userId: string | null) {
     userId,
     favoriteIds,
     recentIds,
+    recentTitles,
     loadingFavorites: !hasFavoriteCache,
     loadingRecent: !hasRecentCache,
     error: '',
@@ -580,8 +599,9 @@ export function togglePersonalFavorite(titleId: string): Promise<boolean> {
   return Promise.resolve(true)
 }
 
-export async function recordRecentlyWatched(titleId: string) {
+export async function recordRecentlyWatched(title: CatalogTitle) {
   if (!supabase) return
+  const titleId = title.id
 
   // The title page may resolve before the shared auth listener on a cold load.
   // Resolve the already-persisted session in parallel without blocking rendering.
@@ -597,6 +617,11 @@ export async function recordRecentlyWatched(titleId: string) {
     }
   }
   if (!userId || snapshot.userId !== userId) return
+
+  // Store the complete title before touching the network. The Home and Account
+  // shelves can render this exact record without waiting for the catalogue query.
+  const cachedTitles = writeRecentTitleDetails(userId, title)
+  publishSnapshot({ recentTitles: cachedTitles })
 
   const before = [...snapshot.recentIds]
   const key = 'recent:' + userId + ':' + titleId
