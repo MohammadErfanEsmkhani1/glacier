@@ -121,8 +121,9 @@ function App() {
     const updateSeo = async () => {
       if (path.startsWith('/title/')) return
       const pageKey = path === '/' ? 'home' : path.replace('/', '')
-      let seo = readAllSeo()[pageKey] ?? defaultSeo.home
-      if (isSupabaseConfigured && supabase) {
+      const isHardCodedLegalPage = pageKey === 'privacy-policy' || pageKey === 'terms-of-service'
+      let seo = isHardCodedLegalPage ? defaultSeo[pageKey] : (readAllSeo()[pageKey] ?? defaultSeo.home)
+      if (!isHardCodedLegalPage && isSupabaseConfigured && supabase) {
         const { data } = await supabase.from('site_pages').select('seo_title,seo_description').eq('slug', pageKey).maybeSingle()
         if (data) seo = { title: data.seo_title, description: data.seo_description }
       }
