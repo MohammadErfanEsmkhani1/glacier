@@ -139,7 +139,7 @@ export default function Visit() {
             <section aria-labelledby="latest-favorites-heading" className="mt-12">
               <div className="mb-6 flex items-end justify-between gap-4">
                 <div><p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--accent)]">{copy.extras?.favoritesEyebrow || 'Freshly saved'}</p><h3 id="latest-favorites-heading" className="mt-2 font-serif text-3xl text-[var(--text)]">{copy.extras?.favoritesHeading || 'Recently added to favorites'}</h3></div>
-                <a href="/account" className="text-xs font-medium text-[var(--muted)] transition hover:text-[var(--text)]">{copy.extras?.favoritesLinkText || 'View all'} ↗</a>
+                <a href="/account" className="text-xs font-medium text-[var(--muted)] transition hover:text-[var(--text)]">View all ↗</a>
               </div>
               <div className="rounded-3xl border border-[var(--line)] bg-[var(--surface)]/60 p-5 sm:p-8">
                 {favoritesLoading ? <p className="py-8 text-center text-sm text-[var(--muted)]">Loading your favorites…</p> : favoriteTitles.length ? titleGrid(favoriteTitles) : <p className="py-8 text-center text-sm leading-6 text-[var(--muted)]">{copy.extras?.emptyFavoritesMessage || 'Your favorite titles will appear here when you save them from the catalogue.'}</p>}
