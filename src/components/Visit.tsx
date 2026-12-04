@@ -11,7 +11,7 @@ export default function Visit() {
   const branding = useSiteBranding()
 
   const favoriteTitles = favoriteIds.slice(0, 5).map((id) => catalog.find((item) => item.id === id)).filter((item) => item !== undefined)
-  const recentTitles = recentIds.map((id) => catalog.find((item) => item.id === id)).filter((item) => item !== undefined)
+  const recentTitles = recentIds.slice(0, 5).map((id) => catalog.find((item) => item.id === id)).filter((item) => item !== undefined)
   const signedIn = Boolean(userId)
 
   const titleGrid = (items: typeof catalog) => (
