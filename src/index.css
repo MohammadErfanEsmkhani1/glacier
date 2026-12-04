@@ -348,11 +348,28 @@
 .viewport-preloader-content {
   position:relative;
   display:grid;
-  place-items:center;
-  width:7rem;
-  height:7rem;
+  justify-items:center;
+  gap:1.25rem;
+  width:min(90vw,24rem);
+  height:auto;
   animation:glacier-loader-arrive 520ms cubic-bezier(.2,.75,.25,1) both;
   transition:opacity 420ms ease,transform 520ms cubic-bezier(.2,.75,.25,1);
+}
+.viewport-preloader-symbol {
+  position:relative;
+  display:grid;
+  width:7rem;
+  height:7rem;
+  place-items:center;
+}
+.viewport-preloader-label {
+  max-width:100%;
+  color:var(--loader-ink);
+  font-size:.75rem;
+  font-weight:550;
+  line-height:1.5;
+  letter-spacing:.09em;
+  text-align:center;
 }
 .viewport-preloader.is-leaving .viewport-preloader-content {
   opacity:0;
