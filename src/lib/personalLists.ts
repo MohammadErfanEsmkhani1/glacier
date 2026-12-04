@@ -72,14 +72,17 @@ function idsFor(kind: ListKind) {
 }
 
 function cachedRecentTitles(ids: string[], userId: string) {
-  const byId = new Map(readRecentTitleDetails(userId).map((title) => [title.id, title]))
+  const byId = new Map(readRecentTitleDetails(userId).map((title) => [title.id, title] as const))
   return ids.map((id) => byId.get(id)).filter((title): title is CatalogTitle => Boolean(title))
 }
 
 function setIds(kind: ListKind, ids: string[], userId?: string) {
-  if (kind === 'favorites') publishSnapshot({ favoriteIds: ids })
+  // A local optimistic change is sufficient to render the shelf. Do not keep
+  // the UI behind a loading gate while the remote reconciliation is pending.
+  if (kind === 'favorites') publishSnapshot({ favoriteIds: ids, loadingFavorites: false })
   else publishSnapshot({
     recentIds: ids,
+    loadingRecent: false,
     ...(userId ? { recentTitles: cachedRecentTitles(ids, userId) } : {}),
   })
 }
@@ -537,7 +540,7 @@ function activateUser(userId: string | null) {
   const recentIds = applyPendingChanges('recent', readPersonalIds('recent', userId), userId)
   const recentTitles = cachedRecentTitles(recentIds, userId)
   const hasFavoriteCache = favoriteIds.length > 0 || readPendingPersonalChanges('favorites', userId).length > 0
-  const hasRecentCache = recentIds.length > 0 || readPendingPersonalChanges('recent', userId).length > 0
+  const hasRecentCache = recentIds.length > 0 || recentTitles.length > 0 || readPendingPersonalChanges('recent', userId).length > 0
 
   publishSnapshot({
     userId,
