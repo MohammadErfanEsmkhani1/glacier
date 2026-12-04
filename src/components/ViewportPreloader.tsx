@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSectionCopy } from '../lib/siteStorage'
 
 const RESOURCE_TIMEOUT_MS = 9000
 const TOTAL_TIMEOUT_MS = 15000
@@ -125,6 +126,8 @@ async function waitForViewport() {
 }
 
 export default function ViewportPreloader({ mode }: { mode: 'dark' | 'light' }) {
+  const copy = useSectionCopy('loading')
+  const loadingMessage = copy.title.trim() || 'Loading your experience'
   const [visible, setVisible] = useState(true)
   const [leaving, setLeaving] = useState(false)
 
@@ -161,15 +164,18 @@ export default function ViewportPreloader({ mode }: { mode: 'dark' | 'light' }) 
   if (!visible) return null
 
   return (
-    <div className={`viewport-preloader mode-${mode}${leaving ? ' is-leaving' : ''}`} role="status" aria-live="polite" aria-label="Loading Glacier">
+    <div className={`viewport-preloader mode-${mode}${leaving ? ' is-leaving' : ''}`} role="status" aria-live="polite" aria-label={loadingMessage}>
       <div className="viewport-preloader-content">
-        <span className="viewport-preloader-mark" aria-hidden="true">
-          <svg viewBox="0 0 64 64" focusable="false">
-            <path d="M32 6.5 57.5 32 32 57.5 6.5 32 32 6.5Z" />
-            <path d="M32 17v30M17 32h30M21.4 21.4l21.2 21.2m0-21.2L21.4 42.6" />
-          </svg>
-        </span>
-        <span className="viewport-preloader-spinner" aria-hidden="true" />
+        <div className="viewport-preloader-symbol">
+          <span className="viewport-preloader-mark" aria-hidden="true">
+            <svg viewBox="0 0 64 64" focusable="false">
+              <path d="M32 6.5 57.5 32 32 57.5 6.5 32 32 6.5Z" />
+              <path d="M32 17v30M17 32h30M21.4 21.4l21.2 21.2m0-21.2L21.4 42.6" />
+            </svg>
+          </span>
+          <span className="viewport-preloader-spinner" aria-hidden="true" />
+        </div>
+        <span className="viewport-preloader-label">{loadingMessage}</span>
       </div>
     </div>
   )
