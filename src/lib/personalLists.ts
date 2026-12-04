@@ -1,0 +1,565 @@
+import { useEffect, useSyncExternalStore } from 'react'
+import type { RealtimeChannel } from '@supabase/supabase-js'
+import { supabase } from './supabase'
+import {
+  clearPendingPersonalChange,
+  queuePendingPersonalChange,
+  readPendingPersonalChanges,
+  readPersonalIds,
+  writePersonalIds,
+  type PendingPersonalChange,
+} from './personalCache'
+
+type ListKind = 'favorites' | 'recent'
+
+type PersonalListsSnapshot = {
+  userId: string | null
+  favoriteIds: string[]
+  recentIds: string[]
+  loadingFavorites: boolean
+  loadingRecent: boolean
+  error: string
+}
+
+type ListChange = {
+  kind: ListKind
+  userId: string
+  titleId: string
+  present: boolean
+  updatedAt: number
+}
+
+const EMPTY_SNAPSHOT: PersonalListsSnapshot = {
+  userId: null,
+  favoriteIds: [],
+  recentIds: [],
+  loadingFavorites: true,
+  loadingRecent: true,
+  error: '',
+}
+
+const listeners = new Set<() => void>()
+const revisions: Record<ListKind, number> = { favorites: 0, recent: 0 }
+const pendingWrites = new Map<string, Promise<void>>()
+
+let snapshot = EMPTY_SNAPSHOT
+let started = false
+let authEventReceived = false
+let realtimeChannel: RealtimeChannel | null = null
+let localChannel: BroadcastChannel | null = null
+let lastResumeSync = 0
+
+function publishSnapshot(next: Partial<PersonalListsSnapshot>) {
+  snapshot = { ...snapshot, ...next }
+  listeners.forEach((listener) => listener())
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+function getSnapshot() {
+  return snapshot
+}
+
+function idsFor(kind: ListKind) {
+  return kind === 'favorites' ? snapshot.favoriteIds : snapshot.recentIds
+}
+
+function setIds(kind: ListKind, ids: string[]) {
+  if (kind === 'favorites') publishSnapshot({ favoriteIds: ids })
+  else publishSnapshot({ recentIds: ids })
+}
+
+function applyChangeToIds(ids: string[], titleId: string, present: boolean) {
+  if (!present) return ids.filter((id) => id !== titleId)
+  return [titleId, ...ids.filter((id) => id !== titleId)]
+}
+
+function applyPendingChanges(kind: ListKind, ids: string[], userId: string) {
+  return readPendingPersonalChanges(kind, userId)
+    .sort((a, b) => a.updatedAt - b.updatedAt)
+    .reduce(
+      (current, change) => applyChangeToIds(current, change.titleId, change.present),
+      ids,
+    )
+}
+
+function cacheIds(kind: ListKind, userId: string, ids: string[]) {
+  writePersonalIds(kind, userId, ids)
+}
+
+function applyChange(change: ListChange, broadcastToOtherTabs = false) {
+  if (snapshot.userId !== change.userId) return
+
+  // A local change that has not reached the database takes precedence over
+  // an older event arriving from another tab or a delayed Realtime message.
+  const pending = readPendingPersonalChanges(change.kind, change.userId)
+    .find((entry) => entry.titleId === change.titleId)
+  if (pending && pending.updatedAt > change.updatedAt) return
+
+  const next = applyChangeToIds(idsFor(change.kind), change.titleId, change.present)
+  revisions[change.kind] += 1
+  cacheIds(change.kind, change.userId, next)
+  setIds(change.kind, next)
+
+  if (broadcastToOtherTabs) {
+    try {
+      localChannel?.postMessage(change)
+    } catch {
+      // The current tab remains fully functional when BroadcastChannel is unavailable.
+    }
+  }
+}
+
+function createChangeVersion(kind: ListKind, userId: string, titleId: string) {
+  const previous = readPendingPersonalChanges(kind, userId)
+    .find((change) => change.titleId === titleId)
+  return Math.max(Date.now(), (previous?.updatedAt ?? 0) + 1)
+}
+
+function getMessageError(error: unknown) {
+  if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {
+    return error.message
+  }
+  return 'Your change is saved on this device and will be synchronized when possible.'
+}
+
+function hasDatabaseErrorCode(error: unknown) {
+  return Boolean(error && typeof error === 'object' && 'code' in error && typeof error.code === 'string')
+}
+
+async function persistPendingChange(
+  kind: ListKind,
+  userId: string,
+  titleId: string,
+  updatedAt: number,
+  rollbackIds?: string[],
+) {
+  if (!supabase || snapshot.userId !== userId || !navigator.onLine) return
+
+  const pending = readPendingPersonalChanges(kind, userId)
+    .find((change) => change.titleId === titleId && change.updatedAt === updatedAt)
+  if (!pending) return
+
+  try {
+    const result = kind === 'favorites'
+      ? pending.present
+        ? await supabase.from('user_favorites').upsert(
+            { user_id: userId, title_id: titleId },
+            { onConflict: 'user_id,title_id', ignoreDuplicates: true },
+          )
+        : await supabase.from('user_favorites').delete().eq('user_id', userId).eq('title_id', titleId)
+      : pending.present
+        ? await supabase.from('user_recently_watched').upsert(
+            {
+              user_id: userId,
+              title_id: titleId,
+              watched_at: new Date(updatedAt).toISOString(),
+            },
+            { onConflict: 'user_id,title_id' },
+          )
+        : await supabase.from('user_recently_watched').delete().eq('user_id', userId).eq('title_id', titleId)
+
+    if (result.error) {
+      // Keep transient failures queued. A definite database rejection can be
+      // rolled back, but only if no newer click superseded this operation.
+      if (hasDatabaseErrorCode(result.error)) {
+        const latest = readPendingPersonalChanges(kind, userId)
+          .find((change) => change.titleId === titleId)
+        if (latest?.updatedAt === updatedAt) {
+          clearPendingPersonalChange(kind, userId, titleId, updatedAt)
+          if (rollbackIds && snapshot.userId === userId) {
+            revisions[kind] += 1
+            cacheIds(kind, userId, rollbackIds)
+            setIds(kind, rollbackIds)
+          }
+        }
+      }
+      publishSnapshot({ error: getMessageError(result.error) })
+      return
+    }
+
+    clearPendingPersonalChange(kind, userId, titleId, updatedAt)
+    if (snapshot.userId === userId) publishSnapshot({ error: '' })
+  } catch (error) {
+    // Network failures stay optimistic and are retried on the next online or
+    // foreground event instead of blocking navigation or the page render.
+    publishSnapshot({ error: getMessageError(error) })
+  }
+}
+
+function enqueuePendingWrite(
+  kind: ListKind,
+  userId: string,
+  titleId: string,
+  updatedAt: number,
+  rollbackIds?: string[],
+) {
+  const key = kind + ':' + userId + ':' + titleId
+  const previous = pendingWrites.get(key) ?? Promise.resolve()
+  const task = previous
+    .catch(() => undefined)
+    .then(() => persistPendingChange(kind, userId, titleId, updatedAt, rollbackIds))
+
+  pendingWrites.set(key, task)
+  void task.finally(() => {
+    if (pendingWrites.get(key) === task) pendingWrites.delete(key)
+  })
+}
+
+function replayPendingChanges(userId: string) {
+  if (!supabase || snapshot.userId !== userId || !navigator.onLine) return
+  for (const kind of ['favorites', 'recent'] as const) {
+    for (const change of readPendingPersonalChanges(kind, userId)) {
+      enqueuePendingWrite(kind, userId, change.titleId, change.updatedAt)
+    }
+  }
+}
+
+function syncPersonalLists(userId: string) {
+  if (!supabase || snapshot.userId !== userId) return Promise.resolve()
+
+  const favoritesRevision = revisions.favorites
+  const recentRevision = revisions.recent
+
+  const favoritesRequest = supabase.from('user_favorites')
+    .select('title_id')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+
+  const recentRequest = supabase.from('user_recently_watched')
+    .select('title_id')
+    .eq('user_id', userId)
+    .order('watched_at', { ascending: false })
+    .limit(50)
+
+  return Promise.all([favoritesRequest, recentRequest]).then(([favorites, recent]) => {
+    if (snapshot.userId !== userId) return
+
+    if (!favorites.error && revisions.favorites === favoritesRevision) {
+      const ids = applyPendingChanges(
+        'favorites',
+        (favorites.data ?? []).map((row) => row.title_id),
+        userId,
+      )
+      cacheIds('favorites', userId, ids)
+      publishSnapshot({ favoriteIds: ids })
+    } else if (favorites.error) {
+      publishSnapshot({ error: getMessageError(favorites.error) })
+    }
+
+    if (!recent.error && revisions.recent === recentRevision) {
+      const ids = applyPendingChanges(
+        'recent',
+        (recent.data ?? []).map((row) => row.title_id),
+        userId,
+      )
+      cacheIds('recent', userId, ids)
+      publishSnapshot({ recentIds: ids })
+    } else if (recent.error) {
+      console.error('Could not synchronize recently watched titles:', recent.error.message)
+    }
+
+    publishSnapshot({ loadingFavorites: false, loadingRecent: false })
+  }).catch((error: unknown) => {
+    if (snapshot.userId !== userId) return
+    publishSnapshot({
+      loadingFavorites: false,
+      loadingRecent: false,
+      error: getMessageError(error),
+    })
+  })
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null
+}
+
+function asString(value: unknown) {
+  return typeof value === 'string' ? value : ''
+}
+
+function handleRealtimeMessage(raw: unknown) {
+  const outer = asRecord(raw)
+  if (!outer) return
+
+  const body = asRecord(outer.payload) ?? outer
+  const table = asString(body.table) || asString(outer.table)
+  const event = (
+    asString(body.type)
+    || asString(body.eventType)
+    || asString(body.operation)
+    || asString(outer.event)
+    || asString(outer.type)
+  ).toUpperCase()
+
+  const record = asRecord(body.record)
+    ?? asRecord(body.new_record)
+    ?? asRecord(body.new)
+    ?? asRecord(outer.record)
+  const oldRecord = asRecord(body.old_record)
+    ?? asRecord(body.old)
+    ?? asRecord(outer.old_record)
+  const row = event === 'DELETE' ? oldRecord : record
+
+  if (!row || (table !== 'user_favorites' && table !== 'user_recently_watched')) return
+
+  const userId = asString(row.user_id)
+  const titleId = asString(row.title_id)
+  if (!userId || !titleId || userId !== snapshot.userId) return
+
+  const kind: ListKind = table === 'user_favorites' ? 'favorites' : 'recent'
+  const updatedAtValue = kind === 'favorites'
+    ? asString(row.created_at)
+    : asString(row.watched_at)
+  const parsedUpdatedAt = Date.parse(updatedAtValue)
+  const change: ListChange = {
+    kind,
+    userId,
+    titleId,
+    present: event !== 'DELETE',
+    updatedAt: Number.isFinite(parsedUpdatedAt) ? parsedUpdatedAt : Date.now(),
+  }
+  applyChange(change)
+}
+
+async function connectRealtime(
+  userId: string,
+  onFirstSubscribe: () => void,
+  onReconnect: () => void,
+) {
+  if (!supabase) return
+  const client = supabase
+
+  try {
+    const { data: { session } } = await client.auth.getSession()
+    if (!session || session.user.id !== userId || snapshot.userId !== userId) return
+
+    await client.realtime.setAuth(session.access_token)
+    if (snapshot.userId !== userId) return
+
+    const channel = client
+      .channel('glacier:personal-lists:' + userId, { config: { private: true } })
+      .on('broadcast', { event: '*' }, handleRealtimeMessage)
+
+    realtimeChannel = channel
+    let hasSubscribed = false
+
+    channel.subscribe((status) => {
+      if (snapshot.userId !== userId) return
+      if (status !== 'SUBSCRIBED') return
+
+      if (!hasSubscribed) {
+        hasSubscribed = true
+        onFirstSubscribe()
+      } else {
+        onReconnect()
+      }
+    })
+  } catch (error) {
+    console.error('Glacier personal-list live updates are unavailable:', error)
+  }
+}
+
+function hydrateFromCache(userId: string) {
+  if (snapshot.userId !== userId) return
+  const favoriteIds = applyPendingChanges('favorites', readPersonalIds('favorites', userId), userId)
+  const recentIds = applyPendingChanges('recent', readPersonalIds('recent', userId), userId)
+  publishSnapshot({ favoriteIds, recentIds })
+}
+
+function handleLocalBroadcast(raw: unknown) {
+  const message = asRecord(raw)
+  if (!message) return
+
+  const kind = message.kind
+  const userId = message.userId
+  const titleId = message.titleId
+  const present = message.present
+  const updatedAt = message.updatedAt
+
+  if (
+    (kind !== 'favorites' && kind !== 'recent')
+    || typeof userId !== 'string'
+    || typeof titleId !== 'string'
+    || typeof present !== 'boolean'
+    || typeof updatedAt !== 'number'
+  ) return
+
+  applyChange({ kind, userId, titleId, present, updatedAt })
+}
+
+function startPersonalLists() {
+  if (started) return
+  started = true
+
+  if (!supabase) {
+    publishSnapshot({ loadingFavorites: false, loadingRecent: false })
+    return
+  }
+
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      localChannel = new BroadcastChannel('glacier:personal-lists')
+      localChannel.onmessage = (event: MessageEvent<unknown>) => handleLocalBroadcast(event.data)
+    }
+  } catch {
+    localChannel = null
+  }
+
+  const handleResume = () => {
+    if (document.visibilityState !== 'visible' || !snapshot.userId) return
+    const now = Date.now()
+    if (now - lastResumeSync < 1500) return
+    lastResumeSync = now
+    hydrateFromCache(snapshot.userId)
+    void syncPersonalLists(snapshot.userId)
+    replayPendingChanges(snapshot.userId)
+  }
+
+  const handleOnline = () => {
+    if (!snapshot.userId) return
+    replayPendingChanges(snapshot.userId)
+    void syncPersonalLists(snapshot.userId)
+  }
+
+  const handleStorage = (event: StorageEvent) => {
+    const userId = snapshot.userId
+    if (!userId || !event.key) return
+    if (
+      event.key === 'glacier:favorites:v1:' + userId
+      || event.key === 'glacier:favorites:pending:v1:' + userId
+      || event.key === 'glacier:recent:v1:' + userId
+      || event.key === 'glacier:recent:pending:v1:' + userId
+    ) hydrateFromCache(userId)
+  }
+
+  window.addEventListener('pageshow', handleResume)
+  window.addEventListener('focus', handleResume)
+  document.addEventListener('visibilitychange', handleResume)
+  window.addEventListener('online', handleOnline)
+  window.addEventListener('storage', handleStorage)
+
+  let initialAuthEventReceived = false
+  const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    initialAuthEventReceived = true
+    if (session?.access_token) void supabase.realtime.setAuth(session.access_token)
+    Promise.resolve().then(() => activateUser(session?.user.id ?? null))
+  })
+
+  void supabase.auth.getSession().then(({ data }) => {
+    if (!initialAuthEventReceived) activateUser(data.session?.user.id ?? null)
+  })
+
+  // Keep the auth subscription for the lifetime of the app. It is intentionally
+  // shared by every page so route changes never create additional WebSockets.
+  void subscription
+}
+
+function activateUser(userId: string | null) {
+  if (snapshot.userId === userId) return
+
+  revisions.favorites += 1
+  revisions.recent += 1
+
+  if (realtimeChannel && supabase) {
+    void supabase.removeChannel(realtimeChannel)
+    realtimeChannel = null
+  }
+
+  if (!userId) {
+    publishSnapshot({
+      ...EMPTY_SNAPSHOT,
+      userId: null,
+      loadingFavorites: false,
+      loadingRecent: false,
+    })
+    return
+  }
+
+  const favoriteIds = applyPendingChanges('favorites', readPersonalIds('favorites', userId), userId)
+  const recentIds = applyPendingChanges('recent', readPersonalIds('recent', userId), userId)
+  const hasFavoriteCache = favoriteIds.length > 0 || readPendingPersonalChanges('favorites', userId).length > 0
+  const hasRecentCache = recentIds.length > 0 || readPendingPersonalChanges('recent', userId).length > 0
+
+  publishSnapshot({
+    userId,
+    favoriteIds,
+    recentIds,
+    loadingFavorites: !hasFavoriteCache,
+    loadingRecent: !hasRecentCache,
+    error: '',
+  })
+
+  let initialSyncFinished = false
+  let needsCatchupSync = false
+
+  void syncPersonalLists(userId).finally(() => {
+    if (snapshot.userId !== userId) return
+    initialSyncFinished = true
+    if (needsCatchupSync) void syncPersonalLists(userId)
+  })
+
+  void connectRealtime(
+    userId,
+    () => {
+      if (initialSyncFinished) void syncPersonalLists(userId)
+      else needsCatchupSync = true
+      replayPendingChanges(userId)
+    },
+    () => {
+      void syncPersonalLists(userId)
+      replayPendingChanges(userId)
+    },
+  )
+
+  replayPendingChanges(userId)
+}
+
+export function usePersonalLists() {
+  useEffect(() => {
+    startPersonalLists()
+  }, [])
+
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+}
+
+export function togglePersonalFavorite(titleId: string): Promise<boolean> {
+  const userId = snapshot.userId
+  if (!supabase || !userId) return Promise.resolve(false)
+
+  const before = [...snapshot.favoriteIds]
+  const saved = !before.includes(titleId)
+  const updatedAt = createChangeVersion('favorites', userId, titleId)
+  queuePendingPersonalChange('favorites', userId, titleId, saved, updatedAt)
+
+  const change: ListChange = { kind: 'favorites', userId, titleId, present: saved, updatedAt }
+  applyChange(change, true)
+  enqueuePendingWrite('favorites', userId, titleId, updatedAt, before)
+  return Promise.resolve(true)
+}
+
+export function recordRecentlyWatched(titleId: string) {
+  const userId = snapshot.userId
+  if (!supabase || !userId) return
+
+  const before = [...snapshot.recentIds]
+  const updatedAt = createChangeVersion('recent', userId, titleId)
+  queuePendingPersonalChange('recent', userId, titleId, true, updatedAt)
+
+  const change: ListChange = { kind: 'recent', userId, titleId, present: true, updatedAt }
+  applyChange(change, true)
+  enqueuePendingWrite('recent', userId, titleId, updatedAt, before)
+}
+
+export function refreshPersonalLists() {
+  const userId = snapshot.userId
+  if (!userId) return Promise.resolve()
+  hydrateFromCache(userId)
+  replayPendingChanges(userId)
+  return syncPersonalLists(userId)
+}
