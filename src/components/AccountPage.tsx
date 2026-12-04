@@ -10,7 +10,7 @@ export default function AccountPage() {
   const branding = useSiteBranding()
   const catalog = useCatalog()
   const catalogReady = useCatalogReady()
-  const { userId, favoriteIds, loading: favoritesLoading, error: favoritesError, toggleFavorite, recentIds, recentLoading } = useFavorites()
+  const { favoriteIds, loading: favoritesLoading, error: favoritesError, toggleFavorite, recentIds, recentLoading } = useFavorites()
   const [checkingSession, setCheckingSession] = useState(true)
   const [signedIn, setSignedIn] = useState(false)
   const [emailName, setEmailName] = useState('')
