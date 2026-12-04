@@ -79,10 +79,10 @@ function applyChangeToIds(ids: string[], titleId: string, present: boolean) {
 function applyPendingChanges(kind: ListKind, ids: string[], userId: string) {
   return readPendingPersonalChanges(kind, userId)
     .sort((a, b) => a.updatedAt - b.updatedAt)
-    .reduce(
-      (current, change) => applyChangeToIds(current, change.titleId, change.present),
-      ids,
-    )
+    .reduce((current, change) => {
+      const next = applyChangeToIds(current, change.titleId, change.present)
+      return kind === 'recent' ? next.slice(0, 50) : next
+    }, ids)
 }
 
 function cacheIds(kind: ListKind, userId: string, ids: string[]) {
@@ -98,7 +98,8 @@ function applyChange(change: ListChange, broadcastToOtherTabs = false) {
     .find((entry) => entry.titleId === change.titleId)
   if (pending && pending.updatedAt > change.updatedAt) return
 
-  const next = applyChangeToIds(idsFor(change.kind), change.titleId, change.present)
+  const nextIds = applyChangeToIds(idsFor(change.kind), change.titleId, change.present)
+  const next = change.kind === 'recent' ? nextIds.slice(0, 50) : nextIds
   revisions[change.kind] += 1
   cacheIds(change.kind, change.userId, next)
   setIds(change.kind, next)
