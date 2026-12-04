@@ -76,6 +76,19 @@ export function useFavorites() {
     }
     window.addEventListener(FAVORITES_EVENT, onFavoriteChange)
 
+    let refreshingOnReturn = false
+    const refreshOnReturn = () => {
+      if (document.visibilityState !== 'visible' || refreshingOnReturn) return
+      const id = currentUserId.current
+      if (!id) return
+      refreshingOnReturn = true
+      void load(id).finally(() => { refreshingOnReturn = false })
+    }
+    window.addEventListener('pageshow', refreshOnReturn)
+    window.addEventListener('focus', refreshOnReturn)
+    window.addEventListener('popstate', refreshOnReturn)
+    document.addEventListener('visibilitychange', refreshOnReturn)
+
     const sync = (id: string | null) => {
       if (!active || currentUserId.current === id) return
       currentUserId.current = id
@@ -102,6 +115,10 @@ export function useFavorites() {
       active = false
       currentUserId.current = null
       window.removeEventListener(FAVORITES_EVENT, onFavoriteChange)
+      window.removeEventListener('pageshow', refreshOnReturn)
+      window.removeEventListener('focus', refreshOnReturn)
+      window.removeEventListener('popstate', refreshOnReturn)
+      document.removeEventListener('visibilitychange', refreshOnReturn)
       subscription.unsubscribe()
     }
   }, [load])
