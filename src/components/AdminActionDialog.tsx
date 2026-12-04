@@ -14,6 +14,27 @@ type AdminActionDialogProps = {
   onClose: () => void
 }
 
+export function AdminSavingOverlay({ visible }: { visible: boolean }) {
+  useEffect(() => {
+    if (!visible) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = previousOverflow }
+  }, [visible])
+
+  if (!visible) return null
+
+  return (
+    <div className="admin-dialog-backdrop admin-saving-backdrop" role="status" aria-live="polite" aria-label="Saving changes">
+      <div className="admin-saving-card">
+        <span className="admin-saving-spinner" aria-hidden="true" />
+        <p className="admin-saving-title">Saving changes</p>
+        <p className="admin-saving-caption">Please wait</p>
+      </div>
+    </div>
+  )
+}
+
 export default function AdminActionDialog({ dialog, onConfirm, onClose }: AdminActionDialogProps) {
   const primaryActionRef = useRef<HTMLButtonElement>(null)
 
@@ -58,7 +79,6 @@ export default function AdminActionDialog({ dialog, onConfirm, onClose }: AdminA
         aria-describedby="admin-action-dialog-message"
         className="admin-dialog-card"
       >
-        <div className="admin-dialog-brand">GLACIER <span>·</span> ADMIN</div>
         <div className={`admin-dialog-icon admin-dialog-icon--${dialog.variant}`} aria-hidden="true">
           {dialog.variant === 'success' ? (
             <svg viewBox="0 0 64 64" fill="none">
