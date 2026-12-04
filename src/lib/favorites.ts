@@ -216,6 +216,12 @@ export function useFavorites() {
     }
     if (!navigator.onLine) return true
 
+    // Another restored page may already have replayed and confirmed this
+    // change. An older request must not roll back that newer successful save.
+    const stillPending = readPendingPersonalChanges('favorites', id)
+      .some((change) => change.titleId === titleId && change.updatedAt === updatedAt)
+    if (!stillPending) return true
+
     clearPendingPersonalChange('favorites', id, titleId, updatedAt)
     if (currentUserId.current !== id) return false
     const rollback: FavoriteChange = { ...change, saved: !shouldSave }
