@@ -71,7 +71,6 @@ export const defaultCopy: Record<string, SiteCopy> = {
       favoritesEyebrow: 'Freshly saved',
       recentHeading: 'Recently watched',
       favoritesHeading: 'Recently added to favorites',
-      favoritesLinkText: 'View all',
       emptyRecentMessage: 'Your recently watched titles will appear here as you visit title pages.',
       emptyFavoritesMessage: 'Your favorite titles will appear here when you save them from the catalogue.',
     },
