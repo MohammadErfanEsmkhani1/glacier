@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import AdminActionDialog, { type AdminDialogContent } from './AdminActionDialog'
 import { supabase } from '../lib/supabase'
 import { slugifyTitle, type CatalogKind, type CatalogTitle } from '../lib/catalog'
 import { applyPalette, applySiteBranding, defaultBranding, defaultCopy, defaultSeo, getPalette, type BrandIcon, type PageSeo, type Palette, type SiteBranding, type SiteCopy } from '../lib/siteStorage'
@@ -65,6 +66,11 @@ export default function AdminPage() {
   const [seo, setSeo] = useState<Record<string, PageSeo>>(defaultSeo)
   const [palette, setPalette] = useState<Palette>(getPalette())
   const [notice, setNotice] = useState('')
+  const [adminDialog, setAdminDialog] = useState<AdminDialogContent | null>(null)
+  const [pendingDeleteTitleId, setPendingDeleteTitleId] = useState<string | null>(null)
+  const closeAdminDialog = useCallback(() => setAdminDialog(null), [])
+  const showAdminSuccess = (title: string, message: string) => setAdminDialog({ variant: 'success', title, message })
+  const showAdminError = (title: string, message: string) => setAdminDialog({ variant: 'error', title, message })
   const [busy, setBusy] = useState(false)
   const [savingDownloadLinks, setSavingDownloadLinks] = useState(false)
   const [initialDataReady, setInitialDataReady] = useState(false)
@@ -201,7 +207,7 @@ export default function AdminPage() {
     const { data: slugRows, error: slugLookupError } = await supabase.from('titles').select('id').eq('slug', slug)
     if (slugLookupError) {
       setBusy(false)
-      setNotice('Could not prepare the title URL: ' + slugLookupError.message)
+      showAdminError('Could not prepare title', slugLookupError.message)
       return
     }
 
@@ -211,7 +217,7 @@ export default function AdminPage() {
       const { data: yearRows, error: yearLookupError } = await supabase.from('titles').select('id').eq('slug', yearSlug)
       if (yearLookupError) {
         setBusy(false)
-        setNotice('Could not check the title URL: ' + yearLookupError.message)
+        showAdminError('Could not check title URL', yearLookupError.message)
         return
       }
       slug = yearSlug
@@ -225,24 +231,41 @@ export default function AdminPage() {
       ? await supabase.from('titles').update(payload).eq('id', targetId)
       : await supabase.from('titles').insert(payload)
     setBusy(false)
-    if (result.error) { setNotice('Could not save title: ' + result.error.message); return }
+    if (result.error) { showAdminError('Could not save title', result.error.message); return }
 
     if (mode === 'add') {
       setAddDraft(emptyDraft)
       setAddModalOpen(false)
     }
-    setNotice(mode === 'edit' ? 'Title changes saved to the Glacier database.' : 'Title added to the Glacier database.')
+    showAdminSuccess(mode === 'edit' ? 'Title updated' : 'Title added', mode === 'edit' ? 'Your title changes have been saved and are now shared across Glacier.' : 'Your new title has been added to the shared Glacier catalogue.')
     await loadData()
     window.dispatchEvent(new Event('glacier:catalogue-updated'))
   }
 
   const deleteTitle = async (id: string) => {
-    if (!supabase || !window.confirm('Delete this title from the shared Glacier catalogue?')) return
+    if (!supabase) return
     const { error } = await supabase.from('titles').delete().eq('id', id)
-    if (error) { setNotice('Could not delete title: ' + error.message); return }
+    if (error) { showAdminError('Could not delete title', error.message); return }
     if (editTitleId === id) { setEditTitleId(''); setDraft(emptyDraft) }
-    setNotice('Title deleted from the Glacier database.'); await loadData()
+    showAdminSuccess('Title deleted', 'The title has been removed from the shared Glacier catalogue.')
+    await loadData()
     window.dispatchEvent(new Event('glacier:catalogue-updated'))
+  }
+
+  const requestDeleteTitle = (id: string) => {
+    setPendingDeleteTitleId(id)
+    setAdminDialog({
+      variant: 'confirm-delete',
+      title: 'Delete this title?',
+      message: 'This will remove the title from the shared Glacier catalogue. This action cannot be undone.',
+    })
+  }
+
+  const confirmDeleteTitle = () => {
+    const id = pendingDeleteTitleId
+    setPendingDeleteTitleId(null)
+    setAdminDialog(null)
+    if (id) void deleteTitle(id)
   }
 
   useEffect(() => {
@@ -268,7 +291,7 @@ export default function AdminPage() {
         ? await supabase.from('title_download_links').upsert(rows, { onConflict: 'title_id,version,quality' })
         : { error: null }
       if (saveError) {
-        setNotice('Could not save download links: ' + saveError.message)
+        showAdminError('Could not save download links', saveError.message)
         return
       }
       for (const version of downloadVersions) {
@@ -280,7 +303,7 @@ export default function AdminPage() {
             .eq('version', version)
             .eq('quality', quality)
           if (error) {
-            setNotice('Some links could not be cleared: ' + error.message)
+            showAdminError('Could not clear download links', error.message)
             await loadData()
             return
           }
@@ -291,9 +314,9 @@ export default function AdminPage() {
         dubbed: Object.fromEntries(rows.filter((row) => row.version === 'dubbed').map((row) => [row.quality, row.url])),
       }
       setDownloadLinks((current) => ({ ...current, [downloadTitleId]: nextVersions }))
-      setNotice('Subbed and dubbed download links saved for this title.')
+      showAdminSuccess('Download links saved', 'The subtitled and dubbed download links have been saved for this title.')
     } catch (error) {
-      setNotice('Could not save download links: ' + (error instanceof Error ? error.message : 'Please try again.'))
+      showAdminError('Could not save download links', error instanceof Error ? error.message : 'Please try again.')
     } finally {
       setSavingDownloadLinks(false)
     }
@@ -310,7 +333,8 @@ export default function AdminPage() {
     }))
     const { error } = await supabase.from('site_sections').upsert(rows, { onConflict: 'page_slug,section_key' })
     setBusy(false)
-    setNotice(error ? 'Could not save section content: ' + error.message : 'Section content saved to the Glacier database.')
+    if (error) showAdminError('Could not save section content', error.message)
+    else showAdminSuccess('Content saved', 'Your section content has been saved and is now shared with Glacier visitors.')
     if (!error) window.dispatchEvent(new Event('glacier:site-copy-updated'))
   }
 
@@ -322,7 +346,8 @@ export default function AdminPage() {
       .map(([slug, value]) => ({ slug, seo_title: value.title, seo_description: value.description }))
     const { error } = await supabase.from('site_pages').upsert(rows, { onConflict: 'slug' })
     setBusy(false)
-    setNotice(error ? 'Could not save SEO settings: ' + error.message : 'SEO settings saved to the Glacier database.')
+    if (error) showAdminError('Could not save SEO settings', error.message)
+    else showAdminSuccess('SEO settings saved', 'Your page SEO settings have been saved successfully.')
     if (!error) window.dispatchEvent(new Event('glacier:seo-updated'))
   }
 
@@ -338,16 +363,17 @@ export default function AdminPage() {
     const normalized = { ...branding, name: branding.name.trim() || defaultBranding.name }
     const { error } = await supabase.from('site_settings').update({ site_name: normalized.name, brand_icon: normalized.icon, brand_tagline: normalized.tagline }).eq('id', true)
     setBusy(false)
-    if (error) { setNotice('Could not save site identity: ' + error.message); return }
+    if (error) { showAdminError('Could not save website identity', error.message); return }
     setBranding(normalized); applySiteBranding(normalized)
-    setNotice('Website name and hero identity saved across the site.')
+    showAdminSuccess('Website identity saved', 'Your website name, icon and tagline have been updated across Glacier.')
   }
 
   const selectPalette = async (value: Palette) => {
     if (!supabase) return
     setPalette(value); applyPalette(value)
     const { error } = await supabase.from('site_settings').update({ palette: value }).eq('id', true)
-    setNotice(error ? 'Could not save palette: ' + error.message : 'Palette saved to the Glacier database.')
+    if (error) showAdminError('Could not save colour palette', error.message)
+    else showAdminSuccess('Colour palette saved', 'Your selected colour palette has been applied across Glacier.')
   }
 
   const tabButton = (key: AdminTab, label: string) => (
@@ -399,7 +425,7 @@ export default function AdminPage() {
                   ? <form onSubmit={(event) => void saveTitle(event, 'edit')} className="admin-panel h-fit space-y-4">
                       <div><h3 className="font-serif text-2xl text-[var(--text)]">Edit {selectedEditTitle.title}</h3><p className="mt-2 text-sm text-[var(--muted)]">Changes are shared with every Glacier visitor.</p></div>
                       <TitleFormFields value={draft} onChange={updateDraft} />
-                      <div className="flex flex-wrap gap-2"><button disabled={busy} type="submit" className="admin-primary">{busy ? 'Saving…' : 'Save changes'}</button><button type="button" onClick={() => void deleteTitle(selectedEditTitle.id)} className="admin-danger">Delete title</button></div>
+                      <div className="flex flex-wrap gap-2"><button disabled={busy} type="submit" className="admin-primary">{busy ? 'Saving…' : 'Save changes'}</button><button type="button" onClick={() => requestDeleteTitle(selectedEditTitle.id)} className="admin-danger">Delete title</button></div>
                     </form>
                   : <div className="admin-panel"><p className="text-sm text-[var(--muted)]">Select a title above to show its editing form.</p></div>}
               </>}
@@ -543,6 +569,7 @@ export default function AdminPage() {
           </section>
         </section>}
       </div>
+      <AdminActionDialog dialog={adminDialog} onConfirm={confirmDeleteTitle} onClose={closeAdminDialog} />
     </main>
   )
 }
