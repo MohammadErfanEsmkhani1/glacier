@@ -75,7 +75,7 @@ export default function AccountPage() {
 
   const recentTitles = recentIds.map((id) => catalog.find((item) => item.id === id)).filter((item) => item !== undefined)
 
-  const favoriteTitles = catalog.filter((item) => favoriteIds.includes(item.id))
+  const favoriteTitles = favoriteIds.map((id) => catalog.find((item) => item.id === id)).filter((item) => item !== undefined)
 
   const logOut = async () => {
     if (!supabase || signingOut) return
