@@ -27,7 +27,10 @@ export default function Visit() {
     setRecentIds(cached)
     setHistoryLoading(cached.length === 0)
 
-    const refreshRecent = async () => {
+    const refreshRecent = async (syncCache = false) => {
+      if (syncCache) {
+        setRecentIds(readPersonalIds('recent', userId).slice(0, 5))
+      }
       const { data, error } = await client.from('user_recently_watched')
         .select('title_id').eq('user_id', userId)
         .order('watched_at', { ascending: false }).limit(5)
@@ -40,7 +43,9 @@ export default function Visit() {
     }
 
     void refreshRecent()
-    const refreshOnReturn = () => { if (document.visibilityState === 'visible') void refreshRecent() }
+    const refreshOnReturn = () => {
+      if (document.visibilityState === 'visible') void refreshRecent(true)
+    }
     window.addEventListener('pageshow', refreshOnReturn)
     window.addEventListener('focus', refreshOnReturn)
     window.addEventListener('popstate', refreshOnReturn)
