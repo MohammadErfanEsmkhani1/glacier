@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
-import { readPersonalIds, writePersonalIds } from './personalCache'
+import {
+  clearPendingPersonalChange,
+  queuePendingPersonalChange,
+  readPendingPersonalChanges,
+  readPersonalIds,
+  writePersonalIds,
+} from './personalCache'
 
 type FavoriteChange = { userId: string; titleId: string; saved: boolean }
 const FAVORITES_EVENT = 'glacier:favorites-updated'
@@ -14,6 +20,30 @@ let favoritesRequest: { userId: string; promise: ReturnType<typeof fetchFavorite
 function applyFavoriteChange(current: string[], change: FavoriteChange) {
   if (change.saved) return current.includes(change.titleId) ? current : [change.titleId, ...current]
   return current.filter((id) => id !== change.titleId)
+}
+
+function applyPendingFavoriteChanges(ids: string[], userId: string) {
+  return readPendingPersonalChanges('favorites', userId)
+    .sort((a, b) => a.updatedAt - b.updatedAt)
+    .reduce(
+      (current, pending) => applyFavoriteChange(current, {
+        userId,
+        titleId: pending.titleId,
+        saved: pending.present,
+      }),
+      ids,
+    )
+}
+
+async function persistFavoriteChange(userId: string, titleId: string, saved: boolean) {
+  if (!supabase) return { error: new Error('Supabase is not configured.') }
+  if (saved) {
+    return await supabase.from('user_favorites').upsert(
+      { user_id: userId, title_id: titleId },
+      { onConflict: 'user_id,title_id', ignoreDuplicates: true },
+    )
+  }
+  return await supabase.from('user_favorites').delete().eq('user_id', userId).eq('title_id', titleId)
 }
 
 export function useFavorites() {
@@ -31,14 +61,27 @@ export function useFavorites() {
       return
     }
 
-    const cached = readPersonalIds('favorites', id)
-    if (cached.length) {
+    const cached = applyPendingFavoriteChanges(readPersonalIds('favorites', id), id)
+    const pending = readPendingPersonalChanges('favorites', id)
+    if (cached.length || pending.length) {
       setFavoriteIds(cached)
       setLoading(false)
     } else {
       setLoading(true)
     }
 
+    // Replay optimistic changes before reading the server. This prevents an
+    // older database response from erasing a save made just before Back.
+    await Promise.all(pending.map(async (change) => {
+      const result = await persistFavoriteChange(id, change.titleId, change.present)
+      if (!result.error) {
+        clearPendingPersonalChange('favorites', id, change.titleId, change.updatedAt)
+      } else {
+        setError(result.error.message)
+      }
+    }))
+
+    if (currentUserId.current !== id) return
     if (!favoritesRequest || favoritesRequest.userId !== id) {
       favoritesRequest = { userId: id, promise: fetchFavorites(id) }
     }
@@ -51,7 +94,7 @@ export function useFavorites() {
       setError(queryError.message)
     } else {
       setError('')
-      const ids = (data ?? []).map((row) => row.title_id)
+      const ids = applyPendingFavoriteChanges((data ?? []).map((row) => row.title_id), id)
       setFavoriteIds(ids)
       writePersonalIds('favorites', id, ids)
     }
@@ -76,15 +119,27 @@ export function useFavorites() {
     }
     window.addEventListener(FAVORITES_EVENT, onFavoriteChange)
 
+    const refreshCachedFavorites = () => {
+      const id = currentUserId.current
+      if (!id) return
+      const cached = applyPendingFavoriteChanges(readPersonalIds('favorites', id), id)
+      setFavoriteIds(cached)
+    }
+
     let refreshingOnReturn = false
     const refreshOnReturn = () => {
       if (document.visibilityState !== 'visible' || refreshingOnReturn) return
       const id = currentUserId.current
       if (!id) return
+      refreshCachedFavorites()
       refreshingOnReturn = true
       void load(id).finally(() => { refreshingOnReturn = false })
     }
-    window.addEventListener('pageshow', refreshOnReturn)
+    const refreshOnPageShow = () => {
+      refreshCachedFavorites()
+      refreshOnReturn()
+    }
+    window.addEventListener('pageshow', refreshOnPageShow)
     window.addEventListener('focus', refreshOnReturn)
     window.addEventListener('popstate', refreshOnReturn)
     document.addEventListener('visibilitychange', refreshOnReturn)
@@ -94,13 +149,15 @@ export function useFavorites() {
       currentUserId.current = id
       pendingTitles.current.clear()
       setUserId(id)
-      setFavoriteIds(id ? readPersonalIds('favorites', id) : [])
+      setFavoriteIds(id ? applyPendingFavoriteChanges(readPersonalIds('favorites', id), id) : [])
       setError('')
       if (!id) {
         setLoading(false)
         return
       }
-      setLoading(readPersonalIds('favorites', id).length === 0)
+      const cached = readPersonalIds('favorites', id)
+      const pending = readPendingPersonalChanges('favorites', id)
+      setLoading(cached.length === 0 && pending.length === 0)
       void load(id)
     }
 
@@ -115,7 +172,7 @@ export function useFavorites() {
       active = false
       currentUserId.current = null
       window.removeEventListener(FAVORITES_EVENT, onFavoriteChange)
-      window.removeEventListener('pageshow', refreshOnReturn)
+      window.removeEventListener('pageshow', refreshOnPageShow)
       window.removeEventListener('focus', refreshOnReturn)
       window.removeEventListener('popstate', refreshOnReturn)
       document.removeEventListener('visibilitychange', refreshOnReturn)
@@ -129,6 +186,7 @@ export function useFavorites() {
 
     const shouldSave = !favoriteIds.includes(titleId)
     const change: FavoriteChange = { userId: id, titleId, saved: shouldSave }
+    const updatedAt = queuePendingPersonalChange('favorites', id, titleId, shouldSave)
     pendingTitles.current.add(titleId)
     setError('')
     setFavoriteIds((current) => {
@@ -138,27 +196,31 @@ export function useFavorites() {
     })
     window.dispatchEvent(new CustomEvent(FAVORITES_EVENT, { detail: change }))
 
-    const result = shouldSave
-      ? await supabase.from('user_favorites').insert({ user_id: id, title_id: titleId })
-      : await supabase.from('user_favorites').delete().eq('user_id', id).eq('title_id', titleId)
-
-    pendingTitles.current.delete(titleId)
-    if (currentUserId.current !== id) return false
-    if (result.error && !navigator.onLine) return true
-
-    if (result.error) {
-      const rollback: FavoriteChange = { ...change, saved: !shouldSave }
-      setFavoriteIds((current) => {
-        const next = applyFavoriteChange(current, rollback)
-        writePersonalIds('favorites', id, next)
-        return next
-      })
-      window.dispatchEvent(new CustomEvent(FAVORITES_EVENT, { detail: rollback }))
-      setError(result.error.message)
-      return false
+    let result: Awaited<ReturnType<typeof persistFavoriteChange>>
+    try {
+      result = await persistFavoriteChange(id, titleId, shouldSave)
+    } catch (requestError) {
+      result = { error: requestError instanceof Error ? requestError : new Error('The favorite could not be saved.') }
     }
 
-    return true
+    pendingTitles.current.delete(titleId)
+    if (!result.error) {
+      clearPendingPersonalChange('favorites', id, titleId, updatedAt)
+      return currentUserId.current === id
+    }
+    if (!navigator.onLine) return true
+
+    clearPendingPersonalChange('favorites', id, titleId, updatedAt)
+    if (currentUserId.current !== id) return false
+    const rollback: FavoriteChange = { ...change, saved: !shouldSave }
+    setFavoriteIds((current) => {
+      const next = applyFavoriteChange(current, rollback)
+      writePersonalIds('favorites', id, next)
+      return next
+    })
+    window.dispatchEvent(new CustomEvent(FAVORITES_EVENT, { detail: rollback }))
+    setError(result.error.message)
+    return false
   }, [favoriteIds, userId])
 
   return { userId, favoriteIds, loading, error, toggleFavorite, refresh: () => load(userId) }
