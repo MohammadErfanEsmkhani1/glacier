@@ -46,18 +46,19 @@ export default function Visit() {
     const refreshOnReturn = () => {
       if (document.visibilityState === 'visible') void refreshRecent(true)
     }
+    const refreshAfterWatch = () => { void refreshRecent(true) }
     window.addEventListener('pageshow', refreshOnReturn)
     window.addEventListener('focus', refreshOnReturn)
     window.addEventListener('popstate', refreshOnReturn)
     document.addEventListener('visibilitychange', refreshOnReturn)
-    window.addEventListener('glacier:recently-watched-updated', refreshRecent)
+    window.addEventListener('glacier:recently-watched-updated', refreshAfterWatch)
     return () => {
       active = false
       window.removeEventListener('pageshow', refreshOnReturn)
       window.removeEventListener('focus', refreshOnReturn)
       window.removeEventListener('popstate', refreshOnReturn)
       document.removeEventListener('visibilitychange', refreshOnReturn)
-      window.removeEventListener('glacier:recently-watched-updated', refreshRecent)
+      window.removeEventListener('glacier:recently-watched-updated', refreshAfterWatch)
     }
   }, [userId])
 
