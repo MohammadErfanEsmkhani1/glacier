@@ -133,6 +133,8 @@ export const defaultSeo: Record<string, PageSeo> = {
   login: { title: 'Sign in — Glacier', description: 'Sign in to your Glacier account.' },
   register: { title: 'Create an account — Glacier', description: 'Create your Glacier account.' },
   admin: { title: 'Admin — Glacier', description: 'Manage the Glacier website.' },
+  'privacy-policy': { title: 'Privacy Policy — Glacier', description: 'Learn what information Glacier handles and how account and website data is used.' },
+  'terms-of-service': { title: 'Terms of Service — Glacier', description: 'Read the rules for using Glacier’s movie and series discovery website.' },
 }
 
 function readObject<T>(key: string, fallback: T): T {
