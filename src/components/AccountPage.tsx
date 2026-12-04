@@ -4,8 +4,10 @@ import { getTitleUrl, useCatalog, useCatalogReady } from '../lib/catalog'
 import { useFavorites } from '../lib/favorites'
 import { supabase } from '../lib/supabase'
 import { getPosterImageSrcSet, getPosterImageUrl } from '../lib/imagekit'
+import { useSiteBranding } from '../lib/siteStorage'
 
 export default function AccountPage() {
+  const branding = useSiteBranding()
   const catalog = useCatalog()
   const catalogReady = useCatalogReady()
   const { userId, favoriteIds, loading: favoritesLoading, error: favoritesError, toggleFavorite } = useFavorites()
@@ -89,7 +91,7 @@ export default function AccountPage() {
   }
 
   if (checkingSession) {
-    return <main data-preloader-pending="true" className="account-page flex min-h-screen items-center justify-center px-6 pt-32"><p className="text-sm text-[var(--muted)]">Opening your Glacier account…</p></main>
+    return <main data-preloader-pending="true" className="account-page flex min-h-screen items-center justify-center px-6 pt-32"><p className="text-sm text-[var(--muted)]">Opening your {branding.name} account…</p></main>
   }
 
   if (!signedIn) {
@@ -97,7 +99,7 @@ export default function AccountPage() {
       <main className="account-page flex min-h-screen items-center justify-center px-5 pb-16 pt-36">
         <section className="account-welcome-card w-full max-w-xl rounded-3xl border border-[var(--line)] p-8 text-center shadow-xl sm:p-12">
           <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[var(--accent)]">A little place for your favourites</p>
-          <h1 className="mt-5 font-serif text-4xl leading-tight text-[var(--text)] sm:text-5xl">Your Glacier account.</h1>
+          <h1 className="mt-5 font-serif text-4xl leading-tight text-[var(--text)] sm:text-5xl">Your {branding.name} account.</h1>
           <p className="mx-auto mt-4 max-w-md text-sm leading-7 text-[var(--muted)]">Sign in to keep your favourite movies and series together, all in one cosy corner.</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <a href="/login" className="glacier-focus rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">Sign in</a>
@@ -112,7 +114,7 @@ export default function AccountPage() {
     <main data-preloader-pending={!catalogReady ? 'true' : undefined} className="account-page min-h-screen px-5 pb-24 pt-36 sm:px-8">
       <div className="mx-auto max-w-6xl">
         <motion.header initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="mx-auto max-w-3xl text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">Your own little corner of Glacier</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">Your own little corner of {branding.name}</p>
           <h1 className="mt-3 whitespace-nowrap font-serif text-4xl leading-tight text-[var(--text)] sm:text-5xl">{'Welcome back' + (emailName ? ', ' + emailName : '')}</h1>
         </motion.header>
 
