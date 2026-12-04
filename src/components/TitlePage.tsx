@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useFavorites } from '../lib/favorites'
 import { supabase } from '../lib/supabase'
-import { getTitleUrl, type CatalogKind, type CatalogTitle } from '../lib/catalog'
+import { cacheCatalogTitle, getTitleUrl, type CatalogKind, type CatalogTitle } from '../lib/catalog'
 import { getPosterImageSrcSet, getPosterImageUrl } from '../lib/imagekit'
 import { useSiteBranding } from '../lib/siteStorage'
 import { recordRecentlyWatched } from '../lib/personalLists'
@@ -79,6 +79,9 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         banner_url: data.banner_url ?? null,
         featured: data.featured,
       }
+      // Save this public title record locally before the visitor returns Home.
+      // The Home catalogue can then render it without waiting for a full-table query.
+      cacheCatalogTitle(item)
       setTitle(item)
 
       const canonicalUrl = getTitleUrl(item)
