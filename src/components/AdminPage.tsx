@@ -317,7 +317,9 @@ export default function AdminPage() {
   const saveSeo = async () => {
     if (!supabase) return
     setBusy(true)
-    const rows = Object.entries(seo).map(([slug, value]) => ({ slug, seo_title: value.title, seo_description: value.description }))
+    const rows = Object.entries(seo)
+      .filter(([slug]) => slug !== 'privacy-policy' && slug !== 'terms-of-service')
+      .map(([slug, value]) => ({ slug, seo_title: value.title, seo_description: value.description }))
     const { error } = await supabase.from('site_pages').upsert(rows, { onConflict: 'slug' })
     setBusy(false)
     setNotice(error ? 'Could not save SEO settings: ' + error.message : 'SEO settings saved to the Glacier database.')
