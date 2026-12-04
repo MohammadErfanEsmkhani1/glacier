@@ -1,0 +1,96 @@
+import { useEffect, useRef } from 'react'
+
+export type AdminDialogVariant = 'success' | 'error' | 'confirm-delete'
+
+export type AdminDialogContent = {
+  variant: AdminDialogVariant
+  title: string
+  message: string
+}
+
+type AdminActionDialogProps = {
+  dialog: AdminDialogContent | null
+  onConfirm: () => void
+  onClose: () => void
+}
+
+export default function AdminActionDialog({ dialog, onConfirm, onClose }: AdminActionDialogProps) {
+  const primaryActionRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!dialog) return
+
+    const previousActiveElement = document.activeElement as HTMLElement | null
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const frame = window.requestAnimationFrame(() => primaryActionRef.current?.focus())
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onClose()
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      window.cancelAnimationFrame(frame)
+      document.body.style.overflow = previousOverflow
+      previousActiveElement?.focus()
+    }
+  }, [dialog, onClose])
+
+  if (!dialog) return null
+
+  const isDeleteConfirmation = dialog.variant === 'confirm-delete'
+
+  return (
+    <div
+      className="admin-dialog-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !isDeleteConfirmation) onClose()
+      }}
+    >
+      <section
+        role={isDeleteConfirmation ? 'alertdialog' : 'dialog'}
+        aria-modal="true"
+        aria-labelledby="admin-action-dialog-title"
+        aria-describedby="admin-action-dialog-message"
+        className="admin-dialog-card"
+      >
+        <div className="admin-dialog-brand">GLACIER <span>·</span> ADMIN</div>
+        <div className={`admin-dialog-icon admin-dialog-icon--${dialog.variant}`} aria-hidden="true">
+          {dialog.variant === 'success' ? (
+            <svg viewBox="0 0 64 64" fill="none">
+              <circle cx="32" cy="32" r="25" />
+              <path d="m19.5 32.5 8.2 8.2 17-18" />
+            </svg>
+          ) : dialog.variant === 'confirm-delete' ? (
+            <svg viewBox="0 0 64 64" fill="none">
+              <path d="M22 23h20l-1.8 25H23.8L22 23Z" />
+              <path d="M19 19h26M27 19v-4h10v4M28 28v13M36 28v13" />
+              <path d="M49 15.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 64 64" fill="none">
+              <circle cx="32" cy="32" r="25" />
+              <path d="M32 18v17M32 44h.02" />
+            </svg>
+          )}
+        </div>
+        <h2 id="admin-action-dialog-title" className="admin-dialog-title">{dialog.title}</h2>
+        <p id="admin-action-dialog-message" className="admin-dialog-message">{dialog.message}</p>
+        {isDeleteConfirmation ? (
+          <div className="admin-dialog-actions">
+            <button ref={primaryActionRef} type="button" className="admin-dialog-button admin-dialog-button--danger" onClick={onConfirm}>Yes</button>
+            <button type="button" className="admin-dialog-button admin-dialog-button--secondary" onClick={onClose}>Cancel</button>
+          </div>
+        ) : (
+          <div className="admin-dialog-actions admin-dialog-actions--single">
+            <button ref={primaryActionRef} type="button" className="admin-dialog-button admin-dialog-button--primary" onClick={onClose}>OK</button>
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
