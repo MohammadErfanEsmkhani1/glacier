@@ -4,8 +4,11 @@ import type { CatalogTitle } from './catalog'
 import { supabase } from './supabase'
 import {
   clearPendingPersonalChange,
+  clearAuthPendingRecentTitles,
+  readAuthPendingRecentTitles,
   readRecentTitleDetails,
   writeRecentTitleDetails,
+  queueAuthPendingRecentTitle,
   queuePendingPersonalChange,
   readPendingPersonalChanges,
   readPersonalIds,
@@ -46,12 +49,18 @@ const listeners = new Set<() => void>()
 const revisions: Record<ListKind, number> = { favorites: 0, recent: 0 }
 const pendingWrites = new Map<string, Promise<void>>()
 const rollbackSnapshots = new Map<string, string[]>()
+const recentTitleMemory = new Map<string, CatalogTitle>()
 
 let snapshot = EMPTY_SNAPSHOT
 let started = false
 let realtimeChannel: RealtimeChannel | null = null
 let localChannel: BroadcastChannel | null = null
 let lastResumeSync = 0
+let authResolved = false
+
+function recentTitleMemoryKey(userId: string, titleId: string) {
+  return userId + ':' + titleId
+}
 
 function publishSnapshot(next: Partial<PersonalListsSnapshot>) {
   snapshot = { ...snapshot, ...next }
@@ -73,7 +82,9 @@ function idsFor(kind: ListKind) {
 
 function cachedRecentTitles(ids: string[], userId: string) {
   const byId = new Map(readRecentTitleDetails(userId).map((title) => [title.id, title] as const))
-  return ids.map((id) => byId.get(id)).filter((title): title is CatalogTitle => Boolean(title))
+  return ids
+    .map((id) => recentTitleMemory.get(recentTitleMemoryKey(userId, id)) ?? byId.get(id))
+    .filter((title): title is CatalogTitle => Boolean(title))
 }
 
 function setIds(kind: ListKind, ids: string[], userId?: string) {
@@ -445,6 +456,8 @@ function startPersonalLists() {
   started = true
 
   if (!supabase) {
+    authResolved = true
+    clearAuthPendingRecentTitles()
     publishSnapshot({ loadingFavorites: false, loadingRecent: false })
     return
   }
@@ -497,12 +510,24 @@ function startPersonalLists() {
   let initialAuthEventReceived = false
   const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
     initialAuthEventReceived = true
+    authResolved = true
     if (session?.access_token) void client.realtime.setAuth(session.access_token)
     Promise.resolve().then(() => activateUser(session?.user.id ?? null))
   })
 
   void client.auth.getSession().then(({ data }) => {
-    if (!initialAuthEventReceived) activateUser(data.session?.user.id ?? null)
+    if (!initialAuthEventReceived) {
+      authResolved = true
+      activateUser(data.session?.user.id ?? null)
+    }
+  }).catch((error: unknown) => {
+    authResolved = true
+    clearAuthPendingRecentTitles()
+    publishSnapshot({
+      loadingFavorites: false,
+      loadingRecent: false,
+      error: getMessageError(error),
+    })
   })
 
   // Keep the auth subscription for the lifetime of the app. It is intentionally
@@ -510,11 +535,27 @@ function startPersonalLists() {
   void subscription
 }
 
+function flushAuthPendingRecentTitles(userId: string) {
+  const queuedTitles = readAuthPendingRecentTitles()
+  if (!queuedTitles.length) return
+  clearAuthPendingRecentTitles()
+
+  // The pending cache is newest-first. Replay oldest-first so the most recent
+  // title ends up at the front of the account's list.
+  for (const title of [...queuedTitles].reverse()) {
+    recordRecentlyWatched(title, userId)
+  }
+}
+
 function activateUser(userId: string | null) {
+  authResolved = true
+  if (!userId) clearAuthPendingRecentTitles()
+
   if (snapshot.userId === userId) {
     if (!userId && (snapshot.loadingFavorites || snapshot.loadingRecent)) {
       publishSnapshot({ loadingFavorites: false, loadingRecent: false })
     }
+    if (userId) flushAuthPendingRecentTitles(userId)
     return
   }
 
@@ -551,6 +592,10 @@ function activateUser(userId: string | null) {
     loadingRecent: !hasRecentCache,
     error: '',
   })
+
+  // Attach any title captured before auth finished resolving. This performs
+  // the same local-first update as the Home Favorites button.
+  flushAuthPendingRecentTitles(userId)
 
   let initialSyncFinished = false
   let needsCatchupSync = false
@@ -602,29 +647,47 @@ export function togglePersonalFavorite(titleId: string): Promise<boolean> {
   return Promise.resolve(true)
 }
 
-export function recordRecentlyWatched(title: CatalogTitle, userId: string | null) {
-  // Match the Home Favorites button: once the signed-in user is known, update
-  // the local list and shared snapshot synchronously before starting any I/O.
-  if (!supabase || !userId) return
+export function recordRecentlyWatched(title: CatalogTitle, suppliedUserId: string | null): boolean {
+  if (!supabase) return false
+
+  const userId = suppliedUserId ?? snapshot.userId
+  if (!userId) {
+    // Don't drop a visit just because the title query finished before auth.
+    // Store it temporarily until the existing session resolves.
+    if (!authResolved) queueAuthPendingRecentTitle(title)
+    return false
+  }
+
   if (snapshot.userId !== userId) activateUser(userId)
-  if (snapshot.userId !== userId) return
+  if (snapshot.userId !== userId) return false
 
   const titleId = title.id
+  const memoryKey = recentTitleMemoryKey(userId, titleId)
+  recentTitleMemory.set(memoryKey, title)
+  writeRecentTitleDetails(userId, title)
+
+  // If auth resolution just flushed this exact queued title, its ID may
+  // already be at the top. Refresh the in-memory title details and avoid
+  // issuing a duplicate database write.
+  if (snapshot.recentIds[0] === titleId && snapshot.recentTitles.some((item) => item.id === titleId)) {
+    publishSnapshot({ recentTitles: cachedRecentTitles(snapshot.recentIds, userId), loadingRecent: false })
+    return true
+  }
+
+  // This is the same optimistic sequence as togglePersonalFavorite:
+  // persist pending intent, update the shared snapshot synchronously,
+  // then enqueue Supabase as background work.
   const before = [...snapshot.recentIds]
   const key = 'recent:' + userId + ':' + titleId
   if (!rollbackSnapshots.has(key)) rollbackSnapshots.set(key, before)
 
-  // Persist the title details and pending ID locally first. applyChange updates
-  // the same external store used by Home's Favorites button and notifies React.
-  writeRecentTitleDetails(userId, title)
   const updatedAt = createChangeVersion('recent', userId, titleId)
   queuePendingPersonalChange('recent', userId, titleId, true, updatedAt)
 
   const change: ListChange = { kind: 'recent', userId, titleId, present: true, updatedAt }
   applyChange(change, true)
-
-  // Network work is deliberately queued after the optimistic local update.
   enqueuePendingWrite('recent', userId, titleId, updatedAt, before)
+  return true
 }
 
 export function refreshPersonalLists() {
