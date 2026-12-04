@@ -69,8 +69,6 @@ export default function AdminPage() {
   const [adminDialog, setAdminDialog] = useState<AdminDialogContent | null>(null)
   const [pendingDeleteTitleId, setPendingDeleteTitleId] = useState<string | null>(null)
   const closeAdminDialog = useCallback(() => setAdminDialog(null), [])
-  const showAdminSuccess = (title: string, message: string) => setAdminDialog({ variant: 'success', title, message })
-  const showAdminError = (title: string, message: string) => setAdminDialog({ variant: 'error', title, message })
   const [busy, setBusy] = useState(false)
   const [savingDownloadLinks, setSavingDownloadLinks] = useState(false)
   const isSaving = busy || savingDownloadLinks
@@ -197,50 +195,65 @@ export default function AdminPage() {
     const formDraft = mode === 'edit' ? draft : addDraft
     const targetId = mode === 'edit' ? editTitleId : null
     if (!supabase || (mode === 'edit' && !targetId)) return
-    setBusy(true); setNotice('')
+    setBusy(true)
+    setNotice('')
 
-    const normalizedTitle = formDraft.title.trim()
-    const originalTitle = targetId ? titles.find((item) => item.id === targetId) : undefined
-    let slug = originalTitle?.title.trim() === normalizedTitle && originalTitle.slug
-      ? originalTitle.slug
-      : slugifyTitle(normalizedTitle)
+    let outcome: AdminDialogContent | null = null
+    try {
+      const normalizedTitle = formDraft.title.trim()
+      const originalTitle = targetId ? titles.find((item) => item.id === targetId) : undefined
+      let slug = originalTitle?.title.trim() === normalizedTitle && originalTitle.slug
+        ? originalTitle.slug
+        : slugifyTitle(normalizedTitle)
 
-    const { data: slugRows, error: slugLookupError } = await supabase.from('titles').select('id').eq('slug', slug)
-    if (slugLookupError) {
+      const { data: slugRows, error: slugLookupError } = await supabase.from('titles').select('id').eq('slug', slug)
+      if (slugLookupError) {
+        outcome = { variant: 'error', title: 'Could not save', message: slugLookupError.message }
+      } else {
+        const slugConflict = (slugRows ?? []).some((row) => row.id !== targetId)
+        let yearLookupErrorMessage: string | null = null
+
+        if (slugConflict) {
+          const yearSlug = slug + '-' + formDraft.year
+          const { data: yearRows, error: yearLookupError } = await supabase.from('titles').select('id').eq('slug', yearSlug)
+          if (yearLookupError) {
+            yearLookupErrorMessage = yearLookupError.message
+          } else {
+            slug = yearSlug
+            if ((yearRows ?? []).some((row) => row.id !== targetId)) {
+              slug = yearSlug + '-' + crypto.randomUUID().slice(0, 8)
+            }
+          }
+        }
+
+        if (yearLookupErrorMessage) {
+          outcome = { variant: 'error', title: 'Could not save', message: yearLookupErrorMessage }
+        } else {
+          const payload = { title: normalizedTitle, slug, kind: formDraft.kind, release_year: formDraft.year, genre: formDraft.genre, short_description: formDraft.short_description, full_description: formDraft.full_description, actors: formDraft.actors, director: formDraft.director, description: formDraft.short_description, poster_url: formDraft.poster_url, banner_url: formDraft.banner_url, featured: formDraft.featured }
+          const result = targetId
+            ? await supabase.from('titles').update(payload).eq('id', targetId)
+            : await supabase.from('titles').insert(payload)
+
+          if (result.error) {
+            outcome = { variant: 'error', title: 'Save failed', message: result.error.message }
+          } else {
+            if (mode === 'add') {
+              setAddDraft(emptyDraft)
+              setAddModalOpen(false)
+            }
+            await loadData()
+            window.dispatchEvent(new Event('glacier:catalogue-updated'))
+            outcome = { variant: 'success', title: mode === 'edit' ? 'Updated!' : 'Added!', message: mode === 'edit' ? 'Title changes saved.' : 'Title added to your catalogue.' }
+          }
+        }
+      }
+    } catch (error) {
+      outcome = { variant: 'error', title: 'Save failed', message: error instanceof Error ? error.message : 'Please try again.' }
+    } finally {
       setBusy(false)
-      showAdminError('Could not prepare title', slugLookupError.message)
-      return
     }
 
-    const slugConflict = (slugRows ?? []).some((row) => row.id !== targetId)
-    if (slugConflict) {
-      const yearSlug = slug + '-' + formDraft.year
-      const { data: yearRows, error: yearLookupError } = await supabase.from('titles').select('id').eq('slug', yearSlug)
-      if (yearLookupError) {
-        setBusy(false)
-        showAdminError('Could not check title URL', yearLookupError.message)
-        return
-      }
-      slug = yearSlug
-      if ((yearRows ?? []).some((row) => row.id !== targetId)) {
-        slug = yearSlug + '-' + crypto.randomUUID().slice(0, 8)
-      }
-    }
-
-    const payload = { title: normalizedTitle, slug, kind: formDraft.kind, release_year: formDraft.year, genre: formDraft.genre, short_description: formDraft.short_description, full_description: formDraft.full_description, actors: formDraft.actors, director: formDraft.director, description: formDraft.short_description, poster_url: formDraft.poster_url, banner_url: formDraft.banner_url, featured: formDraft.featured }
-    const result = targetId
-      ? await supabase.from('titles').update(payload).eq('id', targetId)
-      : await supabase.from('titles').insert(payload)
-    setBusy(false)
-    if (result.error) { showAdminError('Could not save title', result.error.message); return }
-
-    if (mode === 'add') {
-      setAddDraft(emptyDraft)
-      setAddModalOpen(false)
-    }
-    showAdminSuccess(mode === 'edit' ? 'Updated!' : 'Added!', mode === 'edit' ? 'Title changes saved.' : 'Title added to your catalogue.')
-    await loadData()
-    window.dispatchEvent(new Event('glacier:catalogue-updated'))
+    if (outcome) setAdminDialog(outcome)
   }
 
   const deleteTitle = async (id: string) => {
@@ -295,6 +308,8 @@ export default function AdminPage() {
     if (!supabase || !downloadTitleId || savingDownloadLinks) return
     setSavingDownloadLinks(true)
     setNotice('')
+
+    let outcome: AdminDialogContent | null = null
     try {
       const rows = downloadVersions.flatMap((version) => downloadQualities.flatMap((quality) => {
         const url = downloadDraft[version][quality].trim()
@@ -303,65 +318,93 @@ export default function AdminPage() {
       const { error: saveError } = rows.length
         ? await supabase.from('title_download_links').upsert(rows, { onConflict: 'title_id,version,quality' })
         : { error: null }
+
       if (saveError) {
-        showAdminError('Could not save download links', saveError.message)
-        return
-      }
-      for (const version of downloadVersions) {
-        for (const quality of downloadQualities) {
-          if (downloadDraft[version][quality].trim()) continue
-          const { error } = await supabase.from('title_download_links')
-            .delete()
-            .eq('title_id', downloadTitleId)
-            .eq('version', version)
-            .eq('quality', quality)
-          if (error) {
-            await loadData()
-            showAdminError('Save failed', error.message)
-            return
+        outcome = { variant: 'error', title: 'Save failed', message: saveError.message }
+      } else {
+        let clearFailure: string | null = null
+        for (const version of downloadVersions) {
+          for (const quality of downloadQualities) {
+            if (downloadDraft[version][quality].trim()) continue
+            const { error } = await supabase.from('title_download_links')
+              .delete()
+              .eq('title_id', downloadTitleId)
+              .eq('version', version)
+              .eq('quality', quality)
+            if (error) {
+              clearFailure = error.message
+              break
+            }
           }
+          if (clearFailure) break
+        }
+
+        if (clearFailure) {
+          await loadData()
+          outcome = { variant: 'error', title: 'Save failed', message: clearFailure }
+        } else {
+          const nextVersions: Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>> = {
+            subbed: Object.fromEntries(rows.filter((row) => row.version === 'subbed').map((row) => [row.quality, row.url])),
+            dubbed: Object.fromEntries(rows.filter((row) => row.version === 'dubbed').map((row) => [row.quality, row.url])),
+          }
+          setDownloadLinks((current) => ({ ...current, [downloadTitleId]: nextVersions }))
+          outcome = { variant: 'success', title: 'Saved!', message: 'Download links updated.' }
         }
       }
-      const nextVersions: Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>> = {
-        subbed: Object.fromEntries(rows.filter((row) => row.version === 'subbed').map((row) => [row.quality, row.url])),
-        dubbed: Object.fromEntries(rows.filter((row) => row.version === 'dubbed').map((row) => [row.quality, row.url])),
-      }
-      setDownloadLinks((current) => ({ ...current, [downloadTitleId]: nextVersions }))
-      showAdminSuccess('Saved!', 'Download links updated.')
     } catch (error) {
-      showAdminError('Could not save download links', error instanceof Error ? error.message : 'Please try again.')
+      outcome = { variant: 'error', title: 'Save failed', message: error instanceof Error ? error.message : 'Please try again.' }
     } finally {
       setSavingDownloadLinks(false)
     }
+
+    if (outcome) setAdminDialog(outcome)
   }
 
   const saveCopy = async () => {
     if (!supabase) return
     setBusy(true)
-    const rows = Object.entries(copy).map(([section_key, value], sort_order) => ({
-      page_slug: section_key === 'categories' ? 'categories' : 'home',
-      section_key, title: value.title, description: value.description,
-      eyebrow: value.eyebrow ?? '', button_text: value.buttonText ?? '',
-      supporting_text: value.supportingText ?? '', extra_copy: value.extras ?? {}, sort_order,
-    }))
-    const { error } = await supabase.from('site_sections').upsert(rows, { onConflict: 'page_slug,section_key' })
-    setBusy(false)
-    if (error) showAdminError('Could not save section content', error.message)
-    else showAdminSuccess('Saved!', 'Your page content is updated.')
-    if (!error) window.dispatchEvent(new Event('glacier:site-copy-updated'))
+    let outcome: AdminDialogContent | null = null
+    try {
+      const rows = Object.entries(copy).map(([section_key, value], sort_order) => ({
+        page_slug: section_key === 'categories' ? 'categories' : 'home',
+        section_key, title: value.title, description: value.description,
+        eyebrow: value.eyebrow ?? '', button_text: value.buttonText ?? '',
+        supporting_text: value.supportingText ?? '', extra_copy: value.extras ?? {}, sort_order,
+      }))
+      const { error } = await supabase.from('site_sections').upsert(rows, { onConflict: 'page_slug,section_key' })
+      if (error) outcome = { variant: 'error', title: 'Save failed', message: error.message }
+      else {
+        window.dispatchEvent(new Event('glacier:site-copy-updated'))
+        outcome = { variant: 'success', title: 'Saved!', message: 'Your page content is updated.' }
+      }
+    } catch (error) {
+      outcome = { variant: 'error', title: 'Save failed', message: error instanceof Error ? error.message : 'Please try again.' }
+    } finally {
+      setBusy(false)
+    }
+    if (outcome) setAdminDialog(outcome)
   }
 
   const saveSeo = async () => {
     if (!supabase) return
     setBusy(true)
-    const rows = Object.entries(seo)
-      .filter(([slug]) => slug !== 'privacy-policy' && slug !== 'terms-of-service' && slug !== 'admin')
-      .map(([slug, value]) => ({ slug, seo_title: value.title, seo_description: value.description }))
-    const { error } = await supabase.from('site_pages').upsert(rows, { onConflict: 'slug' })
-    setBusy(false)
-    if (error) showAdminError('Could not save SEO settings', error.message)
-    else showAdminSuccess('Saved!', 'SEO settings updated.')
-    if (!error) window.dispatchEvent(new Event('glacier:seo-updated'))
+    let outcome: AdminDialogContent | null = null
+    try {
+      const rows = Object.entries(seo)
+        .filter(([slug]) => slug !== 'privacy-policy' && slug !== 'terms-of-service' && slug !== 'admin')
+        .map(([slug, value]) => ({ slug, seo_title: value.title, seo_description: value.description }))
+      const { error } = await supabase.from('site_pages').upsert(rows, { onConflict: 'slug' })
+      if (error) outcome = { variant: 'error', title: 'Save failed', message: error.message }
+      else {
+        window.dispatchEvent(new Event('glacier:seo-updated'))
+        outcome = { variant: 'success', title: 'Saved!', message: 'SEO settings updated.' }
+      }
+    } catch (error) {
+      outcome = { variant: 'error', title: 'Save failed', message: error instanceof Error ? error.message : 'Please try again.' }
+    } finally {
+      setBusy(false)
+    }
+    if (outcome) setAdminDialog(outcome)
   }
 
   const updateCopyField = (key: string, field: 'title' | 'description' | 'eyebrow' | 'buttonText' | 'supportingText', value: string) => {
@@ -374,19 +417,40 @@ export default function AdminPage() {
     if (!supabase) return
     setBusy(true)
     const normalized = { ...branding, name: branding.name.trim() || defaultBranding.name }
-    const { error } = await supabase.from('site_settings').update({ site_name: normalized.name, brand_icon: normalized.icon, brand_tagline: normalized.tagline }).eq('id', true)
-    setBusy(false)
-    if (error) { showAdminError('Could not save website identity', error.message); return }
-    setBranding(normalized); applySiteBranding(normalized)
-    showAdminSuccess('Updated!', 'Website identity updated.')
+    let outcome: AdminDialogContent | null = null
+    try {
+      const { error } = await supabase.from('site_settings').update({ site_name: normalized.name, brand_icon: normalized.icon, brand_tagline: normalized.tagline }).eq('id', true)
+      if (error) {
+        outcome = { variant: 'error', title: 'Save failed', message: error.message }
+      } else {
+        setBranding(normalized)
+        applySiteBranding(normalized)
+        outcome = { variant: 'success', title: 'Updated!', message: 'Website identity updated.' }
+      }
+    } catch (error) {
+      outcome = { variant: 'error', title: 'Save failed', message: error instanceof Error ? error.message : 'Please try again.' }
+    } finally {
+      setBusy(false)
+    }
+    if (outcome) setAdminDialog(outcome)
   }
 
   const selectPalette = async (value: Palette) => {
     if (!supabase) return
-    setPalette(value); applyPalette(value)
-    const { error } = await supabase.from('site_settings').update({ palette: value }).eq('id', true)
-    if (error) showAdminError('Could not save colour palette', error.message)
-    else showAdminSuccess('Applied!', 'Your new palette is active.')
+    setBusy(true)
+    setPalette(value)
+    applyPalette(value)
+    let outcome: AdminDialogContent | null = null
+    try {
+      const { error } = await supabase.from('site_settings').update({ palette: value }).eq('id', true)
+      if (error) outcome = { variant: 'error', title: 'Save failed', message: error.message }
+      else outcome = { variant: 'success', title: 'Applied!', message: 'Your new palette is active.' }
+    } catch (error) {
+      outcome = { variant: 'error', title: 'Save failed', message: error instanceof Error ? error.message : 'Please try again.' }
+    } finally {
+      setBusy(false)
+    }
+    if (outcome) setAdminDialog(outcome)
   }
 
   const tabButton = (key: AdminTab, label: string) => (
