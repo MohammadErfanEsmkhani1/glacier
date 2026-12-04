@@ -483,8 +483,8 @@ function startPersonalLists() {
 
   let resumeRequest: Promise<void> | null = null
 
-  const handleResume = () => {
-    if (document.visibilityState !== 'visible') return
+  const handleResume = (force = false) => {
+    if (!force && document.visibilityState !== 'visible') return
 
     // Always publish the latest local cache first. Do not throttle this step:
     // a page restored from browser history may have an older in-memory snapshot
@@ -550,10 +550,16 @@ function startPersonalLists() {
     ) hydrateFromCache(userId)
   }
 
-  window.addEventListener('pageshow', handleResume)
-  window.addEventListener('popstate', handleResume)
-  window.addEventListener('focus', handleResume)
-  document.addEventListener('visibilitychange', handleResume)
+  const handleHistoryResume = () => handleResume(true)
+  const handleVisibleResume = () => handleResume()
+
+  // History restoration can fire before visibility changes to "visible".
+  // Force the refresh for these navigation events; keep background visibility
+  // events guarded so hidden tabs do not perform unnecessary network work.
+  window.addEventListener('pageshow', handleHistoryResume)
+  window.addEventListener('popstate', handleHistoryResume)
+  window.addEventListener('focus', handleVisibleResume)
+  document.addEventListener('visibilitychange', handleVisibleResume)
   window.addEventListener('online', handleOnline)
   window.addEventListener('storage', handleStorage)
 
