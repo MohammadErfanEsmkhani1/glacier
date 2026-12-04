@@ -16,13 +16,15 @@ const AuthConfirmPage = lazy(() => import('./components/AuthConfirmPage'))
 const AccountPage = lazy(() => import('./components/AccountPage'))
 const AdminPage = lazy(() => import('./components/AdminPage'))
 const TitlePage = lazy(() => import('./components/TitlePage'))
+const PrivacyPolicyPage = lazy(() => import('./components/PrivacyPolicyPage'))
+const TermsOfServicePage = lazy(() => import('./components/TermsOfServicePage'))
 
 function RouteLoadingFallback() {
   return <main data-preloader-pending="true" className="min-h-screen bg-[var(--page)]" aria-hidden="true" />
 }
 
 type Mode = 'dark' | 'light'
-const specialPaths = ['/categories', '/login', '/register', '/admin', '/account', '/auth/confirm']
+const specialPaths = ['/categories', '/login', '/register', '/admin', '/account', '/auth/confirm', '/privacy-policy', '/terms-of-service']
 
 function AdminRoute() {
   const [status, setStatus] = useState<'checking' | 'allowed' | 'denied' | 'unconfigured'>('checking')
@@ -158,6 +160,8 @@ function App() {
       {path === '/auth/confirm' && <Suspense fallback={<RouteLoadingFallback />}><AuthConfirmPage /></Suspense>}
       {path === '/account' && <Suspense fallback={<RouteLoadingFallback />}><AccountPage /></Suspense>}
       {path === '/admin' && <Suspense fallback={<RouteLoadingFallback />}><AdminRoute /></Suspense>}
+      {path === '/privacy-policy' && <Suspense fallback={<RouteLoadingFallback />}><PrivacyPolicyPage /></Suspense>}
+      {path === '/terms-of-service' && <Suspense fallback={<RouteLoadingFallback />}><TermsOfServicePage /></Suspense>}
       {isTitlePage && (titleId || titleSlug) && <Suspense fallback={<RouteLoadingFallback />}><TitlePage titleId={titleId ?? undefined} titleSlug={titleSlug} /></Suspense>}
       {isTitlePage && !titleId && !titleSlug && <main className="flex min-h-screen items-center justify-center px-6 pt-32 text-center"><div><h1 className="font-serif text-4xl text-[var(--text)]">Title link unavailable</h1><p className="mt-4 text-sm text-[var(--muted)]">This link does not contain a valid title slug.</p><a href="/categories" className="mt-6 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">Browse the catalogue</a></div></main>}
       {!isSpecialPage && <Suspense fallback={<RouteLoadingFallback />}><HomePage /></Suspense>}
