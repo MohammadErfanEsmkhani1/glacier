@@ -421,6 +421,13 @@ async function connectRealtime(
 
 function hydrateFromCache(userId: string) {
   if (snapshot.userId !== userId) return
+
+  // Any server read started before this cache hydration may contain an older
+  // snapshot. Invalidate those responses so they cannot overwrite the freshly
+  // restored local state when they resolve after browser history navigation.
+  revisions.favorites += 1
+  revisions.recent += 1
+
   const favoriteIds = applyPendingChanges('favorites', readPersonalIds('favorites', userId), userId)
   const recentIds = applyPendingChanges('recent', readPersonalIds('recent', userId), userId)
   publishSnapshot({
