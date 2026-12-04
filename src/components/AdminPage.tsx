@@ -39,7 +39,7 @@ function TitleFormFields({ value, onChange }: { value: Draft; onChange: DraftUpd
   </>
 }
 
-const pageLabels: Record<string, string> = { home: 'Home', categories: 'Categories', login: 'Sign in', register: 'Registration', admin: 'Admin panel' }
+const pageLabels: Record<string, string> = { home: 'Home', categories: 'Categories', login: 'Sign in', register: 'Registration' }
 
 export default function AdminPage() {
   const [tab, setTab] = useState<AdminTab>('catalogue')
@@ -318,7 +318,7 @@ export default function AdminPage() {
     if (!supabase) return
     setBusy(true)
     const rows = Object.entries(seo)
-      .filter(([slug]) => slug !== 'privacy-policy' && slug !== 'terms-of-service')
+      .filter(([slug]) => slug !== 'privacy-policy' && slug !== 'terms-of-service' && slug !== 'admin')
       .map(([slug, value]) => ({ slug, seo_title: value.title, seo_description: value.description }))
     const { error } = await supabase.from('site_pages').upsert(rows, { onConflict: 'slug' })
     setBusy(false)
