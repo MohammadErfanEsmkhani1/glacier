@@ -19,7 +19,7 @@ export default function Visit() {
 
   // Prefer account-scoped cached title records so the recent shelf never has
   // to wait for the full catalogue request to finish.
-  const knownTitles = new Map(catalog.map((item) => [item.id, item]))
+  const knownTitles = new Map(catalog.map((item) => [item.id, item] as const))
   personalRecentTitles.forEach((item) => knownTitles.set(item.id, item))
   const favoriteTitles = favoriteIds.slice(0, 5).map((id) => knownTitles.get(id)).filter((item) => item !== undefined)
   const recentTitles = recentIds.slice(0, 5).map((id) => knownTitles.get(id)).filter((item) => item !== undefined)
