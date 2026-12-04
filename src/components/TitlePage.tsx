@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useFavorites } from '../lib/favorites'
 import { supabase } from '../lib/supabase'
@@ -39,6 +39,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
   const branding = useSiteBranding()
   const { userId, favoriteIds, toggleFavorite, loading: favoritesLoading } = useFavorites()
   const [title, setTitle] = useState<CatalogTitle | null>(null)
+  const lastRecordedRecentKey = useRef<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [selectedQuality, setSelectedQuality] = useState<DownloadQuality>('720p')
@@ -92,9 +93,6 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
       const descriptionMeta = document.querySelector<HTMLMetaElement>('meta[name="description"]')
       if (descriptionMeta) descriptionMeta.content = item.short_description || 'Discover ' + item.title + ' on ' + branding.name + '.'
 
-      // Update the shared list immediately; Supabase sync runs without blocking navigation.
-      recordRecentlyWatched(item, userId)
-
       const { data: linkRows, error: linkError } = await supabase.from('title_download_links').select('version,quality,url').eq('title_id', item.id)
       if (!active) return
       if (linkError) console.error('Could not load title download links:', linkError.message)
@@ -133,6 +131,17 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
     void loadTitle()
     return () => { active = false }
   }, [titleId, titleSlug, branding.name])
+
+  // Record only after the shared auth store exposes the signed-in user.
+  // This avoids losing the local update when the title query wins the race
+  // against the initial Supabase auth-session check.
+  useEffect(() => {
+    if (!title || !userId) return
+    const key = userId + ':' + title.id
+    if (lastRecordedRecentKey.current === key) return
+    lastRecordedRecentKey.current = key
+    recordRecentlyWatched(title, userId)
+  }, [title, userId])
 
   const availableSubbedQualities = downloadQualities.filter((quality) => Boolean(downloadLinks.subbed?.[quality.value]))
   const availableDubbedQualities = downloadQualities.filter((quality) => Boolean(downloadLinks.dubbed?.[quality.value]))
