@@ -602,13 +602,14 @@ export function togglePersonalFavorite(titleId: string): Promise<boolean> {
   return Promise.resolve(true)
 }
 
-export async function recordRecentlyWatched(title: CatalogTitle) {
+export async function recordRecentlyWatched(title: CatalogTitle, knownUserId?: string | null) {
   if (!supabase) return
   const titleId = title.id
 
-  // The title page may resolve before the shared auth listener on a cold load.
-  // Resolve the already-persisted session in parallel without blocking rendering.
-  let userId = snapshot.userId
+  // Prefer the account already exposed by the shared hook. This avoids
+  // waiting for another auth-session read before writing the local shelf.
+  let userId = snapshot.userId ?? knownUserId ?? null
+  if (userId && snapshot.userId !== userId) activateUser(userId)
   if (!userId) {
     try {
       const { data } = await supabase.auth.getSession()
