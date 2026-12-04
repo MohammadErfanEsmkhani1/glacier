@@ -49,7 +49,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
     let active = true
     const loadTitle = async () => {
       if (!supabase) {
-        if (active) { setLoadError('The ${branding.name} catalogue is not connected.'); setLoading(false) }
+        if (active) { setLoadError(`The ${branding.name} catalogue is not connected.`); setLoading(false) }
         return
       }
       const titleQuery = supabase.from('titles')
@@ -138,7 +138,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
     }
     void loadTitle()
     return () => { active = false }
-  }, [titleId, titleSlug])
+  }, [titleId, titleSlug, branding.name])
 
   const availableSubbedQualities = downloadQualities.filter((quality) => Boolean(downloadLinks.subbed?.[quality.value]))
   const availableDubbedQualities = downloadQualities.filter((quality) => Boolean(downloadLinks.dubbed?.[quality.value]))
