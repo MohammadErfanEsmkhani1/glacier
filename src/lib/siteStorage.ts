@@ -72,7 +72,6 @@ export const defaultCopy: Record<string, SiteCopy> = {
     buttonText: 'Sign in / Create account',
     supportingText: 'Your latest watches and the five titles you most recently saved.',
     extras: {
-      visitorButtonText: 'Sign in / Create account',
       memberButtonText: 'Open your account',
       accountBadge: 'Glacier account',
       panelTitle: 'Your watchlist, all in one place.',
