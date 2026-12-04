@@ -1,101 +1,14 @@
-import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import SectionHeading from './SectionHeading'
 import { getTitleUrl, useCatalog } from '../lib/catalog'
 import { useFavorites } from '../lib/favorites'
-import { supabase } from '../lib/supabase'
-import { clearPendingPersonalChange, readPendingPersonalChanges, readPersonalIds, writePersonalIds } from '../lib/personalCache'
 import { useSectionCopy, useSiteBranding } from '../lib/siteStorage'
 
 export default function Visit() {
   const catalog = useCatalog()
-  const { userId, favoriteIds, loading: favoritesLoading } = useFavorites()
+  const { userId, favoriteIds, loading: favoritesLoading, recentIds, recentLoading: historyLoading } = useFavorites()
   const copy = useSectionCopy('myMovies')
   const branding = useSiteBranding()
-  const [recentIds, setRecentIds] = useState<string[]>([])
-  const [historyLoading, setHistoryLoading] = useState(false)
-
-  useEffect(() => {
-    if (!supabase || !userId) {
-      setRecentIds([])
-      setHistoryLoading(false)
-      return
-    }
-    const client = supabase
-    let active = true
-    let refreshVersion = 0
-    const readVisibleRecent = () => {
-      const cachedIds = readPersonalIds('recent', userId)
-      const pending = readPendingPersonalChanges('recent', userId)
-        .sort((a, b) => a.updatedAt - b.updatedAt)
-      const visibleIds = pending.reduce((ids, change) => {
-        if (!change.present) return ids.filter((id) => id !== change.titleId)
-        return [change.titleId, ...ids.filter((id) => id !== change.titleId)]
-      }, cachedIds)
-      return { visibleIds, pending }
-    }
-
-    const initial = readVisibleRecent()
-    setRecentIds(initial.visibleIds.slice(0, 5))
-    setHistoryLoading(initial.visibleIds.length === 0)
-
-    const refreshRecent = async () => {
-      const requestVersion = ++refreshVersion
-      // Render cached/pending changes first; never wait for the network to
-      // show a title the viewer just opened.
-      const { visibleIds, pending } = readVisibleRecent()
-      setRecentIds(visibleIds.slice(0, 5))
-
-      await Promise.all(pending.map(async (change) => {
-        try {
-          const watchedAt = new Date(change.updatedAt).toISOString()
-          const { error } = change.present
-            ? await client.from('user_recently_watched').upsert(
-                { user_id: userId, title_id: change.titleId, watched_at: watchedAt },
-                { onConflict: 'user_id,title_id' },
-              )
-            : await client.from('user_recently_watched').delete().eq('user_id', userId).eq('title_id', change.titleId)
-          if (!error) clearPendingPersonalChange('recent', userId, change.titleId, change.updatedAt)
-        } catch (syncError) {
-          console.error('Could not sync a pending recent-watch update:', syncError)
-        }
-      }))
-
-      const { data, error } = await client.from('user_recently_watched')
-        .select('title_id').eq('user_id', userId)
-        .order('watched_at', { ascending: false }).limit(5)
-      if (!active || requestVersion !== refreshVersion) return
-      if (error) { setHistoryLoading(false); return }
-      const serverIds = (data ?? []).map((row) => row.title_id)
-      const { visibleIds: latestIds } = readVisibleRecent()
-      const unresolved = readPendingPersonalChanges('recent', userId)
-      const mergedIds = unresolved.length ? latestIds : serverIds
-      setRecentIds(mergedIds.slice(0, 5))
-      writePersonalIds('recent', userId, mergedIds)
-      setHistoryLoading(false)
-    }
-
-    void refreshRecent()
-    const refreshOnReturn = () => {
-      const { visibleIds } = readVisibleRecent()
-      setRecentIds(visibleIds.slice(0, 5))
-      if (document.visibilityState === 'visible') void refreshRecent()
-    }
-    const refreshAfterWatch = () => { void refreshRecent() }
-    window.addEventListener('pageshow', refreshOnReturn)
-    window.addEventListener('focus', refreshOnReturn)
-    window.addEventListener('popstate', refreshOnReturn)
-    document.addEventListener('visibilitychange', refreshOnReturn)
-    window.addEventListener('glacier:recently-watched-updated', refreshAfterWatch)
-    return () => {
-      active = false
-      window.removeEventListener('pageshow', refreshOnReturn)
-      window.removeEventListener('focus', refreshOnReturn)
-      window.removeEventListener('popstate', refreshOnReturn)
-      document.removeEventListener('visibilitychange', refreshOnReturn)
-      window.removeEventListener('glacier:recently-watched-updated', refreshAfterWatch)
-    }
-  }, [userId])
 
   const favoriteTitles = favoriteIds.slice(0, 5).map((id) => catalog.find((item) => item.id === id)).filter((item) => item !== undefined)
   const recentTitles = recentIds.map((id) => catalog.find((item) => item.id === id)).filter((item) => item !== undefined)
