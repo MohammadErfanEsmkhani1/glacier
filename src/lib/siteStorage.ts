@@ -1,0 +1,305 @@
+import { useEffect, useState } from 'react'
+import { isSupabaseConfigured, supabase } from './supabase'
+
+export type Palette = 'glacier' | 'aurora' | 'ember'
+export type BrandIcon = 'diamond' | 'snowflake' | 'sparkle' | 'star'
+export type SiteBranding = { name: string; icon: BrandIcon; tagline: string }
+export type SiteCopy = {
+  title: string
+  description: string
+  eyebrow?: string
+  buttonText?: string
+  supportingText?: string
+  extras?: Record<string, string>
+}
+export type PageSeo = { title: string; description: string }
+
+export const defaultBranding: SiteBranding = {
+  name: 'Glacier',
+  icon: 'diamond',
+  tagline: 'Movies · Series · Discovery',
+}
+
+export const brandIconGlyphs: Record<BrandIcon, string> = {
+  diamond: '◇',
+  snowflake: '❄',
+  sparkle: '✳',
+  star: '✦',
+}
+
+const readySectionCopies = new Set<string>()
+let brandingPromise: Promise<SiteBranding> | null = null
+
+function markSectionCopyReady(key: string) {
+  readySectionCopies.add(key)
+  window.dispatchEvent(new CustomEvent('glacier:section-copy-ready', { detail: key }))
+}
+
+export function useSectionCopyReady(key: string) {
+  const [ready, setReady] = useState(readySectionCopies.has(key))
+  useEffect(() => {
+    const onReady = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === key) setReady(true)
+    }
+    window.addEventListener('glacier:section-copy-ready', onReady)
+    if (readySectionCopies.has(key)) setReady(true)
+    return () => window.removeEventListener('glacier:section-copy-ready', onReady)
+  }, [key])
+  return ready
+}
+
+export const defaultCopy: Record<string, SiteCopy> = {
+  homeHero: {
+    title: 'Find a story worth staying for.',
+    description: 'Discover remarkable movies and series, find your next favourite, and keep the stories you love close.',
+    buttonText: 'Explore categories',
+    supportingText: 'A little less scrolling. A lot more discovering.',
+  },
+  recommendations: {
+    title: 'Recommended movies & series',
+    description: 'A starting collection of memorable stories. Explore by format or search for a title or genre.',
+    eyebrow: 'Explore · selected by Glacier',
+    buttonText: 'Browse all categories',
+  },
+  myMovies: {
+    title: 'My movies',
+    description: 'Keep the stories you love close. Your favourites and recently viewed titles will live here when you create an account.',
+    eyebrow: 'Your personal space',
+    supportingText: 'Your latest watches and the five titles you most recently saved.',
+    extras: {
+      recentEyebrow: 'Pick up where you left off',
+      favoritesEyebrow: 'Freshly saved',
+      recentHeading: 'Recently watched',
+      favoritesHeading: 'Recently added to favorites',
+      emptyRecentMessage: 'Your recently watched titles will appear here as you visit title pages.',
+      emptyFavoritesMessage: 'Your favorite titles will appear here when you save them from the catalogue.',
+    },
+  },
+  about: {
+    title: 'Great stories deserve to be found, remembered, and shared.',
+    description: 'Glacier is a calm, considered home for movie and series discovery — focused on the stories, not the noise.',
+    eyebrow: 'A little about Glacier',
+    supportingText: 'Some stories find us at just the right moment.',
+    extras: {
+      cardsEyebrow: 'The Glacier feeling',
+      cardsCaption: 'A few things we believe in',
+      closingLine: 'Stay curious. The next story is waiting.',
+    },
+  },
+  aboutCard1: {
+    title: 'Every story starts somewhere',
+    description: 'A feeling, a question, a world you haven’t visited yet.',
+    extras: {
+      detail: 'Sometimes you know exactly what you want to watch. Sometimes you just need a little spark. Glacier gives you room to follow either instinct.',
+      number: '01',
+      symbol: '✳',
+      accent: '#78d8ce',
+    },
+  },
+  aboutCard2: {
+    title: 'There’s always more to discover',
+    description: 'Find films and series that stay with you.',
+    extras: {
+      detail: 'Explore beyond the familiar, move between genres, and let one discovery lead to another. Your next favourite might be one you never expected.',
+      number: '02',
+      symbol: '✦',
+      accent: '#f18f80',
+    },
+  },
+  aboutCard3: {
+    title: 'Keep the stories that matter',
+    description: 'Build a collection that feels like your own.',
+    extras: {
+      detail: 'When a title catches your attention, save it. Your personal favorites shelf keeps the stories you want to return to close at hand.',
+      number: '03',
+      symbol: '♡',
+      accent: '#f1bf79',
+    },
+  },
+  categories: {
+    title: 'Explore the collection',
+    description: 'Browse and search the Glacier catalogue and find your next favourite.',
+    eyebrow: 'Glacier catalogue · made for curious minds',
+  },
+  account: {
+    title: 'A home for your discoveries',
+    description: 'Create an account to get a more personal Glacier experience. You can explore the catalogue without signing in.',
+  },
+}
+
+export const defaultSeo: Record<string, PageSeo> = {
+  home: { title: 'Glacier — Movies, Series & Discovery', description: 'Discover remarkable movies and series with Glacier.' },
+  categories: { title: 'Movies & Series — Glacier', description: 'Browse and search the Glacier collection.' },
+  login: { title: 'Sign in — Glacier', description: 'Sign in to your Glacier account.' },
+  register: { title: 'Create an account — Glacier', description: 'Create your Glacier account.' },
+  admin: { title: 'Admin — Glacier', description: 'Manage the Glacier website.' },
+  'privacy-policy': { title: 'Privacy Policy — Glacier', description: 'Learn what information Glacier handles and how account and website data is used.' },
+  'terms-of-service': { title: 'Terms of Service — Glacier', description: 'Read the rules for using Glacier’s movie and series discovery website.' },
+}
+
+function readObject<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? { ...fallback, ...JSON.parse(raw) } as T : fallback
+  } catch {
+    return fallback
+  }
+}
+
+export function readAllCopy(): Record<string, SiteCopy> {
+  const saved = readObject<Record<string, SiteCopy>>('glacier-site-copy', defaultCopy)
+  const merged: Record<string, SiteCopy> = { ...defaultCopy, ...saved }
+  for (const [key, fallback] of Object.entries(defaultCopy)) {
+    const current = saved[key] ?? fallback
+    merged[key] = { ...fallback, ...current, extras: { ...(fallback.extras ?? {}), ...(current.extras ?? {}) } }
+  }
+  return merged
+}
+export function readAllSeo() { return readObject('glacier-page-seo', defaultSeo) }
+export function readSectionCopy(key: string) {
+  return readAllCopy()[key] ?? defaultCopy[key] ?? { title: '', description: '' }
+}
+export function saveAllCopy(copy: Record<string, SiteCopy>) {
+  localStorage.setItem('glacier-site-copy', JSON.stringify(copy))
+  window.dispatchEvent(new Event('glacier:site-copy-updated'))
+}
+export function saveAllSeo(seo: Record<string, PageSeo>) {
+  localStorage.setItem('glacier-page-seo', JSON.stringify(seo))
+  window.dispatchEvent(new Event('glacier:seo-updated'))
+}
+export function getPalette(): Palette {
+  const value = localStorage.getItem('glacier-palette')
+  return value === 'aurora' || value === 'ember' ? value : 'glacier'
+}
+export function applyPalette(palette: Palette) {
+  localStorage.setItem('glacier-palette', palette)
+  document.documentElement.dataset.palette = palette
+  window.dispatchEvent(new Event('glacier:palette-updated'))
+}
+
+function normalizeBranding(value: Partial<SiteBranding> | null | undefined): SiteBranding {
+  const icon = value?.icon
+  return {
+    name: typeof value?.name === 'string' && value.name.trim() ? value.name.trim() : defaultBranding.name,
+    icon: icon === 'snowflake' || icon === 'sparkle' || icon === 'star' ? icon : 'diamond',
+    tagline: typeof value?.tagline === 'string' ? value.tagline : defaultBranding.tagline,
+  }
+}
+export function getSiteBranding(): SiteBranding {
+  try {
+    return normalizeBranding({
+      name: localStorage.getItem('glacier-site-name') ?? defaultBranding.name,
+      icon: (localStorage.getItem('glacier-brand-icon') ?? defaultBranding.icon) as BrandIcon,
+      tagline: localStorage.getItem('glacier-brand-tagline') ?? defaultBranding.tagline,
+    })
+  } catch {
+    return defaultBranding
+  }
+}
+export function applySiteBranding(value: SiteBranding) {
+  const next = normalizeBranding(value)
+  localStorage.setItem('glacier-site-name', next.name)
+  localStorage.setItem('glacier-brand-icon', next.icon)
+  localStorage.setItem('glacier-brand-tagline', next.tagline)
+  brandingPromise = Promise.resolve(next)
+  window.dispatchEvent(new Event('glacier:branding-updated'))
+}
+async function loadSiteBranding(): Promise<SiteBranding> {
+  if (brandingPromise) return brandingPromise
+  brandingPromise = (async () => {
+    const fallback = getSiteBranding()
+    if (!isSupabaseConfigured || !supabase) return fallback
+    try {
+      const { data, error } = await supabase.from('site_settings').select('site_name,brand_icon,brand_tagline').eq('id', true).maybeSingle()
+      if (error || !data) return fallback
+      const next = normalizeBranding({ name: data.site_name, icon: data.brand_icon as BrandIcon, tagline: data.brand_tagline })
+      try {
+        localStorage.setItem('glacier-site-name', next.name)
+        localStorage.setItem('glacier-brand-icon', next.icon)
+        localStorage.setItem('glacier-brand-tagline', next.tagline)
+      } catch {
+        // Keep the in-memory value when browser storage is unavailable.
+      }
+      return next
+    } catch {
+      return fallback
+    }
+  })()
+  return brandingPromise
+}
+export function useSiteBranding() {
+  const [branding, setBranding] = useState<SiteBranding>(() => getSiteBranding())
+  useEffect(() => {
+    let active = true
+    const refresh = () => setBranding(getSiteBranding())
+    window.addEventListener('glacier:branding-updated', refresh)
+    window.addEventListener('storage', refresh)
+    void loadSiteBranding().then((next) => { if (active) setBranding(next) })
+    return () => {
+      active = false
+      window.removeEventListener('glacier:branding-updated', refresh)
+      window.removeEventListener('storage', refresh)
+    }
+  }, [])
+  return branding
+}
+export function getBrandIconGlyph(icon: BrandIcon) { return brandIconGlyphs[icon] ?? brandIconGlyphs.diamond }
+export function replaceBrandName(value: string, siteName: string) {
+  return value.replace(/\bGlacier\b/g, siteName)
+}
+
+export function useSectionCopy(key: string) {
+  const branding = useSiteBranding()
+  const [copy, setCopy] = useState<SiteCopy>(() => readSectionCopy(key))
+  useEffect(() => {
+    let active = true
+    const load = async () => {
+      if (!isSupabaseConfigured || !supabase) {
+        if (active) { setCopy(readSectionCopy(key)); markSectionCopyReady(key) }
+        return
+      }
+      try {
+        const { data, error } = await supabase.from('site_sections')
+          .select('title,description,eyebrow,button_text,supporting_text,extra_copy')
+          .eq('section_key', key).maybeSingle()
+        if (active && !error && data) {
+          const fallback = defaultCopy[key] ?? { title: '', description: '' }
+          setCopy({
+            ...fallback,
+            title: data.title ?? fallback.title,
+            description: data.description ?? fallback.description,
+            eyebrow: data.eyebrow || fallback.eyebrow || '',
+            buttonText: data.button_text || fallback.buttonText || '',
+            supportingText: data.supporting_text || fallback.supportingText || '',
+            extras: { ...(fallback.extras ?? {}), ...((data.extra_copy ?? {}) as Record<string, string>) },
+          })
+        } else if (active && error) {
+          console.error('Glacier section copy could not be loaded:', error.message)
+        }
+      } catch (error) {
+        console.error('Glacier section copy could not be loaded:', error)
+      } finally {
+        if (active) markSectionCopyReady(key)
+      }
+    }
+    void load()
+    const refresh = () => { void load() }
+    window.addEventListener('glacier:site-copy-updated', refresh)
+    window.addEventListener('storage', refresh)
+    return () => {
+      active = false
+      window.removeEventListener('glacier:site-copy-updated', refresh)
+      window.removeEventListener('storage', refresh)
+    }
+  }, [key])
+  const replace = (value?: string) => value === undefined ? undefined : replaceBrandName(value, branding.name)
+  return {
+    ...copy,
+    title: replace(copy.title) ?? copy.title,
+    description: replace(copy.description) ?? copy.description,
+    eyebrow: replace(copy.eyebrow),
+    buttonText: replace(copy.buttonText),
+    supportingText: replace(copy.supportingText),
+    extras: Object.fromEntries(Object.entries(copy.extras ?? {}).map(([extraKey, value]) => [extraKey, replaceBrandName(value, branding.name)])),
+  }
+}

@@ -1,0 +1,652 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import AdminFeedbackLayer, { type AdminDialogContent } from './AdminActionDialog'
+import { supabase } from '../lib/supabase'
+import { slugifyTitle, type CatalogKind, type CatalogTitle } from '../lib/catalog'
+import { applyPalette, applySiteBranding, defaultBranding, defaultCopy, defaultSeo, getPalette, type BrandIcon, type PageSeo, type Palette, type SiteBranding, type SiteCopy } from '../lib/siteStorage'
+
+type AdminTab = 'catalogue' | 'downloads' | 'content' | 'seo' | 'appearance'
+type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
+type DownloadVersion = 'subbed' | 'dubbed'
+const downloadVersions: DownloadVersion[] = ['subbed', 'dubbed']
+const downloadQualities: DownloadQuality[] = ['360p', '480p', '720p', '1080p']
+type Draft = Omit<CatalogTitle, 'id'> & { id?: string }
+const emptyDraft: Draft = { title: '', kind: 'movie', year: new Date().getFullYear(), genre: '', short_description: '', full_description: '', actors: '', director: '', poster_url: null, banner_url: null, featured: false }
+
+function matchesTitleSearch(item: CatalogTitle, query: string) {
+  const normalizedQuery = String(query ?? '').trim().toLocaleLowerCase()
+  if (!normalizedQuery) return true
+  return [item.title, item.year, item.genre].some((value) =>
+    String(value ?? '').toLocaleLowerCase().includes(normalizedQuery)
+  )
+}
+
+type DraftUpdater = <K extends keyof Draft>(key: K, value: Draft[K]) => void
+
+function TitleFormFields({ value, onChange }: { value: Draft; onChange: DraftUpdater }) {
+  return <>
+    <label className="admin-label">Title<input required value={value.title} onChange={(e) => onChange('title', e.target.value)} className="admin-field" placeholder="e.g. Arrival" /></label>
+    <div className="grid grid-cols-2 gap-3">
+      <label className="admin-label">Category<select value={value.kind} onChange={(e) => onChange('kind', e.target.value as CatalogKind)} className="admin-field"><option value="movie">Movie</option><option value="series">Series</option></select></label>
+      <label className="admin-label">Release year<input required type="number" min="1888" max="2200" value={value.year} onChange={(e) => onChange('year', Number(e.target.value))} className="admin-field" /></label>
+    </div>
+    <label className="admin-label">Genre<input value={value.genre} onChange={(e) => onChange('genre', e.target.value)} className="admin-field" placeholder="Drama · Sci-fi" /></label>
+    <label className="admin-label">Poster image URL<input type="url" value={value.poster_url ?? ''} onChange={(e) => onChange('poster_url', e.target.value || null)} className="admin-field" placeholder="https://..." /></label>
+    <label className="admin-label">Title banner image URL <span className="font-normal text-[var(--muted)]">(chosen separately for this title)</span><input type="url" value={value.banner_url ?? ''} onChange={(e) => onChange('banner_url', e.target.value || null)} className="admin-field" placeholder="https://..." /><span className="mt-1 block text-xs font-normal text-[var(--muted)]">Paste the wide image URL you want behind this title. Leave empty to use its poster as the banner.</span></label>
+    <label className="admin-label">Short description <span className="font-normal text-[var(--muted)]">(shown on cards and in favourites)</span><textarea rows={3} value={value.short_description} onChange={(e) => onChange('short_description', e.target.value)} className="admin-field" placeholder="A concise introduction for catalogue cards" /></label>
+    <label className="admin-label">Full description <span className="font-normal text-[var(--muted)]">(shown in the title-page accordion)</span><textarea rows={6} value={value.full_description} onChange={(e) => onChange('full_description', e.target.value)} className="admin-field" placeholder="Tell visitors more about the story, themes, and details of this title." /></label>
+    <label className="admin-label">Actors<textarea rows={4} value={value.actors} onChange={(e) => onChange('actors', e.target.value)} className="admin-field" placeholder="Add actors, one per line. You can include the characters they play." /><span className="mt-1 block text-xs font-normal text-[var(--muted)]">Each line will have its own reserved portrait space on the title page.</span></label>
+    <label className="admin-label">Directors<textarea rows={3} value={value.director} onChange={(e) => onChange('director', e.target.value)} className="admin-field" placeholder="Add directors, one per line." /><span className="mt-1 block text-xs font-normal text-[var(--muted)]">Add one director per line. Each name will appear as a separate card in the horizontal Directors list.</span></label>
+    <label className="flex items-center gap-2 text-sm text-[var(--muted)]"><input type="checkbox" checked={value.featured} onChange={(e) => onChange('featured', e.target.checked)} /> Feature on the home page</label>
+  </>
+}
+
+const pageLabels: Record<string, string> = { home: 'Home', categories: 'Categories', login: 'Sign in', register: 'Registration' }
+
+export default function AdminPage() {
+  const [tab, setTab] = useState<AdminTab>('catalogue')
+  const [titles, setTitles] = useState<CatalogTitle[]>([])
+  const [downloadLinks, setDownloadLinks] = useState<Record<string, Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>>>>({})
+  const [downloadTitleId, setDownloadTitleId] = useState('')
+  const [editTitleId, setEditTitleId] = useState('')
+  const [editSearch, setEditSearch] = useState('')
+  const [editSearchOpen, setEditSearchOpen] = useState(false)
+  const editPickerRef = useRef<HTMLDivElement>(null)
+  const [addModalOpen, setAddModalOpen] = useState(false)
+  const [addDraft, setAddDraft] = useState<Draft>(emptyDraft)
+  const [downloadSearch, setDownloadSearch] = useState('')
+  const [downloadSearchOpen, setDownloadSearchOpen] = useState(false)
+  const downloadPickerRef = useRef<HTMLDivElement>(null)
+  const [downloadDraft, setDownloadDraft] = useState<Record<DownloadVersion, Record<DownloadQuality, string>>>({
+    subbed: { '360p': '', '480p': '', '720p': '', '1080p': '' },
+    dubbed: { '360p': '', '480p': '', '720p': '', '1080p': '' },
+  })
+  const [draft, setDraft] = useState<Draft>(emptyDraft)
+  const [copy, setCopy] = useState<Record<string, SiteCopy>>(defaultCopy)
+  const [branding, setBranding] = useState<SiteBranding>(defaultBranding)
+  const [seo, setSeo] = useState<Record<string, PageSeo>>(defaultSeo)
+  const [palette, setPalette] = useState<Palette>(getPalette())
+  const [notice, setNotice] = useState('')
+  const [adminDialog, setAdminDialog] = useState<AdminDialogContent | null>(null)
+  const [pendingDeleteTitleId, setPendingDeleteTitleId] = useState<string | null>(null)
+  const closeAdminDialog = useCallback(() => setAdminDialog(null), [])
+  const [busy, setBusy] = useState(false)
+  const [savingDownloadLinks, setSavingDownloadLinks] = useState(false)
+  const isSaving = busy || savingDownloadLinks
+  const [initialDataReady, setInitialDataReady] = useState(false)
+  const sortedTitles = useMemo(() => [...titles].sort((a, b) => a.title.localeCompare(b.title)), [titles])
+  const filteredEditTitles = useMemo(() => sortedTitles.filter((item) => matchesTitleSearch(item, editSearch)), [sortedTitles, editSearch])
+  const filteredDownloadTitles = useMemo(() => sortedTitles.filter((item) => matchesTitleSearch(item, downloadSearch)), [sortedTitles, downloadSearch])
+  const selectedEditTitle = sortedTitles.find((item) => item.id === editTitleId)
+  const selectedDownloadTitle = sortedTitles.find((item) => item.id === downloadTitleId)
+
+  useEffect(() => {
+    if (!downloadSearchOpen) return
+    const handleOutsidePointerDown = (event: PointerEvent) => {
+      if (downloadPickerRef.current && !downloadPickerRef.current.contains(event.target as Node)) {
+        setDownloadSearchOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', handleOutsidePointerDown)
+    return () => document.removeEventListener('pointerdown', handleOutsidePointerDown)
+  }, [downloadSearchOpen])
+
+  useEffect(() => {
+    if (!editSearchOpen) return
+    const handleOutsidePointerDown = (event: PointerEvent) => {
+      if (editPickerRef.current && !editPickerRef.current.contains(event.target as Node)) {
+        setEditSearchOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', handleOutsidePointerDown)
+    return () => document.removeEventListener('pointerdown', handleOutsidePointerDown)
+  }, [editSearchOpen])
+
+  useEffect(() => {
+    if (!addModalOpen) return
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setAddModalOpen(false)
+    }
+    document.addEventListener('keydown', handleEscape)
+    return () => document.removeEventListener('keydown', handleEscape)
+  }, [addModalOpen])
+
+  const updateDraft: DraftUpdater = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }))
+  const updateAddDraft: DraftUpdater = <K extends keyof Draft>(key: K, value: Draft[K]) => setAddDraft((current) => ({ ...current, [key]: value }))
+  const selectEditTitle = (id: string) => {
+    const item = sortedTitles.find((title) => title.id === id)
+    if (!item) return
+    setEditTitleId(item.id)
+    setDraft({ slug: item.slug, title: item.title, kind: item.kind, year: item.year, genre: item.genre, short_description: item.short_description, full_description: item.full_description, actors: item.actors, director: item.director, poster_url: item.poster_url, banner_url: item.banner_url ?? null, featured: item.featured })
+    setEditSearch('')
+    setEditSearchOpen(false)
+  }
+
+  const loadData = async () => {
+    if (!supabase) {
+      setInitialDataReady(true)
+      return
+    }
+    try {
+      const [catalogResult, sectionResult, pageResult, settingsResult, downloadResult] = await Promise.all([
+        supabase.from('titles').select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured').order('sort_order').order('title'),
+        supabase.from('site_sections').select('section_key,title,description,eyebrow,button_text,supporting_text,extra_copy'),
+        supabase.from('site_pages').select('slug,seo_title,seo_description'),
+        supabase.from('site_settings').select('palette,site_name,brand_icon,brand_tagline').eq('id', true).maybeSingle(),
+        supabase.from('title_download_links').select('title_id,version,quality,url'),
+      ])
+      const failure = catalogResult.error || sectionResult.error || pageResult.error || settingsResult.error || downloadResult.error
+      if (failure) {
+        setNotice('Could not load saved settings: ' + failure.message)
+        return
+      }
+      const loadedTitles = (catalogResult.data ?? []).map((item) => ({ id: item.id, slug: item.slug, title: item.title, kind: item.kind, year: item.release_year ?? 0, genre: item.genre, short_description: item.short_description ?? '', full_description: item.full_description ?? '', actors: item.actors ?? '', director: item.director ?? '', poster_url: item.poster_url, banner_url: item.banner_url ?? null, featured: item.featured }))
+      setTitles(loadedTitles)
+      const linksByTitle: Record<string, Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>>> = {}
+      for (const row of downloadResult.data ?? []) {
+        const quality = row.quality as DownloadQuality
+        const version = row.version as DownloadVersion
+        if (downloadQualities.includes(quality) && downloadVersions.includes(version)) {
+          linksByTitle[row.title_id] ??= {}
+          linksByTitle[row.title_id][version] ??= {}
+          linksByTitle[row.title_id][version]![quality] = row.url
+        }
+      }
+      setDownloadLinks(linksByTitle)
+      setDownloadTitleId((current) => loadedTitles.some((item) => item.id === current) ? current : '')
+      const hiddenExtras: Record<string, string[]> = {
+        myMovies: ['visitorButtonText', 'accountBadge', 'panelTitle', 'panelDescription', 'favoriteTitle', 'favoriteDescription', 'recentTitle', 'recentDescription', 'footnote', 'memberButtonText', 'favoritesLinkText'],
+        categories: ['allFilterLabel', 'moviesFilterLabel', 'seriesFilterLabel', 'allHeading', 'moviesHeading', 'seriesHeading', 'searchPlaceholder', 'resultSingular', 'resultPlural', 'emptyMessage'],
+      }
+      const nextCopy = { ...defaultCopy }
+      for (const item of sectionResult.data ?? []) {
+        if (item.section_key === 'loading') continue
+        const fallback = defaultCopy[item.section_key] ?? { title: '', description: '' }
+        const extras = Object.fromEntries(
+          Object.entries({ ...(fallback.extras ?? {}), ...((item.extra_copy ?? {}) as Record<string, string>) })
+            .filter(([field]) => !hiddenExtras[item.section_key]?.includes(field))
+        )
+        nextCopy[item.section_key] = {
+          ...fallback,
+          title: item.title ?? fallback.title,
+          description: item.section_key === 'myMovies' ? fallback.description : item.description ?? fallback.description,
+          eyebrow: item.eyebrow || fallback.eyebrow || '',
+          buttonText: item.section_key === 'myMovies' ? '' : item.button_text || fallback.buttonText || '',
+          supportingText: item.supporting_text || fallback.supportingText || '',
+          extras,
+        }
+      }
+      setCopy(nextCopy)
+      const nextSeo = { ...defaultSeo }
+      for (const item of pageResult.data ?? []) nextSeo[item.slug] = { title: item.seo_title, description: item.seo_description }
+      setSeo(nextSeo)
+      if (settingsResult.data?.palette) setPalette(settingsResult.data.palette as Palette)
+      if (settingsResult.data) setBranding({ name: settingsResult.data.site_name || defaultBranding.name, icon: (settingsResult.data.brand_icon || defaultBranding.icon) as BrandIcon, tagline: settingsResult.data.brand_tagline ?? defaultBranding.tagline })
+    } catch (error) {
+      setNotice('Could not load saved settings: ' + (error instanceof Error ? error.message : 'Please try again.'))
+    } finally {
+      setInitialDataReady(true)
+    }
+  }
+
+  useEffect(() => { void loadData() }, [])
+
+  const saveTitle = async (event: React.FormEvent<HTMLFormElement>, mode: 'add' | 'edit') => {
+    event.preventDefault()
+    const formDraft = mode === 'edit' ? draft : addDraft
+    const targetId = mode === 'edit' ? editTitleId : null
+    if (!supabase || (mode === 'edit' && !targetId)) return
+    setBusy(true)
+    setNotice('')
+
+    let outcome: AdminDialogContent | null = null
+    try {
+      const normalizedTitle = formDraft.title.trim()
+      const originalTitle = targetId ? titles.find((item) => item.id === targetId) : undefined
+      let slug = originalTitle?.title.trim() === normalizedTitle && originalTitle.slug
+        ? originalTitle.slug
+        : slugifyTitle(normalizedTitle)
+
+      const { data: slugRows, error: slugLookupError } = await supabase.from('titles').select('id').eq('slug', slug)
+      if (slugLookupError) {
+        outcome = { variant: 'error', title: 'Could not save', message: slugLookupError.message }
+      } else {
+        const slugConflict = (slugRows ?? []).some((row) => row.id !== targetId)
+        let yearLookupErrorMessage: string | null = null
+
+        if (slugConflict) {
+          const yearSlug = slug + '-' + formDraft.year
+          const { data: yearRows, error: yearLookupError } = await supabase.from('titles').select('id').eq('slug', yearSlug)
+          if (yearLookupError) {
+            yearLookupErrorMessage = yearLookupError.message
+          } else {
+            slug = yearSlug
+            if ((yearRows ?? []).some((row) => row.id !== targetId)) {
+              slug = yearSlug + '-' + crypto.randomUUID().slice(0, 8)
+            }
+          }
+        }
+
+        if (yearLookupErrorMessage) {
+          outcome = { variant: 'error', title: 'Could not save', message: yearLookupErrorMessage }
+        } else {
+          const payload = { title: normalizedTitle, slug, kind: formDraft.kind, release_year: formDraft.year, genre: formDraft.genre, short_description: formDraft.short_description, full_description: formDraft.full_description, actors: formDraft.actors, director: formDraft.director, description: formDraft.short_description, poster_url: formDraft.poster_url, banner_url: formDraft.banner_url, featured: formDraft.featured }
+          const result = targetId
+            ? await supabase.from('titles').update(payload).eq('id', targetId)
+            : await supabase.from('titles').insert(payload)
+
+          if (result.error) {
+            outcome = { variant: 'error', title: 'Save failed', message: result.error.message }
+          } else {
+            if (mode === 'add') {
+              setAddDraft(emptyDraft)
+              setAddModalOpen(false)
+            }
+            await loadData()
+            window.dispatchEvent(new Event('glacier:catalogue-updated'))
+            outcome = { variant: 'success', title: mode === 'edit' ? 'Updated!' : 'Added!', message: mode === 'edit' ? 'Title changes saved.' : 'Title added to your catalogue.' }
+          }
+        }
+      }
+    } catch (error) {
+      outcome = { variant: 'error', title: 'Save failed', message: error instanceof Error ? error.message : 'Please try again.' }
+    } finally {
+      setBusy(false)
+    }
+
+    if (outcome) setAdminDialog(outcome)
+  }
+
+  const deleteTitle = async (id: string) => {
+    if (!supabase) return
+    setBusy(true)
+    let outcome: AdminDialogContent | null = null
+    try {
+      const { error } = await supabase.from('titles').delete().eq('id', id)
+      if (error) {
+        outcome = { variant: 'error', title: 'Delete failed', message: error.message }
+      } else {
+        if (editTitleId === id) { setEditTitleId(''); setDraft(emptyDraft) }
+        await loadData()
+        window.dispatchEvent(new Event('glacier:catalogue-updated'))
+        outcome = { variant: 'success', title: 'Deleted!', message: 'Title removed from your catalogue.' }
+      }
+    } catch (error) {
+      outcome = { variant: 'error', title: 'Delete failed', message: error instanceof Error ? error.message : 'Please try again.' }
+    } finally {
+      setBusy(false)
+    }
+    if (outcome) setAdminDialog(outcome)
+  }
+
+  const requestDeleteTitle = (id: string) => {
+    setPendingDeleteTitleId(id)
+    setAdminDialog({
+      variant: 'confirm-delete',
+      title: 'Are you sure?',
+      message: 'This title will be permanently removed.',
+    })
+  }
+
+  const confirmDeleteTitle = () => {
+    const id = pendingDeleteTitleId
+    setPendingDeleteTitleId(null)
+    setAdminDialog(null)
+    if (id) void deleteTitle(id)
+  }
+
+  useEffect(() => {
+    const links = downloadLinks[downloadTitleId] ?? {}
+    const subbed = links.subbed ?? {}
+    const dubbed = links.dubbed ?? {}
+    setDownloadDraft({
+      subbed: { '360p': subbed['360p'] ?? '', '480p': subbed['480p'] ?? '', '720p': subbed['720p'] ?? '', '1080p': subbed['1080p'] ?? '' },
+      dubbed: { '360p': dubbed['360p'] ?? '', '480p': dubbed['480p'] ?? '', '720p': dubbed['720p'] ?? '', '1080p': dubbed['1080p'] ?? '' },
+    })
+  }, [downloadTitleId, downloadLinks])
+
+  const saveDownloadLinks = async () => {
+    if (!supabase || !downloadTitleId || savingDownloadLinks) return
+    setSavingDownloadLinks(true)
+    setNotice('')
+
+    let outcome: AdminDialogContent | null = null
+    try {
+      const rows = downloadVersions.flatMap((version) => downloadQualities.flatMap((quality) => {
+        const url = downloadDraft[version][quality].trim()
+        return url ? [{ title_id: downloadTitleId, version, quality, url }] : []
+      }))
+      const { error: saveError } = rows.length
+        ? await supabase.from('title_download_links').upsert(rows, { onConflict: 'title_id,version,quality' })
+        : { error: null }
+
+      if (saveError) {
+        outcome = { variant: 'error', title: 'Save failed', message: saveError.message }
+      } else {
+        let clearFailure: string | null = null
+        for (const version of downloadVersions) {
+          for (const quality of downloadQualities) {
+            if (downloadDraft[version][quality].trim()) continue
+            const { error } = await supabase.from('title_download_links')
+              .delete()
+              .eq('title_id', downloadTitleId)
+              .eq('version', version)
+              .eq('quality', quality)
+            if (error) {
+              clearFailure = error.message
+              break
+            }
+          }
+          if (clearFailure) break
+        }
+
+        if (clearFailure) {
+          await loadData()
+          outcome = { variant: 'error', title: 'Save failed', message: clearFailure }
+        } else {
+          const nextVersions: Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>> = {
+            subbed: Object.fromEntries(rows.filter((row) => row.version === 'subbed').map((row) => [row.quality, row.url])),
+            dubbed: Object.fromEntries(rows.filter((row) => row.version === 'dubbed').map((row) => [row.quality, row.url])),
+          }
+          setDownloadLinks((current) => ({ ...current, [downloadTitleId]: nextVersions }))
+          outcome = { variant: 'success', title: 'Saved!', message: 'Download links updated.' }
+        }
+      }
+    } catch (error) {
+      outcome = { variant: 'error', title: 'Save failed', message: error instanceof Error ? error.message : 'Please try again.' }
+    } finally {
+      setSavingDownloadLinks(false)
+    }
+
+    if (outcome) setAdminDialog(outcome)
+  }
+
+  const saveCopy = async () => {
+    if (!supabase) return
+    setBusy(true)
+    let outcome: AdminDialogContent | null = null
+    try {
+      const rows = Object.entries(copy).map(([section_key, value], sort_order) => ({
+        page_slug: section_key === 'categories' ? 'categories' : 'home',
+        section_key, title: value.title, description: value.description,
+        eyebrow: value.eyebrow ?? '', button_text: value.buttonText ?? '',
+        supporting_text: value.supportingText ?? '', extra_copy: value.extras ?? {}, sort_order,
+      }))
+      const { error } = await supabase.from('site_sections').upsert(rows, { onConflict: 'page_slug,section_key' })
+      if (error) outcome = { variant: 'error', title: 'Save failed', message: error.message }
+      else {
+        window.dispatchEvent(new Event('glacier:site-copy-updated'))
+        outcome = { variant: 'success', title: 'Saved!', message: 'Your page content is updated.' }
+      }
+    } catch (error) {
+      outcome = { variant: 'error', title: 'Save failed', message: error instanceof Error ? error.message : 'Please try again.' }
+    } finally {
+      setBusy(false)
+    }
+    if (outcome) setAdminDialog(outcome)
+  }
+
+  const saveSeo = async () => {
+    if (!supabase) return
+    setBusy(true)
+    let outcome: AdminDialogContent | null = null
+    try {
+      const rows = Object.entries(seo)
+        .filter(([slug]) => slug !== 'privacy-policy' && slug !== 'terms-of-service' && slug !== 'admin')
+        .map(([slug, value]) => ({ slug, seo_title: value.title, seo_description: value.description }))
+      const { error } = await supabase.from('site_pages').upsert(rows, { onConflict: 'slug' })
+      if (error) outcome = { variant: 'error', title: 'Save failed', message: error.message }
+      else {
+        window.dispatchEvent(new Event('glacier:seo-updated'))
+        outcome = { variant: 'success', title: 'Saved!', message: 'SEO settings updated.' }
+      }
+    } catch (error) {
+      outcome = { variant: 'error', title: 'Save failed', message: error instanceof Error ? error.message : 'Please try again.' }
+    } finally {
+      setBusy(false)
+    }
+    if (outcome) setAdminDialog(outcome)
+  }
+
+  const updateCopyField = (key: string, field: 'title' | 'description' | 'eyebrow' | 'buttonText' | 'supportingText', value: string) => {
+    setCopy((current) => ({ ...current, [key]: { ...(current[key] ?? { title: '', description: '' }), [field]: value } }))
+  }
+  const updateCopyExtra = (key: string, field: string, value: string) => {
+    setCopy((current) => ({ ...current, [key]: { ...(current[key] ?? { title: '', description: '' }), extras: { ...(current[key]?.extras ?? {}), [field]: value } } }))
+  }
+  const saveBranding = async () => {
+    if (!supabase) return
+    setBusy(true)
+    const normalized = { ...branding, name: branding.name.trim() || defaultBranding.name }
+    let outcome: AdminDialogContent | null = null
+    try {
+      const { error } = await supabase.from('site_settings').update({ site_name: normalized.name, brand_icon: normalized.icon, brand_tagline: normalized.tagline }).eq('id', true)
+      if (error) {
+        outcome = { variant: 'error', title: 'Save failed', message: error.message }
+      } else {
+        setBranding(normalized)
+        applySiteBranding(normalized)
+        outcome = { variant: 'success', title: 'Updated!', message: 'Website identity updated.' }
+      }
+    } catch (error) {
+      outcome = { variant: 'error', title: 'Save failed', message: error instanceof Error ? error.message : 'Please try again.' }
+    } finally {
+      setBusy(false)
+    }
+    if (outcome) setAdminDialog(outcome)
+  }
+
+  const selectPalette = async (value: Palette) => {
+    if (!supabase) return
+    setBusy(true)
+    setPalette(value)
+    applyPalette(value)
+    let outcome: AdminDialogContent | null = null
+    try {
+      const { error } = await supabase.from('site_settings').update({ palette: value }).eq('id', true)
+      if (error) outcome = { variant: 'error', title: 'Save failed', message: error.message }
+      else outcome = { variant: 'success', title: 'Applied!', message: 'Your new palette is active.' }
+    } catch (error) {
+      outcome = { variant: 'error', title: 'Save failed', message: error instanceof Error ? error.message : 'Please try again.' }
+    } finally {
+      setBusy(false)
+    }
+    if (outcome) setAdminDialog(outcome)
+  }
+
+  const tabButton = (key: AdminTab, label: string) => (
+    <button type="button" onClick={() => { setTab(key); setNotice('') }} className={tab === key ? 'admin-tab is-active' : 'admin-tab'}>{label}</button>
+  )
+
+  return (
+    <main data-preloader-pending={initialDataReady ? undefined : 'true'} className="min-h-screen px-5 pb-24 pt-36 sm:px-8">
+      <div className="mx-auto max-w-6xl">
+        <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">Glacier control room</p>
+        <div className="mt-3 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div><h1 className="font-serif text-5xl text-[var(--text)]">Admin panel</h1><p className="mt-3 text-sm text-[var(--muted)]">Manage your shared Glacier catalogue and website content.</p></div>
+          <span className="w-fit rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-medium text-[var(--text)]">Supabase connected</span>
+        </div>
+        <div className="mt-8 flex flex-wrap gap-2" role="tablist" aria-label="Admin sections">
+          {tabButton('catalogue', 'Catalogue')}{tabButton('downloads', 'Download links')}{tabButton('content', 'Section content')}{tabButton('seo', 'Page SEO')}{tabButton('appearance', 'Appearance')}
+        </div>
+        {notice && <p role="status" className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{notice}</p>}
+        {tab === 'catalogue' && <>
+          <section className="mt-7 space-y-6">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+              <div><h2 className="font-serif text-2xl text-[var(--text)]">Edit a title</h2><p className="mt-2 text-sm text-[var(--muted)]">Choose a title to load its details and make changes.</p></div>
+              <button type="button" onClick={() => { setAddDraft(emptyDraft); setNotice(''); setAddModalOpen(true) }} className="admin-primary">Add title</button>
+            </div>
+
+            {titles.length === 0
+              ? <div className="admin-panel"><p className="text-sm text-[var(--muted)]">Your catalogue is empty. Use Add title to create your first entry.</p></div>
+              : <>
+                <div ref={editPickerRef} className="admin-panel relative w-full">
+                  <label className="admin-label">Search or choose a title
+                    <div className="admin-search-wrap mt-2">
+                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-search-icon"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+                      <input type="text" role="combobox" aria-autocomplete="list" aria-expanded={editSearchOpen} aria-controls="edit-title-results" value={editSearchOpen ? editSearch : (selectedEditTitle?.title ?? '')} onFocus={() => { setEditSearch(selectedEditTitle?.title ?? ''); setEditSearchOpen(true) }} onChange={(e) => { setEditSearch(e.target.value); setEditSearchOpen(true) }} onKeyDown={(e) => { if (e.key === 'Escape') { setEditSearchOpen(false); e.preventDefault() } else if (e.key === 'Enter' && editSearchOpen && filteredEditTitles.length > 0) { e.preventDefault(); selectEditTitle(filteredEditTitles[0].id) } }} className={selectedEditTitle && !editSearchOpen ? "admin-field admin-search-field is-selected pr-14" : "admin-field admin-search-field pr-14"} placeholder="Type to search, or open to browse all titles" />
+                      {editSearchOpen && editSearch.length > 0 && <button type="button" aria-label="Clear title search" title="Clear search" onClick={() => setEditSearch('')} className="absolute right-2 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 active:scale-95"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="h-5 w-5"><path d="m18 6-12 12M6 6l12 12" /></svg></button>}
+                    </div>
+                  </label>
+                  {editSearchOpen && <div id="edit-title-results" role="listbox" aria-label="Matching titles" className="absolute left-0 right-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-2xl">
+                    <p className="px-3 py-2 text-xs text-[var(--muted)]">{editSearch.trim() ? filteredEditTitles.length === 0 ? 'No matching titles' : filteredEditTitles.length + ' matching ' + (filteredEditTitles.length === 1 ? 'title' : 'titles') : 'Browse all ' + titles.length + ' titles'}</p>
+                    {filteredEditTitles.map((item) => <button key={item.id} type="button" role="option" aria-selected={item.id === editTitleId} onClick={() => selectEditTitle(item.id)} className={item.id === editTitleId ? 'flex w-full items-center justify-between gap-3 rounded-lg border border-[var(--accent)] bg-[var(--surface)] p-3 text-left' : 'flex w-full items-center justify-between gap-3 rounded-lg border border-transparent p-3 text-left transition hover:border-[var(--line)] hover:bg-[var(--surface)]'}>
+                      <span className="min-w-0"><span className="block truncate text-sm font-medium text-[var(--text)]">{item.title} <span className="text-xs text-[var(--muted)]">({item.year})</span></span><span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? 'Movie' : 'Series'} · {item.genre || 'No genre set'}</span></span>
+                      <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{item.id === editTitleId ? 'Selected' : 'Select'}</span>
+                    </button>)}
+                    {filteredEditTitles.length === 0 && <p className="px-3 pb-3 text-sm text-[var(--muted)]">Try another title, release year, or genre.</p>}
+                  </div>}
+                  {selectedEditTitle && <p className="mt-3 text-xs text-[var(--muted)]">Selected title: <span className="font-medium text-[var(--text)]">{selectedEditTitle.title} ({selectedEditTitle.year})</span> · Click the field to change it.</p>}
+                </div>
+
+                {selectedEditTitle
+                  ? <form onSubmit={(event) => void saveTitle(event, 'edit')} className="admin-panel h-fit space-y-4">
+                      <div><h3 className="font-serif text-2xl text-[var(--text)]">Edit {selectedEditTitle.title}</h3><p className="mt-2 text-sm text-[var(--muted)]">Changes are shared with every Glacier visitor.</p></div>
+                      <TitleFormFields value={draft} onChange={updateDraft} />
+                      <div className="flex flex-wrap gap-2"><button disabled={busy} type="submit" className="admin-primary">{busy ? 'Saving…' : 'Save changes'}</button><button type="button" onClick={() => requestDeleteTitle(selectedEditTitle.id)} className="admin-danger">Delete title</button></div>
+                    </form>
+                  : <div className="admin-panel"><p className="text-sm text-[var(--muted)]">Select a title above to show its editing form.</p></div>}
+              </>}
+          </section>
+
+          {addModalOpen && <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/70 p-3 sm:items-center sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAddModalOpen(false) }}>
+            <div role="dialog" aria-modal="true" aria-labelledby="add-title-modal-heading" className="admin-panel my-3 w-full max-w-3xl max-h-[calc(100vh-1.5rem)] overflow-y-auto shadow-2xl">
+              <div className="flex items-start justify-between gap-4">
+                <div><h2 id="add-title-modal-heading" className="font-serif text-2xl text-[var(--text)]">Add a title</h2><p className="mt-2 text-sm text-[var(--muted)]">Add a new entry to the shared Glacier catalogue.</p></div>
+                <button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary" aria-label="Close add title form">Close</button>
+              </div>
+              {notice && <p role="status" className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{notice}</p>}
+              <form onSubmit={(event) => void saveTitle(event, 'add')} className="mt-6 space-y-4">
+                <TitleFormFields value={addDraft} onChange={updateAddDraft} />
+                <div className="flex flex-wrap gap-2"><button disabled={busy} type="submit" className="admin-primary">{busy ? 'Saving…' : 'Add to catalogue'}</button><button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary">Cancel</button></div>
+              </form>
+            </div>
+          </div>}
+        </>}
+        {tab === 'downloads' && <section className="mt-7"><header className="mb-6"><h2 className="font-serif text-2xl text-[var(--text)]">Title download links</h2><p className="mt-2 max-w-xl text-sm leading-7 text-[var(--muted)]">Add separate URLs for subtitled and Persian-dubbed versions. Leave a field empty to hide that quality on the title page.</p></header>{titles.length === 0 ? <div className="admin-panel"><p className="text-sm text-[var(--muted)]">Add a title to the catalogue first.</p></div> : <div className="admin-panel">
+          <div ref={downloadPickerRef} className="relative w-full">
+            <label className="admin-label">Search or choose a title<div className="admin-search-wrap mt-2"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-search-icon"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg><input type="text" role="combobox" aria-autocomplete="list" aria-expanded={downloadSearchOpen} aria-controls="download-title-results" value={downloadSearchOpen ? downloadSearch : (selectedDownloadTitle?.title ?? '')} onFocus={() => { setDownloadSearch(selectedDownloadTitle?.title ?? ''); setDownloadSearchOpen(true) }} onChange={(e) => { setDownloadSearch(e.target.value); setDownloadSearchOpen(true) }} onKeyDown={(e) => { if (e.key === 'Escape') { setDownloadSearchOpen(false); e.preventDefault() } else if (e.key === 'Enter' && downloadSearchOpen && filteredDownloadTitles.length > 0) { e.preventDefault(); setDownloadTitleId(filteredDownloadTitles[0].id); setDownloadSearch(''); setDownloadSearchOpen(false) } }} className={selectedDownloadTitle && !downloadSearchOpen ? "admin-field admin-search-field is-selected pr-14" : "admin-field admin-search-field pr-14"} placeholder="Type to search, or open to browse all titles" />{downloadSearchOpen && downloadSearch.length > 0 && <button type="button" aria-label="Clear title search" title="Clear search" onClick={() => setDownloadSearch('')} className="absolute right-2 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 active:scale-95"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="h-5 w-5"><path d="m18 6-12 12M6 6l12 12" /></svg></button>}</div></label>
+            {downloadSearchOpen && <div id="download-title-results" role="listbox" aria-label="Matching titles" className="absolute left-0 right-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-2xl">
+              <p className="px-3 py-2 text-xs text-[var(--muted)]">{downloadSearch.trim() ? filteredDownloadTitles.length === 0 ? 'No matching titles' : ` ${filteredDownloadTitles.length} matching ${filteredDownloadTitles.length === 1 ? 'title' : 'titles'}` : `Browse all ${titles.length} titles`}</p>
+              {filteredDownloadTitles.map((item) => <button key={item.id} type="button" role="option" aria-selected={item.id === downloadTitleId} onClick={() => { setDownloadTitleId(item.id); setDownloadSearch(''); setDownloadSearchOpen(false) }} className={item.id === downloadTitleId ? 'flex w-full items-center justify-between gap-3 rounded-lg border border-[var(--accent)] bg-[var(--surface)] p-3 text-left' : 'flex w-full items-center justify-between gap-3 rounded-lg border border-transparent p-3 text-left transition hover:border-[var(--line)] hover:bg-[var(--surface)]'}><span className="min-w-0"><span className="block truncate text-sm font-medium text-[var(--text)]">{item.title} <span className="text-xs text-[var(--muted)]">({item.year})</span></span><span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? 'Movie' : 'Series'} · {item.genre || 'No genre set'}</span></span><span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{item.id === downloadTitleId ? 'Selected' : 'Select'}</span></button>)}
+              {filteredDownloadTitles.length === 0 && <p className="px-3 pb-3 text-sm text-[var(--muted)]">Try another title, release year, or genre.</p>}
+            </div>}
+            {selectedDownloadTitle && <p className="mt-3 text-xs text-[var(--muted)]">Selected title: <span className="font-medium text-[var(--text)]">{selectedDownloadTitle.title} ({selectedDownloadTitle.year})</span> · Click the field to change it.</p>}
+          </div>
+          {selectedDownloadTitle && <><div className="mt-6 grid gap-6 md:grid-cols-2">{downloadVersions.map((version) => <div key={version} className="rounded-xl border border-[var(--line)] p-4"><h3 className="font-serif text-xl text-[var(--text)]">{version === 'subbed' ? 'Subtitled' : 'Dubbed'}</h3><p className="mt-2 text-sm text-[var(--muted)]">{version === 'subbed' ? 'Movie with Persian subtitles' : 'Movie dubbed in Persian'}</p><div className="mt-4 space-y-3">{downloadQualities.map((quality) => <label key={quality} className="admin-label">{quality} download URL<input type="url" value={downloadDraft[version][quality]} onChange={(e) => setDownloadDraft((current) => ({ ...current, [version]: { ...current[version], [quality]: e.target.value } }))} className="admin-field" placeholder="https://..." /></label>)}</div></div>)}</div><div className="mt-6 flex flex-wrap items-center gap-3"><button disabled={savingDownloadLinks || !downloadTitleId} type="button" onClick={() => void saveDownloadLinks()} className="admin-primary">{savingDownloadLinks ? 'Saving…' : 'Save download links'}</button><span className="text-xs text-[var(--muted)]">Only non-empty links appear to visitors.</span></div></>}
+        </div>}</section>}
+        {tab === 'content' && <section className="mt-7 space-y-7">
+          <div className="admin-panel">
+            <h2 className="font-serif text-2xl text-[var(--text)]">Home hero</h2>
+            <p className="mt-2 text-sm text-[var(--muted)]">Edit the hero headline, description, button and closing line.</p>
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <label className="admin-label">Headline<input value={copy.homeHero?.title ?? ''} onChange={(e) => updateCopyField('homeHero', 'title', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label">Button text<input value={copy.homeHero?.buttonText ?? ''} onChange={(e) => updateCopyField('homeHero', 'buttonText', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">Description<textarea rows={3} value={copy.homeHero?.description ?? ''} onChange={(e) => updateCopyField('homeHero', 'description', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">Closing line<input value={copy.homeHero?.supportingText ?? ''} onChange={(e) => updateCopyField('homeHero', 'supportingText', e.target.value)} className="admin-field" /></label>
+            </div>
+          </div>
+          <div className="admin-panel">
+            <h2 className="font-serif text-2xl text-[var(--text)]">Recommended titles</h2>
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <label className="admin-label">Eyebrow<input value={copy.recommendations?.eyebrow ?? ''} onChange={(e) => updateCopyField('recommendations', 'eyebrow', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label">Button text<input value={copy.recommendations?.buttonText ?? ''} onChange={(e) => updateCopyField('recommendations', 'buttonText', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">Title<input value={copy.recommendations?.title ?? ''} onChange={(e) => updateCopyField('recommendations', 'title', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">Description<textarea rows={3} value={copy.recommendations?.description ?? ''} onChange={(e) => updateCopyField('recommendations', 'description', e.target.value)} className="admin-field" /></label>
+            </div>
+          </div>
+          <div className="admin-panel">
+            <h2 className="font-serif text-2xl text-[var(--text)]">My movies</h2>
+            <p className="mt-2 text-sm text-[var(--muted)]">Edit the section heading and signed-in shelves. The visitor card stays fixed.</p>
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <label className="admin-label">Eyebrow<input value={copy.myMovies?.eyebrow ?? ''} onChange={(e) => updateCopyField('myMovies', 'eyebrow', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label">Section title<input value={copy.myMovies?.title ?? ''} onChange={(e) => updateCopyField('myMovies', 'title', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">Signed-in description<textarea rows={2} value={copy.myMovies?.supportingText ?? ''} onChange={(e) => updateCopyField('myMovies', 'supportingText', e.target.value)} className="admin-field" /></label>
+              {([
+                ['recentEyebrow', 'Recently watched eyebrow'],
+                ['favoritesEyebrow', 'Favorites eyebrow'],
+                ['recentHeading', 'Recently watched heading'],
+                ['favoritesHeading', 'Favorites heading'],
+                ['emptyRecentMessage', 'Empty recently watched message'],
+                ['emptyFavoritesMessage', 'Empty favorites message'],
+              ] as const).map(([field, label]) => <label key={field} className="admin-label">{label}<textarea rows={field.includes('Message') ? 2 : 1} value={copy.myMovies?.extras?.[field] ?? ''} onChange={(e) => updateCopyExtra('myMovies', field, e.target.value)} className="admin-field" /></label>)}
+            </div>
+          </div>
+          <div className="admin-panel">
+            <h2 className="font-serif text-2xl text-[var(--text)]">About section</h2>
+            <p className="mt-2 text-sm text-[var(--muted)]">Edit its introduction and the three cards individually. Open each card dropdown for its full content.</p>
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <label className="admin-label">Eyebrow<input value={copy.about?.eyebrow ?? ''} onChange={(e) => updateCopyField('about', 'eyebrow', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label">Intro quote<input value={copy.about?.supportingText ?? ''} onChange={(e) => updateCopyField('about', 'supportingText', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">Main heading<input value={copy.about?.title ?? ''} onChange={(e) => updateCopyField('about', 'title', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">Main description<textarea rows={3} value={copy.about?.description ?? ''} onChange={(e) => updateCopyField('about', 'description', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label">Cards heading<input value={copy.about?.extras?.cardsEyebrow ?? ''} onChange={(e) => updateCopyExtra('about', 'cardsEyebrow', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label">Cards caption<input value={copy.about?.extras?.cardsCaption ?? ''} onChange={(e) => updateCopyExtra('about', 'cardsCaption', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">Closing line<input value={copy.about?.extras?.closingLine ?? ''} onChange={(e) => updateCopyExtra('about', 'closingLine', e.target.value)} className="admin-field" /></label>
+            </div>
+            <div className="mt-6 space-y-3">
+              {([
+                ['aboutCard1', 'Card 1'],
+                ['aboutCard2', 'Card 2'],
+                ['aboutCard3', 'Card 3'],
+              ] as const).map(([key, label]) => <details key={key} className="rounded-xl border border-[var(--line)] p-4">
+                <summary className="cursor-pointer font-medium text-[var(--text)]">{label} — {copy[key]?.title ?? ''}<span className="ml-2 text-xs text-[var(--muted)]">Edit card</span></summary>
+                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                  <label className="admin-label">Card title<input value={copy[key]?.title ?? ''} onChange={(e) => updateCopyField(key, 'title', e.target.value)} className="admin-field" /></label>
+                  <label className="admin-label">Short description<input value={copy[key]?.description ?? ''} onChange={(e) => updateCopyField(key, 'description', e.target.value)} className="admin-field" /></label>
+                  <label className="admin-label md:col-span-2">Full card description<textarea rows={4} value={copy[key]?.extras?.detail ?? ''} onChange={(e) => updateCopyExtra(key, 'detail', e.target.value)} className="admin-field" /></label>
+                  <label className="admin-label">Card number<input value={copy[key]?.extras?.number ?? ''} onChange={(e) => updateCopyExtra(key, 'number', e.target.value)} className="admin-field" /></label>
+                  <label className="admin-label">Card icon / symbol<input value={copy[key]?.extras?.symbol ?? ''} onChange={(e) => updateCopyExtra(key, 'symbol', e.target.value)} className="admin-field" /></label>
+                  <label className="admin-label">Accent colour<input type="color" value={copy[key]?.extras?.accent ?? '#78d8ce'} onChange={(e) => updateCopyExtra(key, 'accent', e.target.value)} className="admin-field h-12 p-1" /></label>
+                </div>
+              </details>)}
+            </div>
+          </div>
+          <div className="admin-panel">
+            <h2 className="font-serif text-2xl text-[var(--text)]">Categories page</h2>
+            <p className="mt-2 text-sm text-[var(--muted)]">Customize the page headline and introduction. Filtering, search and result labels stay fixed.</p>
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <label className="admin-label">Eyebrow<input value={copy.categories?.eyebrow ?? ''} onChange={(e) => updateCopyField('categories', 'eyebrow', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label">Page title<input value={copy.categories?.title ?? ''} onChange={(e) => updateCopyField('categories', 'title', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">Page description<textarea rows={3} value={copy.categories?.description ?? ''} onChange={(e) => updateCopyField('categories', 'description', e.target.value)} className="admin-field" /></label>
+            </div>
+          </div>
+          <div className="admin-panel">
+            <h2 className="font-serif text-2xl text-[var(--text)]">Account section</h2>
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <label className="admin-label">Title<input value={copy.account?.title ?? ''} onChange={(e) => updateCopyField('account', 'title', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label">Description<textarea rows={2} value={copy.account?.description ?? ''} onChange={(e) => updateCopyField('account', 'description', e.target.value)} className="admin-field" /></label>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3"><button disabled={busy} type="button" onClick={() => void saveCopy()} className="admin-primary">{busy ? 'Saving…' : 'Save all page content'}</button><span className="text-xs text-[var(--muted)]">Saved copy is shared with every visitor.</span></div>
+        </section>}
+                {tab === 'seo' && <section className="admin-panel mt-7"><h2 className="font-serif text-2xl text-[var(--text)]">Search engine settings</h2><p className="mt-2 text-sm text-[var(--muted)]">Set the browser title and search description for every page.</p><div className="mt-6 space-y-4">{Object.entries(pageLabels).map(([key,label]) => <div key={key} className="grid gap-3 rounded-xl border border-[var(--line)] p-4 md:grid-cols-[140px_1fr]"><p className="pt-2 text-sm font-medium text-[var(--text)]">{label}</p><div className="space-y-3"><label className="admin-label">SEO title<input value={seo[key]?.title ?? ''} onChange={(e) => setSeo((c) => ({...c,[key]:{...(c[key] ?? {title:'',description:''}),title:e.target.value}}))} className="admin-field" /></label><label className="admin-label">SEO description<textarea rows={2} value={seo[key]?.description ?? ''} onChange={(e) => setSeo((c) => ({...c,[key]:{...(c[key] ?? {title:'',description:''}),description:e.target.value}}))} className="admin-field" /></label></div></div>)}</div><button disabled={busy} type="button" onClick={() => void saveSeo()} className="admin-primary mt-6">{busy ? 'Saving…' : 'Save SEO settings'}</button></section>}
+        {tab === 'appearance' && <section className="mt-7 space-y-7">
+          <section className="admin-panel">
+            <h2 className="font-serif text-2xl text-[var(--text)]">Website identity</h2>
+            <p className="mt-2 text-sm text-[var(--muted)]">The website name is reused across site branding and text that refers to Glacier.</p>
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <label className="admin-label">Website name<input value={branding.name} onChange={(e) => setBranding((current) => ({ ...current, name: e.target.value }))} className="admin-field" placeholder="Glacier" /></label>
+              <label className="admin-label">Hero tagline<input value={branding.tagline} onChange={(e) => setBranding((current) => ({ ...current, tagline: e.target.value }))} className="admin-field" placeholder="Movies · Series · Discovery" /></label>
+            </div>
+            <p className="mt-5 text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">Icon beside the website name</p>
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {([
+                ['diamond', '◇', 'Diamond'],
+                ['snowflake', '❄', 'Snowflake'],
+                ['sparkle', '✳', 'Sparkle'],
+                ['star', '✦', 'Star'],
+              ] as const).map(([value, glyph, label]) => <button key={value} type="button" onClick={() => setBranding((current) => ({ ...current, icon: value }))} aria-pressed={branding.icon === value} className={branding.icon === value ? 'palette-card is-selected' : 'palette-card'}>
+                <span className="block text-3xl text-[var(--accent)]">{glyph}</span><span className="mt-2 block text-sm font-medium text-[var(--text)]">{label}</span>
+              </button>)}
+            </div>
+            <button disabled={busy || !branding.name.trim()} type="button" onClick={() => void saveBranding()} className="admin-primary mt-6">{busy ? 'Saving…' : 'Save website identity'}</button>
+          </section>
+          <section className="admin-panel">
+            <h2 className="font-serif text-2xl text-[var(--text)]">Website colour palette</h2><p className="mt-2 text-sm text-[var(--muted)]">Choose one of three palettes. The header switch separately controls light and dark appearance.</p><div className="mt-6 grid gap-4 md:grid-cols-3">{([{id:'glacier',name:'Glacier',base:'#0b1626',surface:'#142b3b',accent:'#a28dff',description:'Midnight navy and violet'},{id:'aurora',name:'Aurora',base:'#101d2a',surface:'#1b3b43',accent:'#78d8ce',description:'Deep teal and icy mint'},{id:'ember',name:'Ember',base:'#211923',surface:'#3b2936',accent:'#f1bf79',description:'Plum and warm gold'}] as const).map((item) => <button key={item.id} type="button" onClick={() => void selectPalette(item.id)} aria-pressed={palette === item.id} className={palette === item.id ? 'palette-card is-selected' : 'palette-card'}><div className="flex gap-2"><span className="palette-swatch h-9 flex-1 rounded-lg" style={{background:item.base}}/><span className="palette-swatch h-9 flex-1 rounded-lg" style={{background:item.surface}}/><span className="palette-swatch h-9 w-9 rounded-lg" style={{background:item.accent}}/></div><p className="mt-4 font-semibold text-[var(--text)]">{item.name}</p><p className="mt-1 text-xs text-[var(--muted)]">{item.description}</p>{palette === item.id && <p className="mt-3 text-xs font-semibold text-[var(--accent)]">Currently selected</p>}</button>)}</div>
+          </section>
+        </section>}
+      </div>
+      <AdminFeedbackLayer busy={isSaving} dialog={adminDialog} onConfirm={confirmDeleteTitle} onClose={closeAdminDialog} />
+    </main>
+  )
+}
