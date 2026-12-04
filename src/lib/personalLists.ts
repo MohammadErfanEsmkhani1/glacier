@@ -40,6 +40,7 @@ const EMPTY_SNAPSHOT: PersonalListsSnapshot = {
 const listeners = new Set<() => void>()
 const revisions: Record<ListKind, number> = { favorites: 0, recent: 0 }
 const pendingWrites = new Map<string, Promise<void>>()
+const rollbackSnapshots = new Map<string, string[]>()
 
 let snapshot = EMPTY_SNAPSHOT
 let started = false
@@ -168,11 +169,18 @@ async function persistPendingChange(
           .find((change) => change.titleId === titleId)
         if (latest?.updatedAt === updatedAt) {
           clearPendingPersonalChange(kind, userId, titleId, updatedAt)
-          if (rollbackIds && snapshot.userId === userId) {
+          const key = kind + ':' + userId + ':' + titleId
+          const rollback = rollbackSnapshots.get(key) ?? rollbackIds
+          if (rollback && snapshot.userId === userId) {
             revisions[kind] += 1
-            cacheIds(kind, userId, rollbackIds)
-            setIds(kind, rollbackIds)
+            cacheIds(kind, userId, rollback)
+            setIds(kind, rollback)
+          } else if (snapshot.userId === userId) {
+            // A pending operation restored from a previous page load has no
+            // in-memory rollback snapshot. Reconcile from the authoritative rows.
+            void syncPersonalLists(userId)
           }
+          rollbackSnapshots.delete(key)
         }
       }
       publishSnapshot({ error: getMessageError(result.error) })
@@ -180,6 +188,8 @@ async function persistPendingChange(
     }
 
     clearPendingPersonalChange(kind, userId, titleId, updatedAt)
+    // Invalidate any read that began before this write committed.
+    revisions[kind] += 1
     if (snapshot.userId === userId) publishSnapshot({ error: '' })
   } catch (error) {
     // Network failures stay optimistic and are retried on the next online or
@@ -196,14 +206,31 @@ function enqueuePendingWrite(
   rollbackIds?: string[],
 ) {
   const key = kind + ':' + userId + ':' + titleId
-  const previous = pendingWrites.get(key) ?? Promise.resolve()
-  const task = previous
-    .catch(() => undefined)
-    .then(() => persistPendingChange(kind, userId, titleId, updatedAt, rollbackIds))
+  if (pendingWrites.has(key)) return
 
+  if (rollbackIds && !rollbackSnapshots.has(key)) {
+    rollbackSnapshots.set(key, rollbackIds)
+  }
+
+  const task = Promise.resolve().then(
+    () => persistPendingChange(kind, userId, titleId, updatedAt, rollbackIds),
+  )
   pendingWrites.set(key, task)
+
   void task.finally(() => {
-    if (pendingWrites.get(key) === task) pendingWrites.delete(key)
+    if (pendingWrites.get(key) !== task) return
+    pendingWrites.delete(key)
+
+    // If a newer click replaced this title while the older request was in
+    // flight, send only the newest queued value after the first request ends.
+    const latest = readPendingPersonalChanges(kind, userId)
+      .find((change) => change.titleId === titleId)
+    if (latest && latest.updatedAt !== updatedAt && navigator.onLine && snapshot.userId === userId) {
+      enqueuePendingWrite(kind, userId, titleId, latest.updatedAt)
+      return
+    }
+
+    if (!latest) rollbackSnapshots.delete(key)
   })
 }
 
@@ -537,6 +564,8 @@ export function togglePersonalFavorite(titleId: string): Promise<boolean> {
 
   const before = [...snapshot.favoriteIds]
   const saved = !before.includes(titleId)
+  const key = 'favorites:' + userId + ':' + titleId
+  if (!rollbackSnapshots.has(key)) rollbackSnapshots.set(key, before)
   const updatedAt = createChangeVersion('favorites', userId, titleId)
   queuePendingPersonalChange('favorites', userId, titleId, saved, updatedAt)
 
@@ -565,6 +594,8 @@ export async function recordRecentlyWatched(titleId: string) {
   if (!userId || snapshot.userId !== userId) return
 
   const before = [...snapshot.recentIds]
+  const key = 'recent:' + userId + ':' + titleId
+  if (!rollbackSnapshots.has(key)) rollbackSnapshots.set(key, before)
   const updatedAt = createChangeVersion('recent', userId, titleId)
   queuePendingPersonalChange('recent', userId, titleId, true, updatedAt)
 
