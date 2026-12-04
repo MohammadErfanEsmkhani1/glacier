@@ -1012,3 +1012,155 @@
   border:1px solid var(--accent);
   box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent),0 2px 8px color-mix(in srgb,var(--accent) 18%,transparent);
 }
+
+
+/* Glacier-themed confirmations and save-result dialogs in the Admin panel. */
+.admin-dialog-backdrop {
+  position:fixed;
+  inset:0;
+  z-index:220;
+  display:grid;
+  place-items:center;
+  overflow-y:auto;
+  padding:1.25rem;
+  background:rgba(3,8,18,.74);
+  -webkit-backdrop-filter:blur(10px);
+  backdrop-filter:blur(10px);
+  animation:glacier-dialog-backdrop-in .2s ease-out both;
+}
+.admin-dialog-card {
+  position:relative;
+  width:min(100%,29rem);
+  overflow:hidden;
+  border:1px solid color-mix(in srgb,var(--accent) 38%,var(--line));
+  border-radius:1.55rem;
+  padding:2rem 1.8rem 1.7rem;
+  background:
+    radial-gradient(ellipse at 50% -18%,color-mix(in srgb,var(--accent) 19%,transparent),transparent 65%),
+    linear-gradient(145deg,color-mix(in srgb,var(--surface) 96%,var(--accent) 4%),var(--page));
+  box-shadow:0 28px 90px rgba(0,0,0,.52),0 0 42px color-mix(in srgb,var(--accent) 10%,transparent);
+  text-align:center;
+  animation:glacier-dialog-card-in .32s cubic-bezier(.2,.8,.2,1) both;
+}
+.admin-dialog-brand {
+  margin-bottom:1.45rem;
+  color:var(--muted);
+  font-size:.62rem;
+  font-weight:750;
+  letter-spacing:.25em;
+}
+.admin-dialog-brand span { color:var(--accent); padding:0 .22rem; }
+.admin-dialog-icon {
+  display:grid;
+  width:5.25rem;
+  height:5.25rem;
+  place-items:center;
+  margin:0 auto 1.25rem;
+  border:1px solid currentColor;
+  border-radius:1.55rem;
+  box-shadow:inset 0 0 24px color-mix(in srgb,currentColor 9%,transparent),0 10px 32px color-mix(in srgb,currentColor 12%,transparent);
+  animation:glacier-dialog-icon-pop .62s cubic-bezier(.18,.9,.25,1.25) .08s both;
+}
+.admin-dialog-icon svg {
+  width:3.35rem;
+  height:3.35rem;
+  stroke:currentColor;
+  stroke-width:2.6;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.admin-dialog-icon--success {
+  color:#6bd6a2;
+  background:color-mix(in srgb,#6bd6a2 10%,var(--surface));
+}
+.admin-dialog-icon--confirm-delete {
+  color:#efbd76;
+  background:color-mix(in srgb,#efbd76 10%,var(--surface));
+}
+.admin-dialog-icon--error {
+  color:#ef858d;
+  background:color-mix(in srgb,#ef858d 10%,var(--surface));
+}
+.admin-dialog-title {
+  margin:0;
+  color:var(--text);
+  font-family:Georgia,'Times New Roman',serif;
+  font-size:clamp(1.55rem,4vw,1.9rem);
+  line-height:1.25;
+  font-weight:600;
+}
+.admin-dialog-message {
+  max-width:23rem;
+  margin: .8rem auto 0;
+  color:var(--muted);
+  font-size:.9rem;
+  line-height:1.75;
+}
+.admin-dialog-actions {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:.75rem;
+  margin-top:1.65rem;
+}
+.admin-dialog-actions--single { justify-content:center; }
+.admin-dialog-button {
+  display:inline-flex;
+  min-width:8rem;
+  min-height:2.9rem;
+  align-items:center;
+  justify-content:center;
+  border:1px solid transparent;
+  border-radius:999px;
+  padding:.72rem 1.5rem;
+  font-size:.88rem;
+  font-weight:700;
+  letter-spacing:.01em;
+  cursor:pointer;
+  transition:transform .18s ease,filter .18s ease,border-color .18s ease,background .18s ease;
+}
+.admin-dialog-button:hover { transform:translateY(-1px); filter:brightness(1.06); }
+.admin-dialog-button:active { transform:translateY(0) scale(.98); }
+.admin-dialog-button:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:3px;
+}
+.admin-dialog-button--primary {
+  background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 88%,white 12%),var(--accent));
+  color:var(--page);
+  box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 20%,transparent);
+}
+.admin-dialog-button--danger {
+  background:linear-gradient(135deg,#d85f6e,#ad3548);
+  color:#fff;
+  box-shadow:0 8px 22px rgba(173,53,72,.24);
+}
+.admin-dialog-button--secondary {
+  border-color:var(--line);
+  background:color-mix(in srgb,var(--surface) 80%,transparent);
+  color:var(--text);
+}
+@keyframes glacier-dialog-backdrop-in {
+  from { opacity:0; }
+  to { opacity:1; }
+}
+@keyframes glacier-dialog-card-in {
+  from { opacity:0; transform:translateY(14px) scale(.96); }
+  to { opacity:1; transform:translateY(0) scale(1); }
+}
+@keyframes glacier-dialog-icon-pop {
+  0% { opacity:0; transform:scale(.38) rotate(-17deg); }
+  68% { opacity:1; transform:scale(1.1) rotate(4deg); }
+  100% { opacity:1; transform:scale(1) rotate(0); }
+}
+@media (max-width:480px) {
+  .admin-dialog-card { border-radius:1.3rem; padding:1.65rem 1.1rem 1.35rem; }
+  .admin-dialog-actions { gap:.55rem; }
+  .admin-dialog-button { min-width:0; flex:1; padding:.7rem 1rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .admin-dialog-backdrop,
+  .admin-dialog-card,
+  .admin-dialog-icon { animation:none; }
+  .admin-dialog-button { transition:none; }
+}
