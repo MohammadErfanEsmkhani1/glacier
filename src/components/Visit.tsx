@@ -120,7 +120,7 @@ export default function Visit() {
               <div><h3 className="text-base font-semibold text-white">{copy.extras?.recentTitle || 'Recently viewed'}</h3><p className="mt-1 text-sm leading-6 text-slate-300/70">{copy.extras?.recentDescription || 'Find the titles you explored recently without searching again.'}</p></div>
             </div>
             <a href={signedIn ? '/account' : '/register'} className="glacier-focus mt-8 inline-flex w-fit items-center gap-3 rounded-full bg-[#a28dff] px-6 py-3.5 text-sm font-semibold text-[#101628] transition hover:-translate-y-0.5 hover:bg-[#b5a5ff]">
-              {signedIn ? (copy.buttonText || 'Open your account') : (copy.buttonText || 'Sign in / Create account')} <span aria-hidden="true">↗</span>
+              {signedIn ? (copy.extras?.memberButtonText || 'Open your account') : (copy.extras?.visitorButtonText || copy.buttonText || 'Sign in / Create account')} <span aria-hidden="true">↗</span>
             </a>
             <p className="mt-5 text-xs leading-5 text-slate-300/55">{copy.extras?.footnote || 'You can still explore recommendations without an account.'}</p>
           </div>
