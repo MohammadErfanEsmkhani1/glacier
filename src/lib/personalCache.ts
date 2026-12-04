@@ -50,9 +50,11 @@ export function readAuthPendingRecentTitles(): CatalogTitle[] {
   }
 
   const merged = new Map<string, CatalogTitle>()
-  for (const title of stored) merged.set(title.id, title)
-  for (const title of authPendingRecentMemory.values()) merged.set(title.id, title)
-  return [...merged.values()].slice(-50).reverse()
+  const candidates = [...Array.from(authPendingRecentMemory.values()).reverse(), ...stored]
+  for (const title of candidates) {
+    if (!merged.has(title.id)) merged.set(title.id, title)
+  }
+  return [...merged.values()].slice(0, 50)
 }
 
 export function queueAuthPendingRecentTitle(title: CatalogTitle) {
