@@ -1030,17 +1030,17 @@
 }
 .admin-dialog-card {
   position:relative;
-  width:min(100%,29rem);
+  width:min(100%,27rem);
   overflow:hidden;
-  border:1px solid color-mix(in srgb,var(--accent) 38%,var(--line));
+  border:1px solid color-mix(in srgb,var(--accent) 48%,var(--line));
   border-radius:1.55rem;
-  padding:2rem 1.8rem 1.7rem;
+  padding:1.8rem 1.65rem 1.55rem;
   background:
-    radial-gradient(ellipse at 50% -18%,color-mix(in srgb,var(--accent) 19%,transparent),transparent 65%),
+    radial-gradient(ellipse at 50% -18%,color-mix(in srgb,var(--accent) 23%,transparent),transparent 65%),
     linear-gradient(145deg,color-mix(in srgb,var(--surface) 96%,var(--accent) 4%),var(--page));
-  box-shadow:0 28px 90px rgba(0,0,0,.52),0 0 42px color-mix(in srgb,var(--accent) 10%,transparent);
+  box-shadow:0 32px 100px rgba(0,0,0,.6),0 0 0 1px color-mix(in srgb,var(--accent) 15%,transparent),0 0 54px color-mix(in srgb,var(--accent) 19%,transparent);
   text-align:center;
-  animation:glacier-dialog-card-in .32s cubic-bezier(.2,.8,.2,1) both;
+  animation:glacier-dialog-card-in .52s cubic-bezier(.16,1.35,.3,1) both;
 }
 .admin-dialog-brand {
   margin-bottom:1.45rem;
@@ -1084,17 +1084,19 @@
 .admin-dialog-title {
   margin:0;
   color:var(--text);
-  font-family:Georgia,'Times New Roman',serif;
-  font-size:clamp(1.55rem,4vw,1.9rem);
-  line-height:1.25;
-  font-weight:600;
+  font-family:Inter,ui-sans-serif,system-ui,sans-serif;
+  font-size:clamp(1.45rem,4vw,1.7rem);
+  line-height:1.2;
+  font-weight:750;
+  letter-spacing:-.035em;
 }
 .admin-dialog-message {
-  max-width:23rem;
-  margin: .8rem auto 0;
+  max-width:20rem;
+  margin:.6rem auto 0;
   color:var(--muted);
-  font-size:.9rem;
-  line-height:1.75;
+  font-size:.84rem;
+  line-height:1.55;
+  font-weight:450;
 }
 .admin-dialog-actions {
   display:flex;
@@ -1145,8 +1147,10 @@
   to { opacity:1; }
 }
 @keyframes glacier-dialog-card-in {
-  from { opacity:0; transform:translateY(14px) scale(.96); }
-  to { opacity:1; transform:translateY(0) scale(1); }
+  0% { opacity:0; transform:translateY(24px) scale(.72) rotateX(10deg); }
+  62% { opacity:1; transform:translateY(-5px) scale(1.055) rotateX(0); }
+  82% { transform:translateY(2px) scale(.985); }
+  100% { opacity:1; transform:translateY(0) scale(1); }
 }
 @keyframes glacier-dialog-icon-pop {
   0% { opacity:0; transform:scale(.38) rotate(-17deg); }
@@ -1163,4 +1167,61 @@
   .admin-dialog-card,
   .admin-dialog-icon { animation:none; }
   .admin-dialog-button { transition:none; }
+}
+
+
+/* Saving overlay shares the exact dimmed, blurred layer used by the alert. */
+.admin-saving-backdrop {
+  z-index:219;
+  background:rgba(3,8,18,.74);
+}
+.admin-saving-card {
+  display:flex;
+  width:min(100%,18rem);
+  flex-direction:column;
+  align-items:center;
+  border:1px solid color-mix(in srgb,var(--accent) 42%,var(--line));
+  border-radius:1.35rem;
+  padding:1.65rem 1.4rem 1.45rem;
+  background:
+    radial-gradient(ellipse at 50% -20%,color-mix(in srgb,var(--accent) 21%,transparent),transparent 70%),
+    linear-gradient(145deg,color-mix(in srgb,var(--surface) 96%,var(--accent) 4%),var(--page));
+  box-shadow:0 28px 90px rgba(0,0,0,.55),0 0 42px color-mix(in srgb,var(--accent) 14%,transparent);
+  animation:glacier-dialog-card-in .48s cubic-bezier(.16,1.35,.3,1) both;
+}
+.admin-saving-spinner {
+  display:block;
+  width:3.1rem;
+  height:3.1rem;
+  margin-bottom:1.05rem;
+  border:3px solid color-mix(in srgb,var(--accent) 18%,transparent);
+  border-top-color:var(--accent);
+  border-right-color:color-mix(in srgb,var(--accent) 66%,white 34%);
+  border-radius:50%;
+  box-shadow:0 0 24px color-mix(in srgb,var(--accent) 24%,transparent);
+  animation:glacier-saving-spin .78s linear infinite,glacier-saving-glow 1.6s ease-in-out infinite alternate;
+}
+.admin-saving-title {
+  margin:0;
+  color:var(--text);
+  font-size:1.04rem;
+  font-weight:750;
+  letter-spacing:-.02em;
+}
+.admin-saving-caption {
+  margin:.28rem 0 0;
+  color:var(--muted);
+  font-size:.76rem;
+  line-height:1.4;
+}
+@keyframes glacier-saving-spin {
+  to { transform:rotate(360deg); }
+}
+@keyframes glacier-saving-glow {
+  from { filter:drop-shadow(0 0 0 color-mix(in srgb,var(--accent) 0%,transparent)); }
+  to { filter:drop-shadow(0 0 9px color-mix(in srgb,var(--accent) 40%,transparent)); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .admin-saving-card { animation:none; }
+  .admin-saving-spinner { animation:none; border-top-color:var(--accent); }
 }
