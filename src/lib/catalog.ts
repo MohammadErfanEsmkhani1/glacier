@@ -50,6 +50,14 @@ function notifyCatalogChange() {
   catalogListeners.forEach((listener) => listener())
 }
 
+function persistLocalCatalog(titles: CatalogTitle[]) {
+  try {
+    localStorage.setItem('glacier-catalogue', JSON.stringify(titles))
+  } catch {
+    // The in-memory catalogue still works when browser storage is unavailable or full.
+  }
+}
+
 function markCatalogLoaded() {
   catalogHasLoaded = true
   window.dispatchEvent(new Event('glacier:catalogue-ready'))
@@ -109,6 +117,9 @@ async function loadCatalog(force = false) {
         featured: item.featured,
         createdAt: item.created_at,
       }))
+      // Persist successful catalogue responses so the next page load can render
+      // from local storage immediately while this query refreshes in background.
+      persistLocalCatalog(cachedTitles)
       catalogHasLoaded = true
       notifyCatalogChange()
       markCatalogLoaded()
@@ -161,8 +172,31 @@ export function readCatalog(): CatalogTitle[] {
   return cachedTitles
 }
 
+/**
+ * Warm the shared catalogue with a title fetched on its detail page.
+ * This is intentionally local and synchronous: Home can render the title
+ * immediately without waiting for a second Data API request.
+ */
+export function cacheCatalogTitle(title: CatalogTitle) {
+  const existingIndex = cachedTitles.findIndex((item) => item.id === title.id)
+  if (existingIndex >= 0) {
+    const next = [...cachedTitles]
+    next[existingIndex] = {
+      ...next[existingIndex],
+      ...title,
+      createdAt: title.createdAt ?? next[existingIndex].createdAt,
+    }
+    cachedTitles = next
+  } else {
+    cachedTitles = [...cachedTitles, title]
+  }
+
+  persistLocalCatalog(cachedTitles)
+  notifyCatalogChange()
+}
+
 export function saveCatalog(titles: CatalogTitle[]) {
-  localStorage.setItem('glacier-catalogue', JSON.stringify(titles))
+  persistLocalCatalog(titles)
   cachedTitles = titles
   catalogHasLoaded = true
   notifyCatalogChange()
