@@ -119,20 +119,20 @@ function App() {
   useEffect(() => {
     let active = true
     const updateSeo = async () => {
-      const isLegalPage = path === '/privacy-policy' || path === '/terms-of-service'
+      const isNoIndexPage = path === '/privacy-policy' || path === '/terms-of-service' || path === '/admin'
       let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
       if (!robots) {
         robots = document.createElement('meta')
         robots.name = 'robots'
         document.head.appendChild(robots)
       }
-      robots.content = isLegalPage ? 'noindex, follow' : 'index, follow'
+      robots.content = isNoIndexPage ? 'noindex, follow' : 'index, follow'
 
       if (path.startsWith('/title/')) return
       const pageKey = path === '/' ? 'home' : path.replace('/', '')
-      const isHardCodedLegalPage = pageKey === 'privacy-policy' || pageKey === 'terms-of-service'
-      let seo = isHardCodedLegalPage ? defaultSeo[pageKey] : (readAllSeo()[pageKey] ?? defaultSeo.home)
-      if (!isHardCodedLegalPage && isSupabaseConfigured && supabase) {
+      const isHardCodedPage = pageKey === 'privacy-policy' || pageKey === 'terms-of-service' || pageKey === 'admin'
+      let seo = isHardCodedPage ? defaultSeo[pageKey] : (readAllSeo()[pageKey] ?? defaultSeo.home)
+      if (!isHardCodedPage && isSupabaseConfigured && supabase) {
         const { data } = await supabase.from('site_pages').select('seo_title,seo_description').eq('slug', pageKey).maybeSingle()
         if (data) seo = { title: data.seo_title, description: data.seo_description }
       }
