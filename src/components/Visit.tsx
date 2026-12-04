@@ -23,6 +23,7 @@ export default function Visit() {
     }
     const client = supabase
     let active = true
+    let refreshVersion = 0
     const readVisibleRecent = () => {
       const cachedIds = readPersonalIds('recent', userId)
       const pending = readPendingPersonalChanges('recent', userId)
@@ -39,6 +40,7 @@ export default function Visit() {
     setHistoryLoading(initial.visibleIds.length === 0)
 
     const refreshRecent = async () => {
+      const requestVersion = ++refreshVersion
       // Render cached/pending changes first; never wait for the network to
       // show a title the viewer just opened.
       const { visibleIds, pending } = readVisibleRecent()
@@ -62,7 +64,7 @@ export default function Visit() {
       const { data, error } = await client.from('user_recently_watched')
         .select('title_id').eq('user_id', userId)
         .order('watched_at', { ascending: false }).limit(5)
-      if (!active) return
+      if (!active || requestVersion !== refreshVersion) return
       if (error) { setHistoryLoading(false); return }
       const serverIds = (data ?? []).map((row) => row.title_id)
       const { visibleIds: latestIds } = readVisibleRecent()
