@@ -93,7 +93,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
       if (descriptionMeta) descriptionMeta.content = item.short_description || 'Discover ' + item.title + ' on ' + branding.name + '.'
 
       // Update the shared list immediately; Supabase sync runs without blocking navigation.
-      recordRecentlyWatched(item.id)
+      recordRecentlyWatched(item)
 
       const { data: linkRows, error: linkError } = await supabase.from('title_download_links').select('version,quality,url').eq('title_id', item.id)
       if (!active) return
