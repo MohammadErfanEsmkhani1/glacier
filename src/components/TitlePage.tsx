@@ -80,6 +80,34 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         featured: data.featured,
       }
       setTitle(item)
+
+      const canonicalUrl = getTitleUrl(item)
+      if (window.location.pathname + window.location.search !== canonicalUrl) {
+        window.history.replaceState(window.history.state, '', canonicalUrl)
+      }
+      document.title = item.title + ' — ' + branding.name
+      const descriptionMeta = document.querySelector<HTMLMetaElement>('meta[name="description"]')
+      if (descriptionMeta) descriptionMeta.content = item.short_description || 'Discover ' + item.title + ' on ' + branding.name + '.'
+
+      // Record this visit before revealing the title page, so browser-back
+      // cannot return to Home before the recently-watched save has completed.
+      const { data: authData } = await supabase.auth.getUser()
+      if (!active) return
+      const viewerId = authData.user?.id
+      if (viewerId) {
+        const { error: historyError } = await supabase.from('user_recently_watched').upsert(
+          { user_id: viewerId, title_id: item.id, watched_at: new Date().toISOString() },
+          { onConflict: 'user_id,title_id' },
+        )
+        if (!active) return
+        if (historyError) console.error('Could not update recently watched history:', historyError.message)
+        else {
+          const recentIds = readPersonalIds('recent', viewerId).filter((id) => id !== item.id)
+          writePersonalIds('recent', viewerId, [item.id, ...recentIds].slice(0, 50))
+          window.dispatchEvent(new Event('glacier:recently-watched-updated'))
+        }
+      }
+
       const { data: linkRows, error: linkError } = await supabase.from('title_download_links').select('version,quality,url').eq('title_id', item.id)
       if (!active) return
       if (linkError) console.error('Could not load title download links:', linkError.message)
@@ -113,28 +141,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
       }
       setLoading(false)
 
-      const canonicalUrl = getTitleUrl(item)
-      if (window.location.pathname + window.location.search !== canonicalUrl) {
-        window.history.replaceState(window.history.state, '', canonicalUrl)
-      }
-      document.title = item.title + ' — ' + branding.name
-      const descriptionMeta = document.querySelector<HTMLMetaElement>('meta[name="description"]')
-      if (descriptionMeta) descriptionMeta.content = item.short_description || 'Discover ' + item.title + ' on ' + branding.name + '.'
 
-      const { data: authData } = await supabase.auth.getUser()
-      const viewerId = authData.user?.id
-      if (viewerId) {
-        const { error: historyError } = await supabase.from('user_recently_watched').upsert(
-          { user_id: viewerId, title_id: item.id, watched_at: new Date().toISOString() },
-          { onConflict: 'user_id,title_id' },
-        )
-        if (historyError) console.error('Could not update recently watched history:', historyError.message)
-        else {
-          const recentIds = readPersonalIds('recent', viewerId).filter((id) => id !== item.id)
-          writePersonalIds('recent', viewerId, [item.id, ...recentIds].slice(0, 50))
-          window.dispatchEvent(new Event('glacier:recently-watched-updated'))
-        }
-      }
     }
     void loadTitle()
     return () => { active = false }
