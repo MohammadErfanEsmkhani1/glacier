@@ -7,6 +7,7 @@ export function useFavorites() {
     userId: personalLists.userId,
     favoriteIds: personalLists.favoriteIds,
     recentIds: personalLists.recentIds,
+    recentTitles: personalLists.recentTitles,
     loading: personalLists.loadingFavorites,
     recentLoading: personalLists.loadingRecent,
     error: personalLists.error,
