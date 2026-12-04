@@ -178,7 +178,8 @@ async function persistPendingChange(
             setIds(kind, rollback)
           } else if (snapshot.userId === userId) {
             // A pending operation restored from a previous page load has no
-            // in-memory rollback snapshot. Reconcile from the authoritative rows.
+            // in-memory rollback snapshot. Invalidate older reads and reconcile.
+            revisions[kind] += 1
             void syncPersonalLists(userId)
           }
           rollbackSnapshots.delete(key)
