@@ -45,7 +45,7 @@ export default function AccountPage() {
     }
   }, [])
 
-  const knownTitles = new Map(catalog.map((item) => [item.id, item]))
+  const knownTitles = new Map(catalog.map((item) => [item.id, item] as const))
   personalRecentTitles.forEach((item) => knownTitles.set(item.id, item))
   const recentTitles = recentIds.map((id) => knownTitles.get(id)).filter((item) => item !== undefined)
   const favoriteTitles = favoriteIds.map((id) => knownTitles.get(id)).filter((item) => item !== undefined)
