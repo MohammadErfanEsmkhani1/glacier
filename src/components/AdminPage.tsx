@@ -473,7 +473,7 @@ export default function AdminPage() {
                 ['favoritesLinkText', 'Favorites link text'],
                 ['emptyRecentMessage', 'Empty recently watched message'],
                 ['emptyFavoritesMessage', 'Empty favorites message'],
-              ] as const).map(([field, label]) => <label key={field} className="admin-label">{label}<textarea rows={field.includes('Description') || field.includes('Message') ? 2 : 1} value={copy.myMovies?.extras?.[field] ?? ''} onChange={(e) => updateCopyExtra('myMovies', field, e.target.value)} className="admin-field" /></label>)}
+              ] as const).map(([field, label]) => <label key={field} className="admin-label">{label}<textarea rows={field.includes('Description') || field.includes('Message') ? 2 : 1} value={copy.myMovies?.extras?.[field] ?? (field === 'visitorButtonText' ? copy.myMovies?.buttonText ?? 'Sign in / Create account' : field === 'memberButtonText' ? 'Open your account' : '')} onChange={(e) => updateCopyExtra('myMovies', field, e.target.value)} className="admin-field" /></label>)}
             </div>
           </div>
           <div className="admin-panel">
