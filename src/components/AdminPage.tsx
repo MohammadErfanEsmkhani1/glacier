@@ -40,7 +40,6 @@ function TitleFormFields({ value, onChange }: { value: Draft; onChange: DraftUpd
 }
 
 const pageLabels: Record<string, string> = { home: 'Home', categories: 'Categories', login: 'Sign in', register: 'Registration', admin: 'Admin panel' }
-const sectionLabels: Record<string, string> = { homeHero: 'Home hero', recommendations: 'Recommended titles', account: 'Account section', about: 'About Glacier', categories: 'Categories page' }
 
 export default function AdminPage() {
   const [tab, setTab] = useState<AdminTab>('catalogue')
