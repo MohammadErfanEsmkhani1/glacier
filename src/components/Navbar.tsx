@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { supabase } from '../lib/supabase'
+import { useSiteBranding } from '../lib/siteStorage'
 
 function HomeIcon() {
   return (
@@ -40,12 +41,13 @@ const items = [
   { key: 'home', label: 'Home', Icon: HomeIcon },
   { key: 'exhibit', label: 'Recommended movies', Icon: FilmIcon },
   { key: 'visit', label: 'My movies', Icon: BookmarkIcon },
-  { key: 'mission', label: 'About Glacier', Icon: InfoIcon },
+  { key: 'mission', label: 'About', Icon: InfoIcon },
 ]
 
 type NavbarProps = { mode: 'dark' | 'light'; onToggleMode: () => void }
 
 export default function Navbar({ mode, onToggleMode }: NavbarProps) {
+  const branding = useSiteBranding()
   const [active, setActive] = useState('home')
   const [signedIn, setSignedIn] = useState(false)
   const [sessionReady, setSessionReady] = useState(!supabase)
@@ -141,14 +143,15 @@ export default function Navbar({ mode, onToggleMode }: NavbarProps) {
         className="glacier-homebar-nav inline-flex items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/[0.075] px-2.5 py-1.5 shadow-[0_12px_44px_rgba(0,0,0,.4),inset_0_1px_0_rgba(255,255,255,.16)] backdrop-blur-[22px]"
       >
         {items.map(({ key, label, Icon }) => {
+          const itemLabel = key === 'mission' ? `About ${branding.name}` : label;
           const isActive = active === key
           return (
             <button
               key={key}
               type="button"
               onClick={() => goTo(key)}
-              aria-label={label}
-              title={label}
+              aria-label={itemLabel}
+              title={itemLabel}
               aria-current={isActive ? 'location' : undefined}
               className={`glacier-focus relative flex h-10 w-[52px] cursor-pointer sm:w-[60px] items-center justify-center rounded-full border-0 bg-transparent transition-colors ${isActive ? 'text-white' : 'text-white/65 hover:text-white'}`}
             >
