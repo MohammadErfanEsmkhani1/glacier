@@ -430,10 +430,22 @@ function hydrateFromCache(userId: string) {
 
   const favoriteIds = applyPendingChanges('favorites', readPersonalIds('favorites', userId), userId)
   const recentIds = applyPendingChanges('recent', readPersonalIds('recent', userId), userId)
+  const recentTitles = cachedRecentTitles(recentIds, userId)
+  const hasFavoriteCache = favoriteIds.length > 0
+    || readPendingPersonalChanges('favorites', userId).length > 0
+  const hasRecentCache = recentIds.length > 0
+    || recentTitles.length > 0
+    || readPendingPersonalChanges('recent', userId).length > 0
+
   publishSnapshot({
     favoriteIds,
     recentIds,
-    recentTitles: cachedRecentTitles(recentIds, userId),
+    recentTitles,
+    // A restored page can retain stale loading flags from before it was frozen.
+    // Once cached entries are available, do not keep the shelves behind a
+    // loading gate while the Supabase refresh continues in the background.
+    ...(hasFavoriteCache ? { loadingFavorites: false } : {}),
+    ...(hasRecentCache ? { loadingRecent: false } : {}),
   })
 }
 
