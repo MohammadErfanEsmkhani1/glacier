@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import AdminActionDialog, { AdminSavingOverlay, type AdminDialogContent } from './AdminActionDialog'
+import AdminFeedbackLayer, { type AdminDialogContent } from './AdminActionDialog'
 import { supabase } from '../lib/supabase'
 import { slugifyTitle, type CatalogKind, type CatalogTitle } from '../lib/catalog'
 import { applyPalette, applySiteBranding, defaultBranding, defaultCopy, defaultSeo, getPalette, type BrandIcon, type PageSeo, type Palette, type SiteBranding, type SiteCopy } from '../lib/siteStorage'
@@ -646,8 +646,7 @@ export default function AdminPage() {
           </section>
         </section>}
       </div>
-      <AdminActionDialog dialog={adminDialog} onConfirm={confirmDeleteTitle} onClose={closeAdminDialog} />
-      <AdminSavingOverlay visible={isSaving} />
+      <AdminFeedbackLayer busy={isSaving} dialog={adminDialog} onConfirm={confirmDeleteTitle} onClose={closeAdminDialog} />
     </main>
   )
 }
