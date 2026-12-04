@@ -4,7 +4,7 @@ import { useFavorites } from '../lib/favorites'
 import { supabase } from '../lib/supabase'
 import { getTitleUrl, type CatalogKind, type CatalogTitle } from '../lib/catalog'
 import { getPosterImageSrcSet, getPosterImageUrl } from '../lib/imagekit'
-import { readPersonalIds, writePersonalIds } from '../lib/personalCache'
+import { clearPendingPersonalChange, queuePendingPersonalChange, readPersonalIds, writePersonalIds } from '../lib/personalCache'
 import { useSiteBranding } from '../lib/siteStorage'
 
 type TitlePageProps = { titleId?: string; titleSlug?: string }
@@ -97,17 +97,19 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         if (authError) console.error('Could not check the viewer for recent history:', authError.message)
         const viewerId = authData.user?.id
         if (viewerId) {
+          const watchedAt = new Date().toISOString()
+          const recentIds = readPersonalIds('recent', viewerId).filter((id) => id !== item.id)
+          writePersonalIds('recent', viewerId, [item.id, ...recentIds].slice(0, 50))
+          const pendingAt = queuePendingPersonalChange('recent', viewerId, item.id, true, Date.parse(watchedAt))
+          window.dispatchEvent(new Event('glacier:recently-watched-updated'))
+
           const { error: historyError } = await supabase.from('user_recently_watched').upsert(
-            { user_id: viewerId, title_id: item.id, watched_at: new Date().toISOString() },
+            { user_id: viewerId, title_id: item.id, watched_at: watchedAt },
             { onConflict: 'user_id,title_id' },
           )
           if (!active) return
           if (historyError) console.error('Could not update recently watched history:', historyError.message)
-          else {
-            const recentIds = readPersonalIds('recent', viewerId).filter((id) => id !== item.id)
-            writePersonalIds('recent', viewerId, [item.id, ...recentIds].slice(0, 50))
-            window.dispatchEvent(new Event('glacier:recently-watched-updated'))
-          }
+          else clearPendingPersonalChange('recent', viewerId, item.id, pendingAt)
         }
       } catch (historyError) {
         console.error('Could not update recently watched history:', historyError)
