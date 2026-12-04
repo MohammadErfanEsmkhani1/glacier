@@ -20,7 +20,7 @@ export default function CategoryPage() {
     return (kind === 'all' || item.kind === kind) &&
       (!term || (item.title + ' ' + item.genre + ' ' + item.year + ' ' + item.short_description).toLowerCase().includes(term))
   }), [titles, kind, query])
-  const heading = kind === 'all' ? (copy.extras?.allHeading || 'Everything') : kind === 'movie' ? (copy.extras?.moviesHeading || 'Movies') : (copy.extras?.seriesHeading || 'Series')
+  const heading = kind === 'all' ? 'Everything' : kind === 'movie' ? 'Movies' : 'Series'
 
   return (
     <main data-preloader-pending={catalogReady && copyReady && !favoritesLoading ? undefined : 'true'} className="min-h-screen px-5 pb-24 pt-36 sm:px-8">
@@ -33,20 +33,20 @@ export default function CategoryPage() {
 
         <div className="mt-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter catalogue">
-            {([['all', copy.extras?.allFilterLabel || 'Everything'], ['movie', copy.extras?.moviesFilterLabel || 'Movies'], ['series', copy.extras?.seriesFilterLabel || 'Series']] as const).map(([value, label]) => (
+            {([['all', 'Everything'], ['movie', 'Movies'], ['series', 'Series']] as const).map(([value, label]) => (
               <button key={value} type="button" aria-pressed={kind === value} onClick={() => setKind(value)} className={kind === value ? 'recommendation-filter is-active' : 'recommendation-filter'}>{label}</button>
             ))}
           </div>
           <label className="flex w-full items-center gap-3 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 py-3 sm:max-w-[320px]">
             <span aria-hidden="true" className="text-lg text-[var(--accent)]">⌕</span>
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={copy.extras?.searchPlaceholder || 'Search titles, genres or years'} aria-label="Search the catalogue" className="glacier-focus w-full bg-transparent text-sm text-[var(--text)] outline-none placeholder:text-[var(--muted)]" />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search titles, genres or years" aria-label="Search the catalogue" className="glacier-focus w-full bg-transparent text-sm text-[var(--text)] outline-none placeholder:text-[var(--muted)]" />
             {query && <button type="button" onClick={() => setQuery('')} className="text-xs text-[var(--muted)] hover:text-[var(--text)]">Clear</button>}
           </label>
         </div>
 
         <div className="mt-10 flex items-center justify-between">
           <h2 className="font-serif text-2xl text-[var(--text)]">{heading}</h2>
-          <span className="text-xs text-[var(--muted)]">{filtered.length} {filtered.length === 1 ? (copy.extras?.resultSingular || 'title') : (copy.extras?.resultPlural || 'titles')}</span>
+          <span className="text-xs text-[var(--muted)]">{filtered.length} {filtered.length === 1 ? 'title' : 'titles'}</span>
         </div>
         <div className="mt-6 grid grid-cols-3 gap-4 sm:grid-cols-4 md:gap-6 lg:grid-cols-6">
           {filtered.map((item, index) => (
@@ -68,7 +68,7 @@ export default function CategoryPage() {
           ))}
         </div>
         {favoriteError && <p role="status" className="mt-5 text-xs text-[var(--muted)]">Favorites could not be updated. Please try again.</p>}
-        {filtered.length === 0 && <p className="mt-12 rounded-2xl border border-dashed border-[var(--line)] p-10 text-center text-sm text-[var(--muted)]">{copy.extras?.emptyMessage || 'No titles found. Try another search or choose a different category.'}</p>}
+        {filtered.length === 0 && <p className="mt-12 rounded-2xl border border-dashed border-[var(--line)] p-10 text-center text-sm text-[var(--muted)]">No titles found. Try another search or choose a different category.</p>}
       </div>
     </main>
   )
