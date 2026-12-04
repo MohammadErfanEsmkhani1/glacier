@@ -7,7 +7,6 @@ import {
   readPendingPersonalChanges,
   readPersonalIds,
   writePersonalIds,
-  type PendingPersonalChange,
 } from './personalCache'
 
 type ListKind = 'favorites' | 'recent'
