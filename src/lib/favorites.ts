@@ -61,6 +61,7 @@ export function useFavorites() {
       return
     }
 
+    const requestVersion = ++favoritesLoadVersion
     const cached = applyPendingFavoriteChanges(readPersonalIds('favorites', id), id)
     const pending = readPendingPersonalChanges('favorites', id)
     if (cached.length || pending.length) {
@@ -85,8 +86,7 @@ export function useFavorites() {
       }
     }))
 
-    if (currentUserId.current !== id) return
-    const requestVersion = ++favoritesLoadVersion
+    if (currentUserId.current !== id || requestVersion !== favoritesLoadVersion) return
     const { data, error: queryError } = await fetchFavorites(id)
 
     // Ignore any response from an older request that finished out of order.
