@@ -162,7 +162,7 @@ export default function AuthPage({ initialMode }: Props) {
         setVerificationBusy(true)
         const { data: verified, error: verifyError } = await supabase!.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token })
         if (verifyError) throw verifyError
-        if (!verified.session) throw new Error('Your email is confirmed, but ${branding.name} could not start your session. Please sign in.')
+        if (!verified.session) throw new Error(`Your email is confirmed, but ${branding.name} could not start your session. Please sign in.`)
         const { error: ackError } = await supabase!.functions.invoke('email-verification-handoff', { body: { action: 'ack', handoff_id: handoffId, secret: handoffSecret } })
         if (ackError) throw ackError
         localStorage.removeItem('glacier-auth-handoff-id')
@@ -223,7 +223,7 @@ export default function AuthPage({ initialMode }: Props) {
         })
         if (challengeError) throw challengeError
         if (challengeData?.code === 'email_exists') {
-          throw new Error(challengeData.error || 'This email is already associated with a ${branding.name} account. Please sign in or use a different email address.')
+          throw new Error(challengeData.error || `This email is already associated with a ${branding.name} account. Please sign in or use a different email address.`)
         }
         if (challengeData?.ok !== true) {
           throw new Error('We could not validate this email address. Please try again.')
@@ -277,7 +277,7 @@ export default function AuthPage({ initialMode }: Props) {
         : ''
       const authMessage = caught instanceof Error ? caught.message.toLowerCase() : ''
       if (mode === 'login' && (authCode === 'email_not_confirmed' || authMessage.includes('email not confirmed'))) {
-        setError('This email has not been confirmed yet. Open the confirmation link from the ${branding.name} browser where you started registration, or create a fresh registration request.')
+        setError(`This email has not been confirmed yet. Open the confirmation link from the ${branding.name} browser where you started registration, or create a fresh registration request.`)
       } else {
         setError(caught instanceof Error ? caught.message : 'Authentication failed. Please try again.')
       }
@@ -330,7 +330,7 @@ export default function AuthPage({ initialMode }: Props) {
     <main className="flex min-h-screen items-center justify-center px-5 pb-16 pt-36">
       <section className="auth-card w-full max-w-md rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-7 shadow-2xl sm:p-9">
         <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[var(--accent)]">Your {branding.name} account</p>
-        <h1 className="mt-4 font-serif text-4xl text-[var(--text)]">{mode === 'login' ? 'Welcome back.' : 'Join {branding.name}.'}</h1>
+        <h1 className="mt-4 font-serif text-4xl text-[var(--text)]">{mode === 'login' ? 'Welcome back.' : `Join ${branding.name}.`}</h1>
         <p className="mt-3 text-sm leading-6 text-[var(--muted)]">{mode === 'login' ? 'Sign in to your account to continue.' : 'Create an account with your email address and a password.'}</p>
         <form noValidate onSubmit={submit} className="mt-8 space-y-4">
           <label className="block text-xs font-medium text-[var(--muted)]">Email address
