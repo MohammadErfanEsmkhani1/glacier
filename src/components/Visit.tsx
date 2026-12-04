@@ -6,12 +6,23 @@ import { useSectionCopy, useSiteBranding } from '../lib/siteStorage'
 
 export default function Visit() {
   const catalog = useCatalog()
-  const { userId, favoriteIds, loading: favoritesLoading, recentIds, recentLoading: historyLoading } = useFavorites()
+  const {
+    userId,
+    favoriteIds,
+    loading: favoritesLoading,
+    recentIds,
+    recentTitles: personalRecentTitles,
+    recentLoading: historyLoading,
+  } = useFavorites()
   const copy = useSectionCopy('myMovies')
   const branding = useSiteBranding()
 
-  const favoriteTitles = favoriteIds.slice(0, 5).map((id) => catalog.find((item) => item.id === id)).filter((item) => item !== undefined)
-  const recentTitles = recentIds.slice(0, 5).map((id) => catalog.find((item) => item.id === id)).filter((item) => item !== undefined)
+  // Prefer account-scoped cached title records so the recent shelf never has
+  // to wait for the full catalogue request to finish.
+  const knownTitles = new Map(catalog.map((item) => [item.id, item]))
+  personalRecentTitles.forEach((item) => knownTitles.set(item.id, item))
+  const favoriteTitles = favoriteIds.slice(0, 5).map((id) => knownTitles.get(id)).filter((item) => item !== undefined)
+  const recentTitles = recentIds.slice(0, 5).map((id) => knownTitles.get(id)).filter((item) => item !== undefined)
   const signedIn = Boolean(userId)
 
   const titleGrid = (items: typeof catalog) => (
