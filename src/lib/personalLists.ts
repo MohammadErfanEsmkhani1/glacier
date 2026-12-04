@@ -474,14 +474,56 @@ function startPersonalLists() {
     localChannel = null
   }
 
+  let resumeRequest: Promise<void> | null = null
+
   const handleResume = () => {
-    if (document.visibilityState !== 'visible' || !snapshot.userId) return
+    if (document.visibilityState !== 'visible') return
+
+    // Always publish the latest local cache first. Do not throttle this step:
+    // a page restored from browser history may have an older in-memory snapshot
+    // even though another page has already written the user's latest changes.
+    const currentUserId = snapshot.userId
+    if (currentUserId) {
+      hydrateFromCache(currentUserId)
+      replayPendingChanges(currentUserId)
+    }
+
+    // A suspended page can resume before its original auth lookup completed.
+    // Re-check the persisted session instead of silently skipping the refresh.
+    if (resumeRequest) return
     const now = Date.now()
-    if (now - lastResumeSync < 1500) return
+    if (currentUserId && now - lastResumeSync < 1500) return
     lastResumeSync = now
-    hydrateFromCache(snapshot.userId)
-    void syncPersonalLists(snapshot.userId)
-    replayPendingChanges(snapshot.userId)
+
+    resumeRequest = client.auth.getSession()
+      .then(({ data, error }) => {
+        if (error) {
+          if (currentUserId && snapshot.userId === currentUserId) {
+            replayPendingChanges(currentUserId)
+            void syncPersonalLists(currentUserId)
+          }
+          return
+        }
+
+        const resumedUserId = data.session?.user.id ?? null
+        if (snapshot.userId !== resumedUserId) activateUser(resumedUserId)
+        if (!resumedUserId || snapshot.userId !== resumedUserId) return
+
+        hydrateFromCache(resumedUserId)
+        replayPendingChanges(resumedUserId)
+        void syncPersonalLists(resumedUserId)
+      })
+      .catch((error: unknown) => {
+        const activeUserId = snapshot.userId
+        if (activeUserId) {
+          replayPendingChanges(activeUserId)
+          void syncPersonalLists(activeUserId)
+        }
+        console.warn('Glacier could not refresh personal lists after returning to the page:', error)
+      })
+      .finally(() => {
+        resumeRequest = null
+      })
   }
 
   const handleOnline = () => {
@@ -502,6 +544,7 @@ function startPersonalLists() {
   }
 
   window.addEventListener('pageshow', handleResume)
+  window.addEventListener('popstate', handleResume)
   window.addEventListener('focus', handleResume)
   document.addEventListener('visibilitychange', handleResume)
   window.addEventListener('online', handleOnline)
