@@ -119,6 +119,15 @@ function App() {
   useEffect(() => {
     let active = true
     const updateSeo = async () => {
+      const isLegalPage = path === '/privacy-policy' || path === '/terms-of-service'
+      let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
+      if (!robots) {
+        robots = document.createElement('meta')
+        robots.name = 'robots'
+        document.head.appendChild(robots)
+      }
+      robots.content = isLegalPage ? 'noindex, follow' : 'index, follow'
+
       if (path.startsWith('/title/')) return
       const pageKey = path === '/' ? 'home' : path.replace('/', '')
       const isHardCodedLegalPage = pageKey === 'privacy-policy' || pageKey === 'terms-of-service'
