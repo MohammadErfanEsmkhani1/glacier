@@ -21,9 +21,11 @@ export type CatalogTitle = {
 
 export const starterTitles: CatalogTitle[] = []
 
+const CATALOG_STORAGE_KEY = 'glacier-catalogue'
+
 function readLocalCatalog(): CatalogTitle[] {
   try {
-    const saved = localStorage.getItem('glacier-catalogue')
+    const saved = localStorage.getItem(CATALOG_STORAGE_KEY)
     const parsed: unknown = saved ? JSON.parse(saved) : []
     return Array.isArray(parsed) ? parsed.map((entry) => {
       const item = entry as Partial<CatalogTitle> & { description?: string }
@@ -52,7 +54,7 @@ function notifyCatalogChange() {
 
 function persistLocalCatalog(titles: CatalogTitle[]) {
   try {
-    localStorage.setItem('glacier-catalogue', JSON.stringify(titles))
+    localStorage.setItem(CATALOG_STORAGE_KEY, JSON.stringify(titles))
   } catch {
     // The in-memory catalogue still works when browser storage is unavailable or full.
   }
@@ -203,17 +205,37 @@ export function saveCatalog(titles: CatalogTitle[]) {
   window.dispatchEvent(new Event('glacier:catalogue-updated'))
 }
 
+function refreshCatalogFromLocalStorage() {
+  const next = readLocalCatalog()
+  cachedTitles = next
+  notifyCatalogChange()
+}
+
 export function useCatalog() {
   const titles = useSyncExternalStore(subscribeCatalog, getCatalogSnapshot, getCatalogSnapshot)
 
   useEffect(() => {
-    const refresh = () => { void loadCatalog(true) }
+    const refreshFromServer = () => { void loadCatalog(true) }
+    const handleStorage = (event: StorageEvent) => {
+      // Only catalogue-cache changes should affect this store. Auth/session and
+      // unrelated application storage changes must not trigger catalogue queries.
+      if (event.key !== CATALOG_STORAGE_KEY && event.key !== null) return
+      refreshCatalogFromLocalStorage()
+    }
+    const handlePageShow = () => {
+      // A page restored with browser Back can hold an older in-memory snapshot
+      // even though the title page has since warmed localStorage.
+      refreshCatalogFromLocalStorage()
+    }
+
     void loadCatalog()
-    window.addEventListener('glacier:catalogue-updated', refresh)
-    window.addEventListener('storage', refresh)
+    window.addEventListener('glacier:catalogue-updated', refreshFromServer)
+    window.addEventListener('storage', handleStorage)
+    window.addEventListener('pageshow', handlePageShow)
     return () => {
-      window.removeEventListener('glacier:catalogue-updated', refresh)
-      window.removeEventListener('storage', refresh)
+      window.removeEventListener('glacier:catalogue-updated', refreshFromServer)
+      window.removeEventListener('storage', handleStorage)
+      window.removeEventListener('pageshow', handlePageShow)
     }
   }, [])
 
