@@ -138,7 +138,12 @@ export function useFavorites() {
     }
     const refreshOnPageShow = () => {
       refreshCachedFavorites()
-      refreshOnReturn()
+      const id = currentUserId.current
+      if (!id) return
+      // Always start a fresh read on browser Back, even if an older request
+      // is still in flight. load() invalidates that older response immediately.
+      refreshingOnReturn = true
+      void load(id).finally(() => { refreshingOnReturn = false })
     }
     window.addEventListener('pageshow', refreshOnPageShow)
     window.addEventListener('focus', refreshOnReturn)
