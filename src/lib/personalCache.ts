@@ -10,6 +10,7 @@ export type PendingPersonalChange = {
 
 const PERSONAL_TITLE_CACHE_VERSION = 'v1'
 const AUTH_PENDING_RECENT_KEY = 'glacier:recent:auth-pending:v1'
+const authPendingRecentMemory = new Map<string, CatalogTitle>()
 
 function personalTitleCacheKey(userId: string) {
   return `glacier:recent-titles:${PERSONAL_TITLE_CACHE_VERSION}:${userId}`
@@ -39,31 +40,39 @@ function isCatalogTitle(value: unknown): value is CatalogTitle {
  * carried from a signed-out browser into a later account session.
  */
 export function readAuthPendingRecentTitles(): CatalogTitle[] {
+  let stored: CatalogTitle[] = []
   try {
     const raw = localStorage.getItem(AUTH_PENDING_RECENT_KEY)
     const value: unknown = raw ? JSON.parse(raw) : []
-    return Array.isArray(value) ? value.filter(isCatalogTitle).slice(0, 50) : []
+    stored = Array.isArray(value) ? value.filter(isCatalogTitle) : []
   } catch {
-    return []
+    stored = []
   }
+
+  const merged = new Map<string, CatalogTitle>()
+  for (const title of stored) merged.set(title.id, title)
+  for (const title of authPendingRecentMemory.values()) merged.set(title.id, title)
+  return [...merged.values()].slice(-50).reverse()
 }
 
 export function queueAuthPendingRecentTitle(title: CatalogTitle) {
-  const titles = readAuthPendingRecentTitles()
-  const next = [title, ...titles.filter((item) => item.id !== title.id)].slice(0, 50)
+  authPendingRecentMemory.delete(title.id)
+  authPendingRecentMemory.set(title.id, title)
+  const next = readAuthPendingRecentTitles()
   try {
     localStorage.setItem(AUTH_PENDING_RECENT_KEY, JSON.stringify(next))
-  } catch {
-    // The title can still be kept in the in-memory personal-list store.
+  } catch (error) {
+    console.warn('Could not persist the pending Glacier recent title locally:', error)
   }
   return next
 }
 
 export function clearAuthPendingRecentTitles() {
+  authPendingRecentMemory.clear()
   try {
     localStorage.removeItem(AUTH_PENDING_RECENT_KEY)
-  } catch {
-    // A later successful auth initialization will attempt cleanup again.
+  } catch (error) {
+    console.warn('Could not clear the pending Glacier recent-title cache:', error)
   }
 }
 
@@ -84,8 +93,8 @@ export function writeRecentTitleDetails(userId: string, title: CatalogTitle) {
   const next = [title, ...titles.filter((item) => item.id !== title.id)].slice(0, 50)
   try {
     localStorage.setItem(personalTitleCacheKey(userId), JSON.stringify(next))
-  } catch {
-    // The in-memory list still updates when browser storage is unavailable or full.
+  } catch (error) {
+    console.warn('Could not persist Glacier recent-title details locally:', error)
   }
   return next
 }
@@ -111,8 +120,8 @@ export function readPersonalIds(kind: 'favorites' | 'recent', userId: string): s
 export function writePersonalIds(kind: 'favorites' | 'recent', userId: string, ids: string[]) {
   try {
     localStorage.setItem(cacheKey(kind, userId), JSON.stringify(ids))
-  } catch {
-    // Storage can be unavailable or full; in-memory state still works.
+  } catch (error) {
+    console.warn('Could not persist Glacier personal-list IDs locally:', error)
   }
 }
 
