@@ -232,10 +232,12 @@ export function useCatalog() {
     window.addEventListener('glacier:catalogue-updated', refreshFromServer)
     window.addEventListener('storage', handleStorage)
     window.addEventListener('pageshow', handlePageShow)
+    window.addEventListener('popstate', handlePageShow)
     return () => {
       window.removeEventListener('glacier:catalogue-updated', refreshFromServer)
       window.removeEventListener('storage', handleStorage)
       window.removeEventListener('pageshow', handlePageShow)
+      window.removeEventListener('popstate', handlePageShow)
     }
   }, [])
 
