@@ -9,6 +9,7 @@ export type PendingPersonalChange = {
 }
 
 const PERSONAL_TITLE_CACHE_VERSION = 'v1'
+const AUTH_PENDING_RECENT_KEY = 'glacier:recent:auth-pending:v1'
 
 function personalTitleCacheKey(userId: string) {
   return `glacier:recent-titles:${PERSONAL_TITLE_CACHE_VERSION}:${userId}`
@@ -30,6 +31,40 @@ function isCatalogTitle(value: unknown): value is CatalogTitle {
     && (typeof item.poster_url === 'string' || item.poster_url === null)
     && typeof item.featured === 'boolean'
   )
+}
+
+/**
+ * Keep a title opened while Supabase is still resolving the persisted session.
+ * This temporary queue is cleared as soon as auth resolves, so it is never
+ * carried from a signed-out browser into a later account session.
+ */
+export function readAuthPendingRecentTitles(): CatalogTitle[] {
+  try {
+    const raw = localStorage.getItem(AUTH_PENDING_RECENT_KEY)
+    const value: unknown = raw ? JSON.parse(raw) : []
+    return Array.isArray(value) ? value.filter(isCatalogTitle).slice(0, 50) : []
+  } catch {
+    return []
+  }
+}
+
+export function queueAuthPendingRecentTitle(title: CatalogTitle) {
+  const titles = readAuthPendingRecentTitles()
+  const next = [title, ...titles.filter((item) => item.id !== title.id)].slice(0, 50)
+  try {
+    localStorage.setItem(AUTH_PENDING_RECENT_KEY, JSON.stringify(next))
+  } catch {
+    // The title can still be kept in the in-memory personal-list store.
+  }
+  return next
+}
+
+export function clearAuthPendingRecentTitles() {
+  try {
+    localStorage.removeItem(AUTH_PENDING_RECENT_KEY)
+  } catch {
+    // A later successful auth initialization will attempt cleanup again.
+  }
 }
 
 /** Read the title details needed to render this account's recent shelf offline. */
