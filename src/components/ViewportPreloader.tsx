@@ -1,6 +1,4 @@
 import { useEffect, useState } from 'react'
-import { useSectionCopy } from '../lib/siteStorage'
-
 const RESOURCE_TIMEOUT_MS = 9000
 const TOTAL_TIMEOUT_MS = 15000
 const FADE_OUT_MS = 760
@@ -126,8 +124,6 @@ async function waitForViewport() {
 }
 
 export default function ViewportPreloader({ mode }: { mode: 'dark' | 'light' }) {
-  const copy = useSectionCopy('loading')
-  const loadingMessage = copy.title.trim() || 'Loading your experience'
   const [visible, setVisible] = useState(true)
   const [leaving, setLeaving] = useState(false)
 
@@ -164,7 +160,7 @@ export default function ViewportPreloader({ mode }: { mode: 'dark' | 'light' }) 
   if (!visible) return null
 
   return (
-    <div className={`viewport-preloader mode-${mode}${leaving ? ' is-leaving' : ''}`} role="status" aria-live="polite" aria-label={loadingMessage}>
+    <div className={`viewport-preloader mode-${mode}${leaving ? ' is-leaving' : ''}`} role="status" aria-live="polite" aria-label="Loading Glacier">
       <div className="viewport-preloader-content">
         <div className="viewport-preloader-symbol">
           <span className="viewport-preloader-mark" aria-hidden="true">
@@ -175,7 +171,6 @@ export default function ViewportPreloader({ mode }: { mode: 'dark' | 'light' }) 
           </span>
           <span className="viewport-preloader-spinner" aria-hidden="true" />
         </div>
-        <span className="viewport-preloader-label">{loadingMessage}</span>
       </div>
     </div>
   )
