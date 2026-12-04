@@ -149,7 +149,7 @@ export default function AdminPage() {
       setDownloadLinks(linksByTitle)
       setDownloadTitleId((current) => loadedTitles.some((item) => item.id === current) ? current : '')
       const hiddenExtras: Record<string, string[]> = {
-        myMovies: ['visitorButtonText', 'accountBadge', 'panelTitle', 'panelDescription', 'favoriteTitle', 'favoriteDescription', 'recentTitle', 'recentDescription', 'footnote', 'memberButtonText'],
+        myMovies: ['visitorButtonText', 'accountBadge', 'panelTitle', 'panelDescription', 'favoriteTitle', 'favoriteDescription', 'recentTitle', 'recentDescription', 'footnote', 'memberButtonText', 'favoritesLinkText'],
         categories: ['allFilterLabel', 'moviesFilterLabel', 'seriesFilterLabel', 'allHeading', 'moviesHeading', 'seriesHeading', 'searchPlaceholder', 'resultSingular', 'resultPlural', 'emptyMessage'],
       }
       const nextCopy = { ...defaultCopy }
@@ -461,7 +461,6 @@ export default function AdminPage() {
                 ['favoritesEyebrow', 'Favorites eyebrow'],
                 ['recentHeading', 'Recently watched heading'],
                 ['favoritesHeading', 'Favorites heading'],
-                ['favoritesLinkText', 'Favorites link text'],
                 ['emptyRecentMessage', 'Empty recently watched message'],
                 ['emptyFavoritesMessage', 'Empty favorites message'],
               ] as const).map(([field, label]) => <label key={field} className="admin-label">{label}<textarea rows={field.includes('Message') ? 2 : 1} value={copy.myMovies?.extras?.[field] ?? ''} onChange={(e) => updateCopyExtra('myMovies', field, e.target.value)} className="admin-field" /></label>)}
