@@ -422,6 +422,13 @@ export default function AdminPage() {
         </div>}</section>}
         {tab === 'content' && <section className="mt-7 space-y-7">
           <div className="admin-panel">
+            <h2 className="font-serif text-2xl text-[var(--text)]">Loading screen</h2>
+            <p className="mt-2 text-sm text-[var(--muted)]">Customize the message displayed beneath the loading animation.</p>
+            <div className="mt-5">
+              <label className="admin-label">Loading message<input value={copy.loading?.title ?? ''} onChange={(e) => updateCopyField('loading', 'title', e.target.value)} className="admin-field" placeholder="Loading Glacier" /></label>
+            </div>
+          </div>
+          <div className="admin-panel">
             <h2 className="font-serif text-2xl text-[var(--text)]">Home hero</h2>
             <p className="mt-2 text-sm text-[var(--muted)]">Edit the hero headline, description, button and closing line.</p>
             <div className="mt-5 grid gap-4 md:grid-cols-2">
@@ -448,8 +455,9 @@ export default function AdminPage() {
               <label className="admin-label">Section title<input value={copy.myMovies?.title ?? ''} onChange={(e) => updateCopyField('myMovies', 'title', e.target.value)} className="admin-field" /></label>
               <label className="admin-label md:col-span-2">Visitor description<textarea rows={3} value={copy.myMovies?.description ?? ''} onChange={(e) => updateCopyField('myMovies', 'description', e.target.value)} className="admin-field" /></label>
               <label className="admin-label md:col-span-2">Signed-in description<textarea rows={2} value={copy.myMovies?.supportingText ?? ''} onChange={(e) => updateCopyField('myMovies', 'supportingText', e.target.value)} className="admin-field" /></label>
-              <label className="admin-label">Sign-in button text<input value={copy.myMovies?.buttonText ?? ''} onChange={(e) => updateCopyField('myMovies', 'buttonText', e.target.value)} className="admin-field" /></label>
               {([
+                ['visitorButtonText', 'Visitor button text'],
+                ['memberButtonText', 'Signed-in button text'],
                 ['accountBadge', 'Account badge'],
                 ['panelTitle', 'Sign-in panel title'],
                 ['panelDescription', 'Sign-in panel description'],
