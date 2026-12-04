@@ -1,6 +1,7 @@
+import type { ReactNode } from 'react'
 import LegalPageLayout from './LegalPageLayout'
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
       <h2 className="font-serif text-2xl text-[var(--text)]">{title}</h2>
