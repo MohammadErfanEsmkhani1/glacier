@@ -4,7 +4,7 @@ import SectionHeading from './SectionHeading'
 import { getTitleUrl, useCatalog } from '../lib/catalog'
 import { useFavorites } from '../lib/favorites'
 import { supabase } from '../lib/supabase'
-import { readPersonalIds, writePersonalIds } from '../lib/personalCache'
+import { clearPendingPersonalChange, readPendingPersonalChanges, readPersonalIds, writePersonalIds } from '../lib/personalCache'
 import { useSectionCopy, useSiteBranding } from '../lib/siteStorage'
 
 export default function Visit() {
@@ -23,30 +23,59 @@ export default function Visit() {
     }
     const client = supabase
     let active = true
-    const cached = readPersonalIds('recent', userId).slice(0, 5)
-    setRecentIds(cached)
-    setHistoryLoading(cached.length === 0)
+    const readVisibleRecent = () => {
+      const cachedIds = readPersonalIds('recent', userId)
+      const pending = readPendingPersonalChanges('recent', userId)
+        .sort((a, b) => a.updatedAt - b.updatedAt)
+      const visibleIds = pending.reduce((ids, change) => {
+        if (!change.present) return ids.filter((id) => id !== change.titleId)
+        return [change.titleId, ...ids.filter((id) => id !== change.titleId)]
+      }, cachedIds)
+      return { visibleIds, pending }
+    }
 
-    const refreshRecent = async (syncCache = false) => {
-      if (syncCache) {
-        setRecentIds(readPersonalIds('recent', userId).slice(0, 5))
-      }
+    const initial = readVisibleRecent()
+    setRecentIds(initial.visibleIds.slice(0, 5))
+    setHistoryLoading(initial.visibleIds.length === 0)
+
+    const refreshRecent = async () => {
+      // Render cached/pending changes first; never wait for the network to
+      // show a title the viewer just opened.
+      const { visibleIds, pending } = readVisibleRecent()
+      setRecentIds(visibleIds.slice(0, 5))
+
+      await Promise.all(pending.map(async (change) => {
+        const watchedAt = new Date(change.updatedAt).toISOString()
+        const { error } = change.present
+          ? await client.from('user_recently_watched').upsert(
+              { user_id: userId, title_id: change.titleId, watched_at: watchedAt },
+              { onConflict: 'user_id,title_id' },
+            )
+          : await client.from('user_recently_watched').delete().eq('user_id', userId).eq('title_id', change.titleId)
+        if (!error) clearPendingPersonalChange('recent', userId, change.titleId, change.updatedAt)
+      }))
+
       const { data, error } = await client.from('user_recently_watched')
         .select('title_id').eq('user_id', userId)
         .order('watched_at', { ascending: false }).limit(5)
       if (!active) return
       if (error) { setHistoryLoading(false); return }
-      const ids = (data ?? []).map((row) => row.title_id)
-      setRecentIds(ids)
-      writePersonalIds('recent', userId, ids)
+      const serverIds = (data ?? []).map((row) => row.title_id)
+      const { visibleIds: latestIds } = readVisibleRecent()
+      const unresolved = readPendingPersonalChanges('recent', userId)
+      const mergedIds = unresolved.length ? latestIds : serverIds
+      setRecentIds(mergedIds.slice(0, 5))
+      writePersonalIds('recent', userId, mergedIds)
       setHistoryLoading(false)
     }
 
     void refreshRecent()
     const refreshOnReturn = () => {
-      if (document.visibilityState === 'visible') void refreshRecent(true)
+      const { visibleIds } = readVisibleRecent()
+      setRecentIds(visibleIds.slice(0, 5))
+      if (document.visibilityState === 'visible') void refreshRecent()
     }
-    const refreshAfterWatch = () => { void refreshRecent(true) }
+    const refreshAfterWatch = () => { void refreshRecent() }
     window.addEventListener('pageshow', refreshOnReturn)
     window.addEventListener('focus', refreshOnReturn)
     window.addEventListener('popstate', refreshOnReturn)
