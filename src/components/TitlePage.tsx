@@ -136,11 +136,14 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
   // This avoids losing the local update when the title query wins the race
   // against the initial Supabase auth-session check.
   useEffect(() => {
-    if (!title || !userId) return
-    const key = userId + ':' + title.id
+    if (!title) return
+    const key = (userId ?? 'auth-pending') + ':' + title.id
     if (lastRecordedRecentKey.current === key) return
-    lastRecordedRecentKey.current = key
-    recordRecentlyWatched(title, userId)
+
+    // Also register the title while auth is still resolving. The shared store
+    // will temporarily queue it locally and attach it to the account on auth.
+    const recorded = recordRecentlyWatched(title, userId)
+    if (recorded) lastRecordedRecentKey.current = userId + ':' + title.id
   }, [title, userId])
 
   const availableSubbedQualities = downloadQualities.filter((quality) => Boolean(downloadLinks.subbed?.[quality.value]))
