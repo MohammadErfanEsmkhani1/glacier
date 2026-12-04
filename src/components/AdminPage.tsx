@@ -148,17 +148,26 @@ export default function AdminPage() {
       }
       setDownloadLinks(linksByTitle)
       setDownloadTitleId((current) => loadedTitles.some((item) => item.id === current) ? current : '')
+      const hiddenExtras: Record<string, string[]> = {
+        myMovies: ['visitorButtonText', 'accountBadge', 'panelTitle', 'panelDescription', 'favoriteTitle', 'favoriteDescription', 'recentTitle', 'recentDescription', 'footnote', 'memberButtonText'],
+        categories: ['allFilterLabel', 'moviesFilterLabel', 'seriesFilterLabel', 'allHeading', 'moviesHeading', 'seriesHeading', 'searchPlaceholder', 'resultSingular', 'resultPlural', 'emptyMessage'],
+      }
       const nextCopy = { ...defaultCopy }
       for (const item of sectionResult.data ?? []) {
+        if (item.section_key === 'loading') continue
         const fallback = defaultCopy[item.section_key] ?? { title: '', description: '' }
+        const extras = Object.fromEntries(
+          Object.entries({ ...(fallback.extras ?? {}), ...((item.extra_copy ?? {}) as Record<string, string>) })
+            .filter(([field]) => !hiddenExtras[item.section_key]?.includes(field))
+        )
         nextCopy[item.section_key] = {
           ...fallback,
           title: item.title ?? fallback.title,
-          description: item.description ?? fallback.description,
+          description: item.section_key === 'myMovies' ? fallback.description : item.description ?? fallback.description,
           eyebrow: item.eyebrow || fallback.eyebrow || '',
-          buttonText: item.button_text || fallback.buttonText || '',
+          buttonText: item.section_key === 'myMovies' ? '' : item.button_text || fallback.buttonText || '',
           supportingText: item.supporting_text || fallback.supportingText || '',
-          extras: { ...(fallback.extras ?? {}), ...((item.extra_copy ?? {}) as Record<string, string>) },
+          extras,
         }
       }
       setCopy(nextCopy)
@@ -422,13 +431,6 @@ export default function AdminPage() {
         </div>}</section>}
         {tab === 'content' && <section className="mt-7 space-y-7">
           <div className="admin-panel">
-            <h2 className="font-serif text-2xl text-[var(--text)]">Loading screen</h2>
-            <p className="mt-2 text-sm text-[var(--muted)]">Customize the message displayed beneath the loading animation.</p>
-            <div className="mt-5">
-              <label className="admin-label">Loading message<input value={copy.loading?.title ?? ''} onChange={(e) => updateCopyField('loading', 'title', e.target.value)} className="admin-field" placeholder="Loading Glacier" /></label>
-            </div>
-          </div>
-          <div className="admin-panel">
             <h2 className="font-serif text-2xl text-[var(--text)]">Home hero</h2>
             <p className="mt-2 text-sm text-[var(--muted)]">Edit the hero headline, description, button and closing line.</p>
             <div className="mt-5 grid gap-4 md:grid-cols-2">
@@ -449,23 +451,12 @@ export default function AdminPage() {
           </div>
           <div className="admin-panel">
             <h2 className="font-serif text-2xl text-[var(--text)]">My movies</h2>
-            <p className="mt-2 text-sm text-[var(--muted)]">The section, sign-in card, recently watched shelf and favorites shelf are all editable.</p>
+            <p className="mt-2 text-sm text-[var(--muted)]">Edit the section heading and signed-in shelves. The visitor card stays fixed.</p>
             <div className="mt-5 grid gap-4 md:grid-cols-2">
               <label className="admin-label">Eyebrow<input value={copy.myMovies?.eyebrow ?? ''} onChange={(e) => updateCopyField('myMovies', 'eyebrow', e.target.value)} className="admin-field" /></label>
               <label className="admin-label">Section title<input value={copy.myMovies?.title ?? ''} onChange={(e) => updateCopyField('myMovies', 'title', e.target.value)} className="admin-field" /></label>
-              <label className="admin-label md:col-span-2">Visitor description<textarea rows={3} value={copy.myMovies?.description ?? ''} onChange={(e) => updateCopyField('myMovies', 'description', e.target.value)} className="admin-field" /></label>
               <label className="admin-label md:col-span-2">Signed-in description<textarea rows={2} value={copy.myMovies?.supportingText ?? ''} onChange={(e) => updateCopyField('myMovies', 'supportingText', e.target.value)} className="admin-field" /></label>
               {([
-                ['visitorButtonText', 'Visitor button text'],
-                ['memberButtonText', 'Signed-in button text'],
-                ['accountBadge', 'Account badge'],
-                ['panelTitle', 'Sign-in panel title'],
-                ['panelDescription', 'Sign-in panel description'],
-                ['favoriteTitle', 'Favorites card title'],
-                ['favoriteDescription', 'Favorites card description'],
-                ['recentTitle', 'Recently viewed card title'],
-                ['recentDescription', 'Recently viewed card description'],
-                ['footnote', 'Panel footnote'],
                 ['recentEyebrow', 'Recently watched eyebrow'],
                 ['favoritesEyebrow', 'Favorites eyebrow'],
                 ['recentHeading', 'Recently watched heading'],
@@ -473,7 +464,7 @@ export default function AdminPage() {
                 ['favoritesLinkText', 'Favorites link text'],
                 ['emptyRecentMessage', 'Empty recently watched message'],
                 ['emptyFavoritesMessage', 'Empty favorites message'],
-              ] as const).map(([field, label]) => <label key={field} className="admin-label">{label}<textarea rows={field.includes('Description') || field.includes('Message') ? 2 : 1} value={copy.myMovies?.extras?.[field] ?? (field === 'visitorButtonText' ? copy.myMovies?.buttonText ?? 'Sign in / Create account' : field === 'memberButtonText' ? 'Open your account' : '')} onChange={(e) => updateCopyExtra('myMovies', field, e.target.value)} className="admin-field" /></label>)}
+              ] as const).map(([field, label]) => <label key={field} className="admin-label">{label}<textarea rows={field.includes('Message') ? 2 : 1} value={copy.myMovies?.extras?.[field] ?? ''} onChange={(e) => updateCopyExtra('myMovies', field, e.target.value)} className="admin-field" /></label>)}
             </div>
           </div>
           <div className="admin-panel">
@@ -508,23 +499,11 @@ export default function AdminPage() {
           </div>
           <div className="admin-panel">
             <h2 className="font-serif text-2xl text-[var(--text)]">Categories page</h2>
-            <p className="mt-2 text-sm text-[var(--muted)]">Customize the page headline, filters, search prompt, result labels and empty state.</p>
+            <p className="mt-2 text-sm text-[var(--muted)]">Customize the page headline and introduction. Filtering, search and result labels stay fixed.</p>
             <div className="mt-5 grid gap-4 md:grid-cols-2">
               <label className="admin-label">Eyebrow<input value={copy.categories?.eyebrow ?? ''} onChange={(e) => updateCopyField('categories', 'eyebrow', e.target.value)} className="admin-field" /></label>
               <label className="admin-label">Page title<input value={copy.categories?.title ?? ''} onChange={(e) => updateCopyField('categories', 'title', e.target.value)} className="admin-field" /></label>
               <label className="admin-label md:col-span-2">Page description<textarea rows={3} value={copy.categories?.description ?? ''} onChange={(e) => updateCopyField('categories', 'description', e.target.value)} className="admin-field" /></label>
-              {([
-                ['allFilterLabel', 'All filter label'],
-                ['moviesFilterLabel', 'Movies filter label'],
-                ['seriesFilterLabel', 'Series filter label'],
-                ['allHeading', 'All results heading'],
-                ['moviesHeading', 'Movies results heading'],
-                ['seriesHeading', 'Series results heading'],
-                ['searchPlaceholder', 'Search placeholder'],
-                ['resultSingular', 'Singular result label'],
-                ['resultPlural', 'Plural result label'],
-                ['emptyMessage', 'No results message'],
-              ] as const).map(([field, label]) => <label key={field} className="admin-label">{label}<textarea rows={field === 'emptyMessage' ? 2 : 1} value={copy.categories?.extras?.[field] ?? ''} onChange={(e) => updateCopyExtra('categories', field, e.target.value)} className="admin-field" /></label>)}
             </div>
           </div>
           <div className="admin-panel">
