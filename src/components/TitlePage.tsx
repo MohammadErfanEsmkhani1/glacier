@@ -91,21 +91,26 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
 
       // Record this visit before revealing the title page, so browser-back
       // cannot return to Home before the recently-watched save has completed.
-      const { data: authData } = await supabase.auth.getUser()
-      if (!active) return
-      const viewerId = authData.user?.id
-      if (viewerId) {
-        const { error: historyError } = await supabase.from('user_recently_watched').upsert(
-          { user_id: viewerId, title_id: item.id, watched_at: new Date().toISOString() },
-          { onConflict: 'user_id,title_id' },
-        )
+      try {
+        const { data: authData, error: authError } = await supabase.auth.getUser()
         if (!active) return
-        if (historyError) console.error('Could not update recently watched history:', historyError.message)
-        else {
-          const recentIds = readPersonalIds('recent', viewerId).filter((id) => id !== item.id)
-          writePersonalIds('recent', viewerId, [item.id, ...recentIds].slice(0, 50))
-          window.dispatchEvent(new Event('glacier:recently-watched-updated'))
+        if (authError) console.error('Could not check the viewer for recent history:', authError.message)
+        const viewerId = authData.user?.id
+        if (viewerId) {
+          const { error: historyError } = await supabase.from('user_recently_watched').upsert(
+            { user_id: viewerId, title_id: item.id, watched_at: new Date().toISOString() },
+            { onConflict: 'user_id,title_id' },
+          )
+          if (!active) return
+          if (historyError) console.error('Could not update recently watched history:', historyError.message)
+          else {
+            const recentIds = readPersonalIds('recent', viewerId).filter((id) => id !== item.id)
+            writePersonalIds('recent', viewerId, [item.id, ...recentIds].slice(0, 50))
+            window.dispatchEvent(new Event('glacier:recently-watched-updated'))
+          }
         }
+      } catch (historyError) {
+        console.error('Could not update recently watched history:', historyError)
       }
 
       const { data: linkRows, error: linkError } = await supabase.from('title_download_links').select('version,quality,url').eq('title_id', item.id)
