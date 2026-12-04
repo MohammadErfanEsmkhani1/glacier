@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { getTitleUrl, type CatalogKind, type CatalogTitle } from '../lib/catalog'
 import { getPosterImageSrcSet, getPosterImageUrl } from '../lib/imagekit'
 import { readPersonalIds, writePersonalIds } from '../lib/personalCache'
+import { useSiteBranding } from '../lib/siteStorage'
 
 type TitlePageProps = { titleId?: string; titleSlug?: string }
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
@@ -35,6 +36,7 @@ function getSafeReturnPath() {
 }
 
 export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
+  const branding = useSiteBranding()
   const { userId, favoriteIds, toggleFavorite, loading: favoritesLoading } = useFavorites()
   const [title, setTitle] = useState<CatalogTitle | null>(null)
   const [loading, setLoading] = useState(true)
@@ -47,7 +49,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
     let active = true
     const loadTitle = async () => {
       if (!supabase) {
-        if (active) { setLoadError('The Glacier catalogue is not connected.'); setLoading(false) }
+        if (active) { setLoadError('The ${branding.name} catalogue is not connected.'); setLoading(false) }
         return
       }
       const titleQuery = supabase.from('titles')
@@ -115,9 +117,9 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
       if (window.location.pathname + window.location.search !== canonicalUrl) {
         window.history.replaceState(window.history.state, '', canonicalUrl)
       }
-      document.title = item.title + ' — Glacier'
+      document.title = item.title + ' — ' + branding.name
       const descriptionMeta = document.querySelector<HTMLMetaElement>('meta[name="description"]')
-      if (descriptionMeta) descriptionMeta.content = item.short_description || 'Discover ' + item.title + ' on Glacier.'
+      if (descriptionMeta) descriptionMeta.content = item.short_description || 'Discover ' + item.title + ' on ' + branding.name + '.'
 
       const { data: authData } = await supabase.auth.getUser()
       const viewerId = authData.user?.id
@@ -225,7 +227,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                 {title.poster_url ? <img src={getPosterImageUrl(title.poster_url, 360)} srcSet={getPosterImageSrcSet(title.poster_url)} sizes="184px" alt={'Poster for ' + title.title} className="aspect-[2/3] w-full rounded-xl border border-[var(--line)] object-cover shadow-2xl" /> : <div className="catalogue-artwork home-artwork artwork-0 aspect-[2/3] w-full rounded-xl"><span className="rounded-full border border-white/25 bg-black/20 px-3 py-1 text-[10px] uppercase tracking-[0.16em] text-white">{title.kind}</span></div>}
               </div>
               <div className="flex flex-col justify-center py-1 md:min-h-[276px]">
-                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{title.kind === 'movie' ? 'Movie' : 'Series'} · Glacier catalogue</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{title.kind === 'movie' ? 'Movie' : 'Series'} · {branding.name} catalogue</p>
                 <h1 className="mt-5 font-serif text-4xl leading-tight text-[var(--text)] sm:text-5xl">{title.title}</h1>
                 <p className="mt-5 text-sm text-[var(--muted)]">{title.year}{title.genre ? ' · ' + title.genre : ''}</p>
                 {userId ? (
