@@ -84,19 +84,6 @@ function App() {
   useEffect(() => installScrollRestoration(), [])
 
   useEffect(() => {
-    // Browsers may restore Home from the back-forward cache with its old
-    // React state intact. Reload that restored Home document so personal
-    // shelves are rebuilt from the latest Supabase data.
-    const refreshRestoredHome = (event: PageTransitionEvent) => {
-      if (event.persisted && window.location.pathname === '/') {
-        window.location.reload()
-      }
-    }
-    window.addEventListener('pageshow', refreshRestoredHome)
-    return () => window.removeEventListener('pageshow', refreshRestoredHome)
-  }, [])
-
-  useEffect(() => {
     const isKnownPath = path === '/' || specialPaths.includes(path) || /^\/title\/[^/]+$/i.test(path)
     if (isKnownPath) return
 
