@@ -44,7 +44,6 @@ const pendingWrites = new Map<string, Promise<void>>()
 
 let snapshot = EMPTY_SNAPSHOT
 let started = false
-let authEventReceived = false
 let realtimeChannel: RealtimeChannel | null = null
 let localChannel: BroadcastChannel | null = null
 let lastResumeSync = 0
@@ -461,7 +460,12 @@ function startPersonalLists() {
 }
 
 function activateUser(userId: string | null) {
-  if (snapshot.userId === userId) return
+  if (snapshot.userId === userId) {
+    if (!userId && (snapshot.loadingFavorites || snapshot.loadingRecent)) {
+      publishSnapshot({ loadingFavorites: false, loadingRecent: false })
+    }
+    return
+  }
 
   revisions.favorites += 1
   revisions.recent += 1
@@ -543,9 +547,23 @@ export function togglePersonalFavorite(titleId: string): Promise<boolean> {
   return Promise.resolve(true)
 }
 
-export function recordRecentlyWatched(titleId: string) {
-  const userId = snapshot.userId
-  if (!supabase || !userId) return
+export async function recordRecentlyWatched(titleId: string) {
+  if (!supabase) return
+
+  // The title page may resolve before the shared auth listener on a cold load.
+  // Resolve the already-persisted session in parallel without blocking rendering.
+  let userId = snapshot.userId
+  if (!userId) {
+    try {
+      const { data } = await supabase.auth.getSession()
+      userId = data.session?.user.id ?? null
+      if (userId) activateUser(userId)
+    } catch (error) {
+      console.error('Could not resolve the viewer for recently watched history:', error)
+      return
+    }
+  }
+  if (!userId || snapshot.userId !== userId) return
 
   const before = [...snapshot.recentIds]
   const updatedAt = createChangeVersion('recent', userId, titleId)
