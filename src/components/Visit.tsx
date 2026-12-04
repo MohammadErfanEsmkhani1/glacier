@@ -45,14 +45,18 @@ export default function Visit() {
       setRecentIds(visibleIds.slice(0, 5))
 
       await Promise.all(pending.map(async (change) => {
-        const watchedAt = new Date(change.updatedAt).toISOString()
-        const { error } = change.present
-          ? await client.from('user_recently_watched').upsert(
-              { user_id: userId, title_id: change.titleId, watched_at: watchedAt },
-              { onConflict: 'user_id,title_id' },
-            )
-          : await client.from('user_recently_watched').delete().eq('user_id', userId).eq('title_id', change.titleId)
-        if (!error) clearPendingPersonalChange('recent', userId, change.titleId, change.updatedAt)
+        try {
+          const watchedAt = new Date(change.updatedAt).toISOString()
+          const { error } = change.present
+            ? await client.from('user_recently_watched').upsert(
+                { user_id: userId, title_id: change.titleId, watched_at: watchedAt },
+                { onConflict: 'user_id,title_id' },
+              )
+            : await client.from('user_recently_watched').delete().eq('user_id', userId).eq('title_id', change.titleId)
+          if (!error) clearPendingPersonalChange('recent', userId, change.titleId, change.updatedAt)
+        } catch (syncError) {
+          console.error('Could not sync a pending recent-watch update:', syncError)
+        }
       }))
 
       const { data, error } = await client.from('user_recently_watched')
