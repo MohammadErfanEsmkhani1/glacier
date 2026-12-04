@@ -6,13 +6,13 @@ type FavoriteChange = { userId: string; titleId: string; saved: boolean }
 const FAVORITES_EVENT = 'glacier:favorites-updated'
 
 function fetchFavorites(id: string) {
-  return supabase!.from('user_favorites').select('title_id').eq('user_id', id)
+  return supabase!.from('user_favorites').select('title_id').eq('user_id', id).order('created_at', { ascending: false })
 }
 
 let favoritesRequest: { userId: string; promise: ReturnType<typeof fetchFavorites> } | null = null
 
 function applyFavoriteChange(current: string[], change: FavoriteChange) {
-  if (change.saved) return current.includes(change.titleId) ? current : [...current, change.titleId]
+  if (change.saved) return current.includes(change.titleId) ? current : [change.titleId, ...current]
   return current.filter((id) => id !== change.titleId)
 }
 
