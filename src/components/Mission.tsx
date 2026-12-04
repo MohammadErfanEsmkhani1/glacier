@@ -1,35 +1,20 @@
 import { motion } from 'framer-motion'
 import { useSectionCopy } from '../lib/siteStorage'
 
-const principles = [
-  {
-    number: '01',
-    title: 'Every story starts somewhere',
-    short: 'A feeling, a question, a world you haven’t visited yet.',
-    detail: 'Sometimes you know exactly what you want to watch. Sometimes you just need a little spark. Glacier gives you room to follow either instinct.',
-    accent: '#78d8ce',
-    symbol: '✳',
-  },
-  {
-    number: '02',
-    title: 'There’s always more to discover',
-    short: 'Find films and series that stay with you.',
-    detail: 'Explore beyond the familiar, move between genres, and let one discovery lead to another. Your next favourite might be one you never expected.',
-    accent: '#f18f80',
-    symbol: '✦',
-  },
-  {
-    number: '03',
-    title: 'Keep the stories that matter',
-    short: 'Build a collection that feels like your own.',
-    detail: 'When a title catches your attention, save it. Your personal favorites shelf keeps the stories you want to return to close at hand.',
-    accent: '#f1bf79',
-    symbol: '♡',
-  },
-]
-
 export default function Mission() {
   const copy = useSectionCopy('about')
+  const card1 = useSectionCopy('aboutCard1')
+  const card2 = useSectionCopy('aboutCard2')
+  const card3 = useSectionCopy('aboutCard3')
+  const principles = [card1, card2, card3].map((item, index) => ({
+    key: index + 1,
+    number: item.extras?.number || `0${index + 1}`,
+    title: item.title,
+    short: item.description,
+    detail: item.extras?.detail || '',
+    accent: item.extras?.accent || ['#78d8ce', '#f18f80', '#f1bf79'][index],
+    symbol: item.extras?.symbol || ['✳', '✦', '♡'][index],
+  }))
 
   return (
     <section id="mission" className="relative isolate flex min-h-[100svh] items-center overflow-hidden border-t border-[var(--line)] px-6 py-24 md:px-10 md:py-28">
@@ -41,23 +26,23 @@ export default function Mission() {
         <motion.div initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.35 }} transition={{ duration: 0.75 }} className="relative mx-auto max-w-4xl text-center">
           <div className="mb-8 flex items-center justify-center gap-3">
             <span className="h-px w-10 bg-[var(--accent)]/60" />
-            <span className="text-[10px] font-semibold uppercase tracking-[0.32em] text-[var(--accent)]">A little about Glacier</span>
+            <span className="text-[10px] font-semibold uppercase tracking-[0.32em] text-[var(--accent)]">{copy.eyebrow || 'A little about Glacier'}</span>
             <span className="h-px w-10 bg-[var(--accent)]/60" />
           </div>
-          <p className="mb-5 font-serif text-sm italic tracking-wide text-[var(--muted)]">Some stories find us at just the right moment.</p>
+          <p className="mb-5 font-serif text-sm italic tracking-wide text-[var(--muted)]">{copy.supportingText || 'Some stories find us at just the right moment.'}</p>
           <h2 className="text-balance font-serif text-4xl font-normal leading-[1.12] text-[var(--text)] md:text-6xl lg:text-7xl">{copy.title}</h2>
           <p className="mx-auto mt-7 max-w-2xl text-sm leading-8 text-[var(--muted)] md:text-base">{copy.description}</p>
-          <p className="mt-7 font-serif text-lg italic text-[var(--accent)] md:text-xl">Stay curious. The next story is waiting.</p>
+          <p className="mt-7 font-serif text-lg italic text-[var(--accent)] md:text-xl">{copy.extras?.closingLine || 'Stay curious. The next story is waiting.'}</p>
         </motion.div>
 
         <div className="mx-auto mt-16 max-w-5xl md:mt-20">
           <div className="mb-5 flex items-center justify-between gap-4">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[var(--muted)]">The Glacier feeling</span>
-            <span className="text-[10px] text-[var(--muted)]">A few things we believe in</span>
+            <span className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[var(--muted)]">{copy.extras?.cardsEyebrow || 'The Glacier feeling'}</span>
+            <span className="text-[10px] text-[var(--muted)]">{copy.extras?.cardsCaption || 'A few things we believe in'}</span>
           </div>
           <div className="grid gap-3 md:grid-cols-3">
             {principles.map((item, index) => (
-              <motion.article key={item.number} initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.2 }} transition={{ duration: 0.5, delay: index * 0.08 }} className="group relative min-h-[300px] overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]/65 p-6 text-left shadow-[0_18px_55px_rgba(0,0,0,.12)] backdrop-blur-sm transition duration-300 hover:-translate-y-1 hover:border-[var(--accent)]/60 md:p-7">
+              <motion.article key={item.key} initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.2 }} transition={{ duration: 0.5, delay: index * 0.08 }} className="group relative min-h-[300px] overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]/65 p-6 text-left shadow-[0_18px_55px_rgba(0,0,0,.12)] backdrop-blur-sm transition duration-300 hover:-translate-y-1 hover:border-[var(--accent)]/60 md:p-7">
                 <span aria-hidden="true" className="pointer-events-none absolute -right-3 -top-8 font-serif text-8xl opacity-[0.07] transition-transform duration-500 group-hover:scale-110" style={{ color: item.accent }}>{item.symbol}</span>
                 <div className="relative flex items-center justify-between">
                   <span className="text-[10px] font-semibold tracking-[0.2em]" style={{ color: item.accent }}>{item.number} / 03</span>
