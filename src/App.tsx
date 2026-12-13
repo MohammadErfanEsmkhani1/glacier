@@ -6,6 +6,7 @@ import ViewportPreloader from './components/ViewportPreloader'
 import { applyPalette, defaultSeo, getPalette, readAllSeo } from './lib/siteStorage'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { installScrollRestoration } from './lib/scrollRestoration'
+import { refreshPersonalLists } from './lib/personalLists'
 import './index.css'
 
 const Navbar = lazy(() => import('./components/Navbar'))
@@ -79,9 +80,38 @@ function AdminRoute() {
 function App() {
   const [path, setPath] = useState(window.location.pathname)
   const [paletteReady, setPaletteReady] = useState(false)
+  const [visitReloadKey, setVisitReloadKey] = useState(0)
   const [mode, setMode] = useState<Mode>(() => localStorage.getItem('glacier-mode') === 'light' ? 'light' : 'dark')
 
   useEffect(() => installScrollRestoration(), [])
+
+  useEffect(() => {
+    type HistoryReloadWindow = Window & {
+      __glacierVisitReloadPending?: boolean
+    }
+    const browserWindow = window as HistoryReloadWindow
+
+    const reloadVisitSection = () => {
+      browserWindow.__glacierVisitReloadPending = false
+      if (window.location.pathname !== '/') return
+
+      // Refresh both lists from the existing shared store, then remount only Visit.
+      // refreshPersonalLists publishes the small in-section refresh indicator.
+      void refreshPersonalLists()
+      setVisitReloadKey((current) => current + 1)
+    }
+
+    window.addEventListener('glacier:history-refresh', reloadVisitSection)
+
+    // pageshow can run before React mounts or before this effect subscribes.
+    if (browserWindow.__glacierVisitReloadPending) {
+      reloadVisitSection()
+    }
+
+    return () => {
+      window.removeEventListener('glacier:history-refresh', reloadVisitSection)
+    }
+  }, [])
 
   useEffect(() => {
     const isKnownPath = path === '/' || specialPaths.includes(path) || /^\/title\/[^/]+$/i.test(path)
@@ -174,7 +204,7 @@ function App() {
       {path === '/terms-of-service' && <Suspense fallback={<RouteLoadingFallback />}><TermsOfServicePage /></Suspense>}
       {isTitlePage && (titleId || titleSlug) && <Suspense fallback={<RouteLoadingFallback />}><TitlePage titleId={titleId ?? undefined} titleSlug={titleSlug} /></Suspense>}
       {isTitlePage && !titleId && !titleSlug && <main className="flex min-h-screen items-center justify-center px-6 pt-32 text-center"><div><h1 className="font-serif text-4xl text-[var(--text)]">Title link unavailable</h1><p className="mt-4 text-sm text-[var(--muted)]">This link does not contain a valid title slug.</p><a href="/categories" className="mt-6 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">Browse the catalogue</a></div></main>}
-      {!isSpecialPage && <Suspense fallback={<RouteLoadingFallback />}><HomePage /></Suspense>}
+      {!isSpecialPage && <Suspense fallback={<RouteLoadingFallback />}><HomePage visitReloadKey={visitReloadKey} /></Suspense>}
       <SiteFooter />
       <ViewportPreloader mode={mode} />
     </div>
