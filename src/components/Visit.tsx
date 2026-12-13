@@ -13,6 +13,7 @@ export default function Visit() {
     recentIds,
     recentTitles: personalRecentTitles,
     recentLoading: historyLoading,
+    refreshing: listsRefreshing,
   } = useFavorites()
   const copy = useSectionCopy('myMovies')
   const branding = useSiteBranding()
@@ -95,6 +96,12 @@ export default function Visit() {
         ) : (
           <>
             <SectionHeading eyebrow={copy.eyebrow || 'Your personal space'} title={copy.title || 'My movies'} intro={copy.supportingText || 'Your latest watches and the five titles you most recently saved.'} />
+            {listsRefreshing && (
+              <div className="mt-4 flex items-center justify-center gap-2 text-xs text-[var(--muted)]" role="status" aria-live="polite">
+                <span aria-hidden="true" className="h-3 w-3 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
+                Updating favorites and watch history…
+              </div>
+            )}
             <section aria-labelledby="recently-watched-heading" className="mt-14">
               <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--accent)]">{copy.extras?.recentEyebrow || 'Pick up where you left off'}</p><h3 id="recently-watched-heading" className="mt-2 font-serif text-3xl text-[var(--text)]">{copy.extras?.recentHeading || 'Recently watched'}</h3></div>
               <div className="rounded-3xl border border-[var(--line)] bg-[var(--surface)]/60 p-5 sm:p-8">

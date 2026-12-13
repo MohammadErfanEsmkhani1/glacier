@@ -10,6 +10,7 @@ export function useFavorites() {
     recentTitles: personalLists.recentTitles,
     loading: personalLists.loadingFavorites,
     recentLoading: personalLists.loadingRecent,
+    refreshing: personalLists.refreshing,
     error: personalLists.error,
     toggleFavorite: togglePersonalFavorite,
     refresh: refreshPersonalLists,

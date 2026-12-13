@@ -24,6 +24,7 @@ type PersonalListsSnapshot = {
   recentTitles: CatalogTitle[]
   loadingFavorites: boolean
   loadingRecent: boolean
+  refreshing: boolean
   error: string
 }
 
@@ -42,6 +43,7 @@ const EMPTY_SNAPSHOT: PersonalListsSnapshot = {
   recentTitles: [],
   loadingFavorites: true,
   loadingRecent: true,
+  refreshing: false,
   error: '',
 }
 
@@ -497,29 +499,33 @@ function startPersonalLists() {
 
   const handleResume = (force = false) => {
     if (!force && document.visibilityState !== 'visible') return
+    // Prevent duplicate pageshow/focus/visibility events from invalidating an
+    // in-flight server read by hydrating the same cache a second time.
+    if (resumeRequest) return
 
-    // Always publish the latest local cache first. Do not throttle this step:
-    // a page restored from browser history may have an older in-memory snapshot
-    // even though another page has already written the user's latest changes.
     const currentUserId = snapshot.userId
+    const now = Date.now()
+    if (currentUserId && now - lastResumeSync < 1500) {
+      hydrateFromCache(currentUserId)
+      replayPendingChanges(currentUserId)
+      return
+    }
+    lastResumeSync = now
+
     if (currentUserId) {
+      // Keep the existing shelf contents visible while both lists synchronize.
+      publishSnapshot({ refreshing: true })
       hydrateFromCache(currentUserId)
       replayPendingChanges(currentUserId)
     }
 
-    // A suspended page can resume before its original auth lookup completed.
-    // Re-check the persisted session instead of silently skipping the refresh.
-    if (resumeRequest) return
-    const now = Date.now()
-    if (currentUserId && now - lastResumeSync < 1500) return
-    lastResumeSync = now
-
+    // Re-check the persisted session after history restoration.
     resumeRequest = client.auth.getSession()
-      .then(({ data, error }) => {
+      .then(async ({ data, error }) => {
         if (error) {
           if (currentUserId && snapshot.userId === currentUserId) {
             replayPendingChanges(currentUserId)
-            void syncPersonalLists(currentUserId)
+            await syncPersonalLists(currentUserId)
           }
           return
         }
@@ -530,18 +536,19 @@ function startPersonalLists() {
 
         hydrateFromCache(resumedUserId)
         replayPendingChanges(resumedUserId)
-        void syncPersonalLists(resumedUserId)
+        await syncPersonalLists(resumedUserId)
       })
-      .catch((error: unknown) => {
+      .catch(async (error: unknown) => {
         const activeUserId = snapshot.userId
         if (activeUserId) {
           replayPendingChanges(activeUserId)
-          void syncPersonalLists(activeUserId)
+          await syncPersonalLists(activeUserId)
         }
         console.warn('Glacier could not refresh personal lists after returning to the page:', error)
       })
       .finally(() => {
         resumeRequest = null
+        publishSnapshot({ refreshing: false })
       })
   }
 
@@ -565,11 +572,9 @@ function startPersonalLists() {
   const handleHistoryResume = () => handleResume(true)
   const handleVisibleResume = () => handleResume()
 
-  // History restoration can fire before visibility changes to "visible".
-  // Force the refresh for these navigation events; keep background visibility
-  // events guarded so hidden tabs do not perform unnecessary network work.
-  window.addEventListener('pageshow', handleHistoryResume)
-  window.addEventListener('popstate', handleHistoryResume)
+  // Reloading.js detects browser history restoration through local jQuery
+  // and emits this app event. Focus/visibility remain native fallbacks.
+  window.addEventListener('glacier:history-refresh', handleHistoryResume)
   window.addEventListener('focus', handleVisibleResume)
   document.addEventListener('visibilitychange', handleVisibleResume)
   window.addEventListener('online', handleOnline)
