@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { isBackForwardNavigation } from '../lib/browserNavigation'
 const RESOURCE_TIMEOUT_MS = 9000
 const TOTAL_TIMEOUT_MS = 15000
 const FADE_OUT_MS = 760
@@ -124,18 +125,16 @@ async function waitForViewport() {
 }
 
 export default function ViewportPreloader({ mode }: { mode: 'dark' | 'light' }) {
-  const [visible, setVisible] = useState(true)
+  const shouldStartPreloader = useRef(!isBackForwardNavigation())
+  const [visible, setVisible] = useState(shouldStartPreloader.current)
   const [leaving, setLeaving] = useState(false)
 
   useEffect(() => {
-    type HistoryRestoreWindow = Window & {
-      __glacierHistoryRestorePending?: boolean
-    }
-    const browserWindow = window as HistoryRestoreWindow
     let active = true
+    let hasRevealed = !shouldStartPreloader.current
     const previousOverflow = document.body.style.overflow
-    let hasRevealed = false
-    document.body.style.overflow = 'hidden'
+    let fadeTimeout = 0
+    let safetyTimeout = 0
 
     const reveal = () => {
       if (!active || hasRevealed) return
@@ -145,10 +144,10 @@ export default function ViewportPreloader({ mode }: { mode: 'dark' | 'light' }) 
       fadeTimeout = window.setTimeout(() => setVisible(false), FADE_OUT_MS)
     }
 
-    // A restored page already has its previous content. Do not cover it with
-    // the first-load overlay while only the personal lists are being refreshed.
+    // A BFCache-restored page already has its content. Remove any unfinished
+    // first-load overlay immediately rather than covering the Visit refresh.
     const dismissForHistoryRestore = () => {
-      if (!active || hasRevealed) return
+      if (!active) return
       hasRevealed = true
       document.body.style.overflow = previousOverflow
       window.clearTimeout(safetyTimeout)
@@ -157,24 +156,25 @@ export default function ViewportPreloader({ mode }: { mode: 'dark' | 'light' }) 
       setVisible(false)
     }
 
-    let fadeTimeout = 0
-    const safetyTimeout = window.setTimeout(reveal, TOTAL_TIMEOUT_MS)
-
-    window.addEventListener('glacier:history-refresh', dismissForHistoryRestore)
-    if (browserWindow.__glacierHistoryRestorePending) {
-      browserWindow.__glacierHistoryRestorePending = false
-      dismissForHistoryRestore()
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) dismissForHistoryRestore()
     }
 
-    void waitForViewport().finally(() => {
-      reveal()
-      window.clearTimeout(safetyTimeout)
-    })
+    if (shouldStartPreloader.current) {
+      document.body.style.overflow = 'hidden'
+      safetyTimeout = window.setTimeout(reveal, TOTAL_TIMEOUT_MS)
+      void waitForViewport().finally(() => {
+        reveal()
+        window.clearTimeout(safetyTimeout)
+      })
+    }
+
+    window.addEventListener('pageshow', onPageShow)
 
     return () => {
       active = false
       document.body.style.overflow = previousOverflow
-      window.removeEventListener('glacier:history-refresh', dismissForHistoryRestore)
+      window.removeEventListener('pageshow', onPageShow)
       window.clearTimeout(safetyTimeout)
       window.clearTimeout(fadeTimeout)
     }
