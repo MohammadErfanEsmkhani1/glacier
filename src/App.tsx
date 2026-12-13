@@ -187,7 +187,7 @@ function App() {
 
       if (
         destination.origin !== window.location.origin
-        || !/^\\/title\\/[^/]+$/i.test(destination.pathname)
+        || !/^\/title\/[^/]+$/i.test(destination.pathname)
       ) return
 
       event.preventDefault()
@@ -221,7 +221,8 @@ function App() {
       window.removeEventListener('popstate', onPop)
       window.removeEventListener('pageshow', onPageShow)
       document.removeEventListener('click', onDocumentClick)
-    }  }, [])
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
