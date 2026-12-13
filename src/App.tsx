@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import SiteFooter from './components/SiteFooter'
 import SiteHeader from './components/SiteHeader'
@@ -80,6 +80,7 @@ function AdminRoute() {
 
 function App() {
   const [path, setPath] = useState(window.location.pathname)
+  const homeHasBeenMounted = useRef(path === '/')
   const [paletteReady, setPaletteReady] = useState(false)
   const [visitReloadKey, setVisitReloadKey] = useState(() => (
     window.location.pathname === '/' && isBackForwardNavigation() ? 1 : 0
@@ -117,7 +118,7 @@ function App() {
     }
     void loadPalette()
     let lastKnownPath = window.location.pathname
-    let lastVisitRefreshAt = 0
+    let lastVisitRefreshAt = Number.NEGATIVE_INFINITY
 
     const refreshHomeVisit = () => {
       if (window.location.pathname !== '/') return
@@ -133,12 +134,24 @@ function App() {
       void refreshPersonalLists()
     }
 
-    const onPop = () => {
+    const onPop = (event: PopStateEvent) => {
       const nextPath = window.location.pathname
       const returnedHome = nextPath === '/' && lastKnownPath !== '/'
       lastKnownPath = nextPath
       setPath(nextPath)
-      if (returnedHome) refreshHomeVisit()
+
+      if (returnedHome) {
+        refreshHomeVisit()
+        const state = event.state as { glacierHomeScrollY?: unknown } | null
+        const savedScrollY = typeof state?.glacierHomeScrollY === 'number'
+          ? state.glacierHomeScrollY
+          : null
+        if (savedScrollY !== null) {
+          window.requestAnimationFrame(() => {
+            window.scrollTo({ top: savedScrollY, left: 0, behavior: 'auto' })
+          })
+        }
+      }
     }
 
     const onPageShow = (event: PageTransitionEvent) => {
@@ -148,14 +161,67 @@ function App() {
       }
     }
 
+    const onDocumentClick = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented
+        || event.button !== 0
+        || event.metaKey
+        || event.ctrlKey
+        || event.shiftKey
+        || event.altKey
+      ) return
+
+      const target = event.target
+      if (!(target instanceof Element)) return
+      const anchor = target.closest('a[href]')
+      if (!(anchor instanceof HTMLAnchorElement)) return
+      if ((anchor.target && anchor.target !== '_self') || anchor.hasAttribute('download')) return
+      if (window.location.pathname !== '/') return
+
+      let destination: URL
+      try {
+        destination = new URL(anchor.href, window.location.href)
+      } catch {
+        return
+      }
+
+      if (
+        destination.origin !== window.location.origin
+        || !/^\\/title\\/[^/]+$/i.test(destination.pathname)
+      ) return
+
+      event.preventDefault()
+      if (destination.href === window.location.href) return
+
+      const currentState = window.history.state
+      const preservedState = currentState && typeof currentState === 'object' && !Array.isArray(currentState)
+        ? currentState as Record<string, unknown>
+        : {}
+      window.history.replaceState(
+        { ...preservedState, glacierHomeScrollY: window.scrollY },
+        '',
+        window.location.href,
+      )
+      window.history.pushState(
+        { glacierTitlePage: true },
+        '',
+        destination.pathname + destination.search + destination.hash,
+      )
+
+      lastKnownPath = destination.pathname
+      setPath(destination.pathname)
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+    }
+
     window.addEventListener('popstate', onPop)
     window.addEventListener('pageshow', onPageShow)
+    document.addEventListener('click', onDocumentClick)
     return () => {
       active = false
       window.removeEventListener('popstate', onPop)
       window.removeEventListener('pageshow', onPageShow)
-    }
-  }, [])
+      document.removeEventListener('click', onDocumentClick)
+    }  }, [])
 
   useEffect(() => {
     let active = true
@@ -215,7 +281,11 @@ function App() {
       {path === '/terms-of-service' && <Suspense fallback={<RouteLoadingFallback />}><TermsOfServicePage /></Suspense>}
       {isTitlePage && (titleId || titleSlug) && <Suspense fallback={<RouteLoadingFallback />}><TitlePage titleId={titleId ?? undefined} titleSlug={titleSlug} /></Suspense>}
       {isTitlePage && !titleId && !titleSlug && <main className="flex min-h-screen items-center justify-center px-6 pt-32 text-center"><div><h1 className="font-serif text-4xl text-[var(--text)]">Title link unavailable</h1><p className="mt-4 text-sm text-[var(--muted)]">This link does not contain a valid title slug.</p><a href="/categories" className="mt-6 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">Browse the catalogue</a></div></main>}
-      {!isSpecialPage && <Suspense fallback={<RouteLoadingFallback />}><HomePage visitReloadKey={visitReloadKey} /></Suspense>}
+      {(path === '/' || (isTitlePage && homeHasBeenMounted.current)) && (
+        <div hidden={path !== '/'} aria-hidden={path !== '/'}>
+          <Suspense fallback={<RouteLoadingFallback />}><HomePage visitReloadKey={visitReloadKey} /></Suspense>
+        </div>
+      )}
       <SiteFooter />
       <ViewportPreloader mode={mode} />
     </div>
