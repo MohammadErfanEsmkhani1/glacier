@@ -6,6 +6,7 @@ import ViewportPreloader from './components/ViewportPreloader'
 import { applyPalette, defaultSeo, getPalette, readAllSeo } from './lib/siteStorage'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { installScrollRestoration } from './lib/scrollRestoration'
+import { isBackForwardNavigation } from './lib/browserNavigation'
 import { refreshPersonalLists } from './lib/personalLists'
 import './index.css'
 
@@ -80,37 +81,12 @@ function AdminRoute() {
 function App() {
   const [path, setPath] = useState(window.location.pathname)
   const [paletteReady, setPaletteReady] = useState(false)
-  const [visitReloadKey, setVisitReloadKey] = useState(0)
+  const [visitReloadKey, setVisitReloadKey] = useState(() => (
+    window.location.pathname === '/' && isBackForwardNavigation() ? 1 : 0
+  ))
   const [mode, setMode] = useState<Mode>(() => localStorage.getItem('glacier-mode') === 'light' ? 'light' : 'dark')
 
   useEffect(() => installScrollRestoration(), [])
-
-  useEffect(() => {
-    type HistoryReloadWindow = Window & {
-      __glacierVisitReloadPending?: boolean
-    }
-    const browserWindow = window as HistoryReloadWindow
-
-    const reloadVisitSection = () => {
-      browserWindow.__glacierVisitReloadPending = false
-      if (window.location.pathname !== '/') return
-
-      // Refresh both lists from the shared store, then remount only Visit.
-      void refreshPersonalLists()
-      setVisitReloadKey((current) => current + 1)
-    }
-
-    window.addEventListener('glacier:history-refresh', reloadVisitSection)
-
-    // pageshow can run before React mounts or before this effect subscribes.
-    if (browserWindow.__glacierVisitReloadPending) {
-      reloadVisitSection()
-    }
-
-    return () => {
-      window.removeEventListener('glacier:history-refresh', reloadVisitSection)
-    }
-  }, [])
 
   useEffect(() => {
     const isKnownPath = path === '/' || specialPaths.includes(path) || /^\/title\/[^/]+$/i.test(path)
@@ -140,9 +116,45 @@ function App() {
       }
     }
     void loadPalette()
-    const onPop = () => setPath(window.location.pathname)
+    let lastKnownPath = window.location.pathname
+    let lastVisitRefreshAt = 0
+
+    const refreshHomeVisit = () => {
+      if (window.location.pathname !== '/') return
+
+      // Some browsers can report both pageshow and popstate for one traversal.
+      // Collapse that pair into a single Visit refresh.
+      const now = performance.now()
+      if (now - lastVisitRefreshAt < 250) return
+      lastVisitRefreshAt = now
+
+      // The key remounts only Visit; refreshPersonalLists fetches both shelves.
+      setVisitReloadKey((current) => current + 1)
+      void refreshPersonalLists()
+    }
+
+    const onPop = () => {
+      const nextPath = window.location.pathname
+      const returnedHome = nextPath === '/' && lastKnownPath !== '/'
+      lastKnownPath = nextPath
+      setPath(nextPath)
+      if (returnedHome) refreshHomeVisit()
+    }
+
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted && window.location.pathname === '/') {
+        lastKnownPath = '/'
+        refreshHomeVisit()
+      }
+    }
+
     window.addEventListener('popstate', onPop)
-    return () => { active = false; window.removeEventListener('popstate', onPop) }
+    window.addEventListener('pageshow', onPageShow)
+    return () => {
+      active = false
+      window.removeEventListener('popstate', onPop)
+      window.removeEventListener('pageshow', onPageShow)
+    }
   }, [])
 
   useEffect(() => {
