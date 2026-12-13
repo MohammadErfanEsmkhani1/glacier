@@ -93,20 +93,7 @@ function App() {
 
     const reloadVisitSection = () => {
       browserWindow.__glacierVisitReloadPending = false
-
-      if (window.location.pathname !== '/') {
-        alert(
-          '[Glacier debug 2] App.tsx received the Visit refresh request, ' +
-          'but current path is ' + window.location.pathname +
-          ', not /. Visit was not remounted.'
-        )
-        return
-      }
-
-      alert(
-        '[Glacier debug 2] App.tsx received the request on /. ' +
-        'Refreshing Favorites + Recently Watched and remounting Visit now.'
-      )
+      if (window.location.pathname !== '/') return
 
       // Refresh both lists from the shared store, then remount only Visit.
       void refreshPersonalLists()

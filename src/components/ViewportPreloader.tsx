@@ -128,6 +128,10 @@ export default function ViewportPreloader({ mode }: { mode: 'dark' | 'light' }) 
   const [leaving, setLeaving] = useState(false)
 
   useEffect(() => {
+    type HistoryRestoreWindow = Window & {
+      __glacierHistoryRestorePending?: boolean
+    }
+    const browserWindow = window as HistoryRestoreWindow
     let active = true
     const previousOverflow = document.body.style.overflow
     let hasRevealed = false
@@ -141,8 +145,26 @@ export default function ViewportPreloader({ mode }: { mode: 'dark' | 'light' }) 
       fadeTimeout = window.setTimeout(() => setVisible(false), FADE_OUT_MS)
     }
 
+    // A restored page already has its previous content. Do not cover it with
+    // the first-load overlay while only the personal lists are being refreshed.
+    const dismissForHistoryRestore = () => {
+      if (!active || hasRevealed) return
+      hasRevealed = true
+      document.body.style.overflow = previousOverflow
+      window.clearTimeout(safetyTimeout)
+      window.clearTimeout(fadeTimeout)
+      setLeaving(true)
+      setVisible(false)
+    }
+
     let fadeTimeout = 0
     const safetyTimeout = window.setTimeout(reveal, TOTAL_TIMEOUT_MS)
+
+    window.addEventListener('glacier:history-refresh', dismissForHistoryRestore)
+    if (browserWindow.__glacierHistoryRestorePending) {
+      browserWindow.__glacierHistoryRestorePending = false
+      dismissForHistoryRestore()
+    }
 
     void waitForViewport().finally(() => {
       reveal()
@@ -152,6 +174,7 @@ export default function ViewportPreloader({ mode }: { mode: 'dark' | 'light' }) 
     return () => {
       active = false
       document.body.style.overflow = previousOverflow
+      window.removeEventListener('glacier:history-refresh', dismissForHistoryRestore)
       window.clearTimeout(safetyTimeout)
       window.clearTimeout(fadeTimeout)
     }
