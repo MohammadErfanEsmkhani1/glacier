@@ -505,7 +505,7 @@ function startPersonalLists() {
 
     const currentUserId = snapshot.userId
     const now = Date.now()
-    if (currentUserId && now - lastResumeSync < 1500) {
+    if (!force && currentUserId && now - lastResumeSync < 1500) {
       hydrateFromCache(currentUserId)
       replayPendingChanges(currentUserId)
       return
@@ -569,12 +569,10 @@ function startPersonalLists() {
     ) hydrateFromCache(userId)
   }
 
-  const handleHistoryResume = () => handleResume(true)
   const handleVisibleResume = () => handleResume()
 
-  // Reloading.js detects browser history restoration through local jQuery
-  // and emits this app event. Focus/visibility remain native fallbacks.
-  window.addEventListener('glacier:history-refresh', handleHistoryResume)
+  // Explicit browser history restoration is handled by HomePage so it can
+  // remount Visit while this shared store refreshes both personal lists.
   window.addEventListener('focus', handleVisibleResume)
   document.addEventListener('visibilitychange', handleVisibleResume)
   window.addEventListener('online', handleOnline)
@@ -766,7 +764,13 @@ export function recordRecentlyWatched(title: CatalogTitle, suppliedUserId: strin
 export function refreshPersonalLists() {
   const userId = snapshot.userId
   if (!userId) return Promise.resolve()
+
+  lastResumeSync = Date.now()
+  publishSnapshot({ refreshing: true })
   hydrateFromCache(userId)
   replayPendingChanges(userId)
-  return syncPersonalLists(userId)
+
+  return syncPersonalLists(userId).finally(() => {
+    if (snapshot.userId === userId) publishSnapshot({ refreshing: false })
+  })
 }
