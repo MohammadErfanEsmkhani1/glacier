@@ -4,7 +4,8 @@ window.addEventListener("pageshow", function (event) {
       window.performance.navigation.type === 2);
 
   if (historyTraversal) {
-    // Ask React to reload only the Visit section.
+    // Preserve the request if React's lazy HomePage has not mounted yet.
+    window.__glacierVisitReloadPending = true;
     window.dispatchEvent(new Event("glacier:history-refresh"));
   }
 });

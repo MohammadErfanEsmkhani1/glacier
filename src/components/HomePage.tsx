@@ -19,19 +19,18 @@ export default function HomePage() {
     const reloadVisitSection = () => {
       browserWindow.__glacierVisitReloadPending = false
 
-      // refresh() updates the shared store from cache first, then fetches both
-      // Favorites and Recently Watched together from Supabase.
+      // Refresh both lists in the shared store. The section keeps its existing
+      // content visible and shows its small in-section indicator during sync.
       const refreshRequest = refresh()
 
-      // Remount only Visit. The rest of the Home page stays mounted.
+      // Remount only Visit. Hero, Exhibit, Mission, and the page shell stay put.
       setVisitKey((current) => current + 1)
       void refreshRequest
     }
 
     window.addEventListener('glacier:history-refresh', reloadVisitSection)
 
-    // The pageshow event can happen before the lazy HomePage finishes mounting.
-    // Consume a pending signal in that case instead of losing the refresh.
+    // pageshow may run before this lazy component is ready.
     if (browserWindow.__glacierVisitReloadPending) {
       reloadVisitSection()
     }
