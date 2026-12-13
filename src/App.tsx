@@ -118,16 +118,9 @@ function App() {
     }
     void loadPalette()
     let lastKnownPath = window.location.pathname
-    let lastVisitRefreshAt = Number.NEGATIVE_INFINITY
 
     const refreshHomeVisit = () => {
       if (window.location.pathname !== '/') return
-
-      // Some browsers can report both pageshow and popstate for one traversal.
-      // Collapse that pair into a single Visit refresh.
-      const now = performance.now()
-      if (now - lastVisitRefreshAt < 250) return
-      lastVisitRefreshAt = now
 
       // The key remounts only Visit; refreshPersonalLists fetches both shelves.
       setVisitReloadKey((current) => current + 1)
