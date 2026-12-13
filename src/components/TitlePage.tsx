@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { motion } from 'framer-motion'
 import { useFavorites } from '../lib/favorites'
 import { supabase } from '../lib/supabase'
@@ -32,6 +32,17 @@ function getSafeReturnPath() {
     return previousPage.pathname + previousPage.search + previousPage.hash
   } catch {
     return fallback
+  }
+}
+
+function handleTitlePageBack(event: MouseEvent<HTMLAnchorElement>) {
+  const navigationState = window.history.state as { glacierTitlePage?: boolean } | null
+
+  // When Home opened this title inside the same React app, use the exact
+  // browser-history path so App's popstate handler refreshes Visit.
+  if (navigationState?.glacierTitlePage) {
+    event.preventDefault()
+    window.history.back()
   }
 }
 
@@ -221,11 +232,11 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         </div>
       )}
       <div className="relative z-10 mx-auto max-w-6xl">
-        <a href={returnTo} className="inline-flex items-center gap-2 text-sm text-[var(--muted)] transition hover:text-[var(--text)]">← Back</a>
+        <a href={returnTo} onClick={handleTitlePageBack} className="inline-flex items-center gap-2 text-sm text-[var(--muted)] transition hover:text-[var(--text)]">← Back</a>
         {loading ? (
           <div className="py-28 text-center text-sm text-[var(--muted)]">Loading title…</div>
         ) : loadError || !title ? (
-          <div className="mx-auto max-w-xl py-24 text-center"><h1 className="font-serif text-4xl text-[var(--text)]">Title unavailable</h1><p className="mt-4 text-sm leading-7 text-[var(--muted)]">{loadError}</p><a href={returnTo} className="mt-7 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">Go back</a></div>
+          <div className="mx-auto max-w-xl py-24 text-center"><h1 className="font-serif text-4xl text-[var(--text)]">Title unavailable</h1><p className="mt-4 text-sm leading-7 text-[var(--muted)]">{loadError}</p><a href={returnTo} onClick={handleTitlePageBack} className="mt-7 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">Go back</a></div>
         ) : (
           <>
             <motion.article initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55 }} className="mt-10 grid items-start gap-10 md:grid-cols-[minmax(184px,0.55fr)_1.45fr] md:gap-16">
