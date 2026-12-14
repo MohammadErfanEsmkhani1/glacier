@@ -36,13 +36,21 @@ function getSafeReturnPath() {
 }
 
 function handleTitlePageBack(event: MouseEvent<HTMLAnchorElement>) {
-  const navigationState = window.history.state as { glacierTitlePage?: boolean } | null
+  if (window.history.length < 2 || !document.referrer) return
 
-  // When Home opened this title inside the same React app, use the exact
-  // browser-history path so App's popstate handler refreshes Visit.
-  if (navigationState?.glacierTitlePage) {
-    event.preventDefault()
-    window.history.back()
+  try {
+    const previousPage = new URL(document.referrer)
+    const canReturnToPreviousPage = previousPage.origin === window.location.origin
+      && !previousPage.pathname.startsWith('/title/')
+
+    // Use real browser history so Reloading.js sees the same Back navigation
+    // as the browser's own Back button. The href remains the fallback.
+    if (canReturnToPreviousPage) {
+      event.preventDefault()
+      window.history.back()
+    }
+  } catch {
+    // Keep the normal href fallback for an invalid referrer.
   }
 }
 
