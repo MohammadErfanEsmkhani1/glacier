@@ -12,10 +12,11 @@ export default function Hero() {
 
     const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+    const mobileVideoQuery = window.matchMedia('(max-width: 615px)')
     if (motionPreference.matches || connection?.saveData) return
 
     let disposed = false
-    let sourceAttached = false
+    let activeSource: string | null = null
     let idleHandle: number | null = null
     let fallbackHandle: number | null = null
     let observer: IntersectionObserver | null = null
@@ -65,16 +66,31 @@ export default function Hero() {
     nextVideo.addEventListener('ended', onEnded)
 
     const attachAndPlay = () => {
-      if (disposed || sourceAttached) return
-      sourceAttached = true
-      video.src = '/hero2.mp4'
-      nextVideo.src = '/hero2.mp4'
+      const requestedSource = mobileVideoQuery.matches ? '/Phone%20Hero2.mp4' : '/hero2.mp4'
+      if (disposed || activeSource === requestedSource) return
+
+      activeSource = requestedSource
+      transitionStarted = false
+      activeVideo = video
+      standbyVideo = nextVideo
+      video.pause()
+      nextVideo.pause()
+      video.style.opacity = '1'
+      nextVideo.style.opacity = '0'
+      video.src = requestedSource
+      nextVideo.src = requestedSource
       video.load()
       nextVideo.load()
       void video.play().catch(() => {
         // Keep the poster visible if autoplay is unavailable.
       })
     }
+
+    const onBreakpointChange = () => {
+      if (activeSource !== null) attachAndPlay()
+    }
+
+    mobileVideoQuery.addEventListener('change', onBreakpointChange)
 
     const scheduleLoad = () => {
       const idleWindow = window as Window & {
@@ -103,6 +119,7 @@ export default function Hero() {
     return () => {
       disposed = true
       observer?.disconnect()
+      mobileVideoQuery.removeEventListener('change', onBreakpointChange)
       video.removeEventListener('timeupdate', onTimeUpdate)
       nextVideo.removeEventListener('timeupdate', onTimeUpdate)
       video.removeEventListener('ended', onEnded)
