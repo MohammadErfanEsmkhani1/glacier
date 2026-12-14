@@ -25,6 +25,14 @@ export default function CategoryPage() {
   return (
     <main data-preloader-pending={catalogReady && copyReady && !favoritesLoading ? undefined : 'true'} className="min-h-screen px-5 pb-24 pt-36 sm:px-8">
       <div className="mx-auto max-w-6xl">
+        <a
+          href="/"
+          aria-label="Back to Home"
+          className="mb-7 inline-flex items-center gap-2 rounded-full border border-[var(--line)] px-4 py-2 text-sm text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]"
+        >
+          <span aria-hidden="true">←</span>
+          Back to Home
+        </a>
         <motion.header initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{copy.eyebrow || 'Glacier catalogue · made for curious minds'}</p>
           <h1 className="mt-4 font-serif text-5xl text-[var(--text)] sm:text-6xl">{copy.title}</h1>
