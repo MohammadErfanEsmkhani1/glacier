@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
-import { isBackForwardNavigation } from '../lib/browserNavigation'
+import { useEffect, useState } from 'react'
 const RESOURCE_TIMEOUT_MS = 9000
 const TOTAL_TIMEOUT_MS = 15000
 const FADE_OUT_MS = 760
@@ -124,61 +123,43 @@ async function waitForViewport() {
   ])
 }
 
-export default function ViewportPreloader({ mode }: { mode: 'dark' | 'light' }) {
-  const shouldStartPreloader = useRef(!isBackForwardNavigation())
-  const [visible, setVisible] = useState(shouldStartPreloader.current)
+export default function ViewportPreloader({ mode, onComplete }: { mode: 'dark' | 'light'; onComplete: () => void }) {
+  const [visible, setVisible] = useState(true)
   const [leaving, setLeaving] = useState(false)
 
   useEffect(() => {
     let active = true
-    let hasRevealed = !shouldStartPreloader.current
-    const previousOverflow = document.body.style.overflow
+    let hasRevealed = false
     let fadeTimeout = 0
-    let safetyTimeout = 0
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
 
     const reveal = () => {
       if (!active || hasRevealed) return
       hasRevealed = true
       document.body.style.overflow = previousOverflow
       setLeaving(true)
-      fadeTimeout = window.setTimeout(() => setVisible(false), FADE_OUT_MS)
+      fadeTimeout = window.setTimeout(() => {
+        if (!active) return
+        setVisible(false)
+        onComplete()
+      }, FADE_OUT_MS)
     }
 
-    // A BFCache-restored page already has its content. Remove any unfinished
-    // first-load overlay immediately rather than covering the Visit refresh.
-    const dismissForHistoryRestore = () => {
-      if (!active) return
-      hasRevealed = true
-      document.body.style.overflow = previousOverflow
+    const safetyTimeout = window.setTimeout(reveal, TOTAL_TIMEOUT_MS)
+
+    void waitForViewport().finally(() => {
+      reveal()
       window.clearTimeout(safetyTimeout)
-      window.clearTimeout(fadeTimeout)
-      setLeaving(true)
-      setVisible(false)
-    }
-
-    const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) dismissForHistoryRestore()
-    }
-
-    if (shouldStartPreloader.current) {
-      document.body.style.overflow = 'hidden'
-      safetyTimeout = window.setTimeout(reveal, TOTAL_TIMEOUT_MS)
-      void waitForViewport().finally(() => {
-        reveal()
-        window.clearTimeout(safetyTimeout)
-      })
-    }
-
-    window.addEventListener('pageshow', onPageShow)
+    })
 
     return () => {
       active = false
       document.body.style.overflow = previousOverflow
-      window.removeEventListener('pageshow', onPageShow)
       window.clearTimeout(safetyTimeout)
       window.clearTimeout(fadeTimeout)
     }
-  }, [])
+  }, [onComplete])
 
   if (!visible) return null
 
