@@ -29,10 +29,10 @@
 .theme-control { display:inline-flex; align-items:center; gap:.55rem; border:1px solid var(--line); border-radius:.85rem; background:var(--surface); color:var(--text); padding:.45rem .65rem; transition:.2s ease; }
 .theme-control:hover { border-color:var(--accent); transform:translateY(-1px); }
 .theme-control-icon { display:grid; place-items:center; width:1.6rem; height:1.6rem; border-radius:.55rem; background:color-mix(in srgb,var(--accent) 18%,transparent); color:var(--accent); font-size:1.1rem; }
-.theme-track { width:2rem; height:1.15rem; display:inline-flex; align-items:center; border-radius:999px; padding:2px; background:#74808c; }
-.theme-track > span { width:.8rem; height:.8rem; border-radius:50%; background:#fff; transition:transform .2s ease; }
+.theme-track { position:relative; width:2rem; height:1.15rem; display:inline-flex; align-items:center; flex:none; border-radius:999px; padding:2px; background:#74808c; }
+.theme-track > span { position:absolute; top:50%; left:2px; width:.8rem; height:.8rem; border-radius:50%; background:#fff; transform:translateY(-50%); transition:left .2s ease; }
 .theme-track.is-on { background:var(--accent); }
-.theme-track.is-on > span { transform:translateX(.82rem); }
+.theme-track.is-on > span { left:calc(100% - .8rem - 2px); transform:translateY(-50%); }
 .site-home #exhibit { background:var(--section); }
 .site-home #visit { background:var(--page); }
 .site-home #mission { background:var(--section); }
@@ -1442,4 +1442,42 @@
 /* A restrained lift makes primary save/add actions clearer on pale surfaces. */
 :root[data-mode="light"] .admin-primary {
   box-shadow:0 3px 9px rgba(21,38,56,.14),inset 0 1px 0 rgba(255,255,255,.35);
+}
+
+
+/* Restore the homepage's original translucent glass navigation in both modes. */
+:root[data-mode="light"] .site-home .glacier-homebar {
+  border-color:rgba(255,255,255,.14);
+  background:rgba(255,255,255,.075);
+  box-shadow:0 12px 44px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.12);
+}
+:root[data-mode="light"] .site-home .glacier-homebar-nav {
+  border-color:rgba(255,255,255,.14);
+  background:rgba(255,255,255,.075);
+  box-shadow:0 12px 44px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.16);
+}
+:root[data-mode="light"] .site-home .glacier-homebar-nav > button,
+:root[data-mode="light"] .site-home .glacier-homebar-nav > button:hover,
+:root[data-mode="light"] .site-home .glacier-homebar-nav > button[aria-current="location"] {
+  color:#fff !important;
+}
+:root[data-mode="light"] .site-home .glacier-homebar-nav > button[aria-current="location"] > span:first-child {
+  border-color:rgba(255,255,255,.08) !important;
+  background:rgba(0,0,0,.3) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08) !important;
+}
+
+/* Center the theme symbol precisely and keep the switch thumb inside every track size. */
+.theme-control-icon {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  line-height:1;
+  text-align:center;
+}
+.theme-control-symbol {
+  display:block;
+  width:1.05rem;
+  height:1.05rem;
+  flex:none;
 }
