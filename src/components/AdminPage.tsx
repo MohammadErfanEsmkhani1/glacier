@@ -369,11 +369,11 @@ export default function AdminPage() {
         } else {
           const actorNames = peopleDirectoryReady
             ? formDraft.actorIds.map((id) => people.find((person) => person.id === id)).filter((person): person is Person => Boolean(person)).map(getPersonDisplayName)
-            : formDraft.actors.split(/\\r?\\n/).map((name) => name.trim()).filter(Boolean)
+            : formDraft.actors.split(/\r?\n/).map((name) => name.trim()).filter(Boolean)
           const directorNames = peopleDirectoryReady
             ? formDraft.directorIds.map((id) => people.find((person) => person.id === id)).filter((person): person is Person => Boolean(person)).map(getPersonDisplayName)
-            : formDraft.director.split(/\\r?\\n/).map((name) => name.trim()).filter(Boolean)
-          const payload = { title: normalizedTitle, slug, kind: formDraft.kind, release_year: formDraft.year, genre: formDraft.genre, short_description: formDraft.short_description, full_description: formDraft.full_description, actors: actorNames.join('\\n'), director: directorNames.join('\\n'), description: formDraft.short_description, poster_url: formDraft.poster_url, banner_url: formDraft.banner_url, featured: formDraft.featured }
+            : formDraft.director.split(/\r?\n/).map((name) => name.trim()).filter(Boolean)
+          const payload = { title: normalizedTitle, slug, kind: formDraft.kind, release_year: formDraft.year, genre: formDraft.genre, short_description: formDraft.short_description, full_description: formDraft.full_description, actors: actorNames.join('\n'), director: directorNames.join('\n'), description: formDraft.short_description, poster_url: formDraft.poster_url, banner_url: formDraft.banner_url, featured: formDraft.featured }
 
           let savedTitleId = targetId
           let titleSaveError: string | null = null
