@@ -33,7 +33,7 @@ with legacy_credits as (
   select
     t.id as title_id,
     'actor'::text as role,
-    btrim(regexp_replace(actor_name, '\\s+', ' ', 'g')) as full_name,
+    btrim(regexp_replace(actor_name, '[[:space:]]+', ' ', 'g')) as full_name,
     credit_order::integer as sort_order
   from public.titles t
   cross join lateral regexp_split_to_table(coalesce(t.actors, ''), E'\\r?\\n')
@@ -44,7 +44,7 @@ with legacy_credits as (
   select
     t.id as title_id,
     'director'::text as role,
-    btrim(regexp_replace(director_name, '\\s+', ' ', 'g')) as full_name,
+    btrim(regexp_replace(director_name, '[[:space:]]+', ' ', 'g')) as full_name,
     credit_order::integer as sort_order
   from public.titles t
   cross join lateral regexp_split_to_table(coalesce(t.director, ''), E'\\r?\\n')
@@ -74,7 +74,7 @@ with legacy_credits as (
   select
     t.id as title_id,
     'actor'::text as role,
-    btrim(regexp_replace(actor_name, '\\s+', ' ', 'g')) as full_name,
+    btrim(regexp_replace(actor_name, '[[:space:]]+', ' ', 'g')) as full_name,
     credit_order::integer as sort_order
   from public.titles t
   cross join lateral regexp_split_to_table(coalesce(t.actors, ''), E'\\r?\\n')
@@ -85,7 +85,7 @@ with legacy_credits as (
   select
     t.id as title_id,
     'director'::text as role,
-    btrim(regexp_replace(director_name, '\\s+', ' ', 'g')) as full_name,
+    btrim(regexp_replace(director_name, '[[:space:]]+', ' ', 'g')) as full_name,
     credit_order::integer as sort_order
   from public.titles t
   cross join lateral regexp_split_to_table(coalesce(t.director, ''), E'\\r?\\n')
