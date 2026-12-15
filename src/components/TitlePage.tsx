@@ -6,10 +6,13 @@ import { cacheCatalogTitle, getTitleUrl, type CatalogKind, type CatalogTitle } f
 import { getPosterImageSrcSet, getPosterImageUrl } from '../lib/imagekit'
 import { useSiteBranding } from '../lib/siteStorage'
 import { recordRecentlyWatched } from '../lib/personalLists'
+import { getPersonDisplayName, type Person } from '../lib/people'
 
 type TitlePageProps = { titleId?: string; titleSlug?: string }
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
 type DownloadVersion = 'subbed' | 'dubbed'
+type TitlePerson = Person & { sort_order: number }
+type DisplayPerson = { id: string; name: string; profilePosterUrl: string | null }
 
 const downloadQualities: {
   value: DownloadQuality
@@ -58,6 +61,8 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
   const branding = useSiteBranding()
   const { userId, favoriteIds, toggleFavorite, loading: favoritesLoading } = useFavorites()
   const [title, setTitle] = useState<CatalogTitle | null>(null)
+  const [titlePeople, setTitlePeople] = useState<TitlePerson[]>([])
+  const [peopleDirectoryReady, setPeopleDirectoryReady] = useState(false)
   const lastRecordedRecentKey = useRef<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -68,6 +73,8 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
   useEffect(() => {
     let active = true
     const loadTitle = async () => {
+      setTitlePeople([])
+      setPeopleDirectoryReady(false)
       if (!supabase) {
         if (active) { setLoadError(`The ${branding.name} catalogue is not connected.`); setLoading(false) }
         return
@@ -115,6 +122,43 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
       const { data: linkRows, error: linkError } = await supabase.from('title_download_links').select('version,quality,url').eq('title_id', item.id)
       if (!active) return
       if (linkError) console.error('Could not load title download links:', linkError.message)
+
+      const { data: creditRows, error: creditError } = await supabase
+        .from('title_people')
+        .select('person_id,sort_order')
+        .eq('title_id', item.id)
+        .order('sort_order', { ascending: true })
+      if (!active) return
+      if (creditError) {
+        // Older database deployments continue to display the legacy text credits.
+        console.warn('Shared people directory is not available yet:', creditError.message)
+        setPeopleDirectoryReady(false)
+        setTitlePeople([])
+      } else if (!creditRows || creditRows.length === 0) {
+        setPeopleDirectoryReady(true)
+        setTitlePeople([])
+      } else {
+        const personIds = creditRows.map((row) => row.person_id)
+        const { data: peopleRows, error: peopleError } = await supabase
+          .from('people')
+          .select('id,first_name,family_name,profile_poster_url,role')
+          .in('id', personIds)
+        if (!active) return
+        if (peopleError) {
+          console.warn('Title people could not be loaded:', peopleError.message)
+          setPeopleDirectoryReady(false)
+          setTitlePeople([])
+        } else {
+          const peopleById = new Map(((peopleRows ?? []) as Person[]).map((person) => [person.id, person]))
+          const orderedPeople = creditRows.flatMap((credit) => {
+            const person = peopleById.get(credit.person_id)
+            return person ? [{ ...person, sort_order: credit.sort_order }] : []
+          })
+          setTitlePeople(orderedPeople)
+          setPeopleDirectoryReady(true)
+        }
+      }
+
       const nextLinks: Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>> = {
         subbed: {},
         dubbed: {},
@@ -174,6 +218,12 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
     : availableSubbedQualities.length > 0 ? 'subbed' : 'dubbed'
   const activeDownloadList = activeDownloadVersion === 'subbed' ? availableSubbedQualities : availableDubbedQualities
   const activeDownloadQuality = activeDownloadList.find((quality) => quality.value === selectedQuality) ?? activeDownloadList[0]
+  const castDisplay: DisplayPerson[] = peopleDirectoryReady
+    ? titlePeople.filter((person) => person.role === 'actor').map((person) => ({ id: person.id, name: getPersonDisplayName(person), profilePosterUrl: person.profile_poster_url }))
+    : (title?.actors ?? '').split(/\r?\n/).map((name, index) => ({ id: 'legacy-cast-' + index, name: name.trim(), profilePosterUrl: null })).filter((person) => person.name)
+  const directorDisplay: DisplayPerson[] = peopleDirectoryReady
+    ? titlePeople.filter((person) => person.role === 'director').map((person) => ({ id: person.id, name: getPersonDisplayName(person), profilePosterUrl: person.profile_poster_url }))
+    : (title?.director ?? '').split(/\r?\n/).map((name, index) => ({ id: 'legacy-director-' + index, name: name.trim(), profilePosterUrl: null })).filter((person) => person.name)
   const isFavorite = Boolean(title && favoriteIds.includes(title.id))
   const returnTo = getSafeReturnPath()
 
@@ -270,12 +320,16 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                   </details>
                   <section className="title-people-section" aria-labelledby="cast-heading">
                     <h2 id="cast-heading" className="title-people-heading">Cast</h2>
-                    {title.actors.trim() ? (
+                    {castDisplay.length > 0 ? (
                       <div className="title-people-scroll" aria-label="Cast, horizontally scrollable">
-                        {title.actors.split(/\r?\n/).map((actor) => actor.trim()).filter(Boolean).map((actor, index) => (
-                          <div key={index} className="title-person-card">
-                            <div className="title-person-photo" aria-label="Cast member photo placeholder"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.3"/><path d="M5.5 20c.5-3.5 2.8-5.3 6.5-5.3s6 1.8 6.5 5.3"/></svg></div>
-                            <span className="text-sm font-medium text-[var(--text)]">{actor}</span>
+                        {castDisplay.map((person) => (
+                          <div key={person.id} className="title-person-card">
+                            <div className="title-person-photo" aria-label={person.profilePosterUrl ? person.name + ' profile poster' : 'Cast member photo placeholder'}>
+                              {person.profilePosterUrl
+                                ? <img src={person.profilePosterUrl} alt={person.name} loading="lazy" className="h-full w-full object-cover" />
+                                : <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.3"/><path d="M5.5 20c.5-3.5 2.8-5.3 6.5-5.3s6 1.8 6.5 5.3"/></svg>}
+                            </div>
+                            <span className="text-sm font-medium text-[var(--text)]">{person.name}</span>
                           </div>
                         ))}
                       </div>
@@ -283,12 +337,16 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                   </section>
                   <section className="title-people-section" aria-labelledby="directors-heading">
                     <h2 id="directors-heading" className="title-people-heading">Directors</h2>
-                    {title.director.trim() ? (
+                    {directorDisplay.length > 0 ? (
                       <div className="title-people-scroll" aria-label="Directors, horizontally scrollable">
-                        {title.director.split(/\r?\n/).map((director) => director.trim()).filter(Boolean).map((director, index) => (
-                          <div key={index} className="title-person-card">
-                            <div className="title-person-photo" aria-label="Director photo placeholder"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.3"/><path d="M5.5 20c.5-3.5 2.8-5.3 6.5-5.3s6 1.8 6.5 5.3"/></svg></div>
-                            <span className="text-sm font-medium text-[var(--text)]">{director}</span>
+                        {directorDisplay.map((person) => (
+                          <div key={person.id} className="title-person-card title-director-card">
+                            <div className="title-person-photo" aria-label={person.profilePosterUrl ? person.name + ' profile poster' : 'Director photo placeholder'}>
+                              {person.profilePosterUrl
+                                ? <img src={person.profilePosterUrl} alt={person.name} loading="lazy" className="h-full w-full object-cover" />
+                                : <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.3"/><path d="M5.5 20c.5-3.5 2.8-5.3 6.5-5.3s6 1.8 6.5 5.3"/></svg>}
+                            </div>
+                            <span className="text-sm font-medium text-[var(--text)]">{person.name}</span>
                           </div>
                         ))}
                       </div>
