@@ -268,18 +268,18 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                       <p className="whitespace-pre-line text-sm leading-7 text-[var(--muted)]">{title.full_description || 'A full description for this title will be added soon.'}</p>
                     </div>
                   </details>
-                  <section className="title-people-section" aria-labelledby="actors-heading">
-                    <h2 id="actors-heading" className="title-people-heading">Actors</h2>
+                  <section className="title-people-section" aria-labelledby="cast-heading">
+                    <h2 id="cast-heading" className="title-people-heading">Cast</h2>
                     {title.actors.trim() ? (
-                      <div className="title-people-scroll" aria-label="Actors, horizontally scrollable">
+                      <div className="title-people-scroll" aria-label="Cast, horizontally scrollable">
                         {title.actors.split(/\r?\n/).map((actor) => actor.trim()).filter(Boolean).map((actor, index) => (
                           <div key={index} className="title-person-card">
-                            <div className="title-person-photo" aria-label="Actor photo placeholder"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.3"/><path d="M5.5 20c.5-3.5 2.8-5.3 6.5-5.3s6 1.8 6.5 5.3"/></svg></div>
+                            <div className="title-person-photo" aria-label="Cast member photo placeholder"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.3"/><path d="M5.5 20c.5-3.5 2.8-5.3 6.5-5.3s6 1.8 6.5 5.3"/></svg></div>
                             <span className="text-sm font-medium text-[var(--text)]">{actor}</span>
                           </div>
                         ))}
                       </div>
-                    ) : <p className="text-sm text-[var(--muted)]">Actor information will be added soon.</p>}
+                    ) : <p className="text-sm text-[var(--muted)]">Cast information will be added soon.</p>}
                   </section>
                   <section className="title-people-section" aria-labelledby="directors-heading">
                     <h2 id="directors-heading" className="title-people-heading">Directors</h2>
