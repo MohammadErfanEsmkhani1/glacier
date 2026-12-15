@@ -161,6 +161,7 @@ export default function Hero() {
       <div className="hero-atmosphere absolute inset-0" aria-hidden="true">
         <div className="hero-atmosphere-clouds" />
       </div>
+      <div aria-hidden="true" className="hero-color-shader pointer-events-none absolute inset-0" />
       <div aria-hidden="true" className="hero-theme-overlay pointer-events-none absolute inset-0" />
       <div aria-hidden="true" className="absolute inset-0 bg-black/25" />
       <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(0,0,0,.28)_0%,transparent_24%,transparent_61%,rgba(0,0,0,.48)_100%)]" />
