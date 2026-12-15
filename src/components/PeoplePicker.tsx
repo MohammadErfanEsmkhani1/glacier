@@ -36,18 +36,47 @@ export default function PeoplePicker({ label, people, selectedIds, onChange }: P
 
   return (
     <div ref={rootRef} className="relative min-w-0">
-      <label className="admin-label">
+      <label className="admin-label" htmlFor={label.toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-') + '-people-search'}>
         {label}
+      </label>
+      <div className="admin-search-wrap mt-2">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-search-icon">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-4-4" />
+        </svg>
         <input
+          id={label.toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-') + '-people-search'}
+          type="text"
+          role="combobox"
+          aria-autocomplete="list"
           value={query}
           onFocus={() => setOpen(true)}
           onChange={(event) => { setQuery(event.target.value); setOpen(true) }}
-          className="admin-field"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              setOpen(false)
+              event.preventDefault()
+            }
+          }}
+          className="admin-field admin-search-field pr-14"
           placeholder={'Search ' + label.toLocaleLowerCase() + '…'}
           aria-expanded={open}
           aria-controls={label.toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-') + '-people-options'}
         />
-      </label>
+        {query.length > 0 && (
+          <button
+            type="button"
+            aria-label={'Clear ' + label.toLocaleLowerCase() + ' search'}
+            title="Clear search"
+            onClick={() => { setQuery(''); setOpen(true) }}
+            className="absolute right-2 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 active:scale-95"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="h-5 w-5">
+              <path d="m18 6-12 12M6 6l12 12" />
+            </svg>
+          </button>
+        )}
+      </div>
       {selectedPeople.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
           {selectedPeople.map((person) => (
@@ -64,7 +93,7 @@ export default function PeoplePicker({ label, people, selectedIds, onChange }: P
       {open && (
         <div id={label.toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-') + '-people-options'} role="listbox" aria-label={label + ' choices'} aria-multiselectable="true" className="absolute left-0 right-0 top-full z-40 mt-2 max-h-64 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-2xl">
           {filteredPeople.length === 0
-            ? <p className="px-3 py-3 text-sm text-[var(--muted)]">No matching people. Add this person in the Actors & Directors section first.</p>
+            ? <p className="px-3 py-3 text-sm text-[var(--muted)]">No matching people. Add this person in the Cast section first.</p>
             : filteredPeople.map((person) => {
               const selected = selectedIds.includes(person.id)
               return (
