@@ -212,6 +212,26 @@
   .hero-atmosphere-clouds { animation:none !important; }
 }
 
+
+/* Mobile-only transition from the video hero into the following section. */
+@media (max-width: 615px) {
+  #home::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset: auto 0 0;
+    height: clamp(7rem, 19svh, 11rem);
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      transparent 0%,
+      color-mix(in srgb, var(--section) 16%, transparent) 28%,
+      color-mix(in srgb, var(--section) 48%, transparent) 62%,
+      var(--section) 100%
+    );
+  }
+}
+
 /* Glacier hero typography and subtle background treatment. */
 .hero-title {
   background-image: linear-gradient(90deg,var(--hero-gradient-from),var(--hero-gradient-mid),var(--hero-gradient-to));
