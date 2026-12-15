@@ -18,7 +18,9 @@ export default function PeoplePicker({ label, people, selectedIds, onChange }: P
   )
   const filteredPeople = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase()
-    return people.filter((person) => !normalized || getPersonDisplayName(person).toLocaleLowerCase().includes(normalized))
+    return people
+      .filter((person) => !normalized || getPersonDisplayName(person).toLocaleLowerCase().includes(normalized))
+      .sort((a, b) => (Date.parse(b.created_at ?? '') || 0) - (Date.parse(a.created_at ?? '') || 0) || getPersonDisplayName(a).localeCompare(getPersonDisplayName(b)))
   }, [people, query])
 
   useEffect(() => {
