@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AdminFeedbackLayer, { type AdminDialogContent } from './AdminActionDialog'
 import { supabase } from '../lib/supabase'
+import PeoplePicker from './PeoplePicker'
+import { getPersonDisplayName, type Person, type PersonRole } from '../lib/people'
 import { slugifyTitle, type CatalogKind, type CatalogTitle } from '../lib/catalog'
 import { applyPalette, applySiteBranding, defaultBranding, defaultCopy, defaultSeo, getPalette, type BrandIcon, type PageSeo, type Palette, type SiteBranding, type SiteCopy } from '../lib/siteStorage'
 
-type AdminTab = 'catalogue' | 'downloads' | 'content' | 'seo' | 'appearance'
+type AdminTab = 'catalogue' | 'downloads' | 'people' | 'content' | 'seo' | 'appearance'
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
 type DownloadVersion = 'subbed' | 'dubbed'
 const downloadVersions: DownloadVersion[] = ['subbed', 'dubbed']
 const downloadQualities: DownloadQuality[] = ['360p', '480p', '720p', '1080p']
-type Draft = Omit<CatalogTitle, 'id'> & { id?: string }
-const emptyDraft: Draft = { title: '', kind: 'movie', year: new Date().getFullYear(), genre: '', short_description: '', full_description: '', actors: '', director: '', poster_url: null, banner_url: null, featured: false }
+type Draft = Omit<CatalogTitle, 'id'> & { id?: string; actorIds: string[]; directorIds: string[] }
+const emptyDraft: Draft = { title: '', kind: 'movie', year: new Date().getFullYear(), genre: '', short_description: '', full_description: '', actors: '', director: '', actorIds: [], directorIds: [], poster_url: null, banner_url: null, featured: false }
 
 function matchesTitleSearch(item: CatalogTitle, query: string) {
   const normalizedQuery = String(query ?? '').trim().toLocaleLowerCase()
@@ -22,7 +24,7 @@ function matchesTitleSearch(item: CatalogTitle, query: string) {
 
 type DraftUpdater = <K extends keyof Draft>(key: K, value: Draft[K]) => void
 
-function TitleFormFields({ value, onChange }: { value: Draft; onChange: DraftUpdater }) {
+function TitleFormFields({ value, onChange, people, peopleDirectoryReady }: { value: Draft; onChange: DraftUpdater; people: Person[]; peopleDirectoryReady: boolean }) {
   return <>
     <label className="admin-label">Title<input required value={value.title} onChange={(e) => onChange('title', e.target.value)} className="admin-field" placeholder="e.g. Arrival" /></label>
     <div className="grid grid-cols-2 gap-3">
@@ -34,8 +36,18 @@ function TitleFormFields({ value, onChange }: { value: Draft; onChange: DraftUpd
     <label className="admin-label">Title banner image URL <span className="font-normal text-[var(--muted)]">(chosen separately for this title)</span><input type="url" value={value.banner_url ?? ''} onChange={(e) => onChange('banner_url', e.target.value || null)} className="admin-field" placeholder="https://..." /><span className="mt-1 block text-xs font-normal text-[var(--muted)]">Paste the wide image URL you want behind this title. Leave empty to use its poster as the banner.</span></label>
     <label className="admin-label">Short description <span className="font-normal text-[var(--muted)]">(shown on cards and in favourites)</span><textarea rows={3} value={value.short_description} onChange={(e) => onChange('short_description', e.target.value)} className="admin-field" placeholder="A concise introduction for catalogue cards" /></label>
     <label className="admin-label">Full description <span className="font-normal text-[var(--muted)]">(shown in the title-page accordion)</span><textarea rows={6} value={value.full_description} onChange={(e) => onChange('full_description', e.target.value)} className="admin-field" placeholder="Tell visitors more about the story, themes, and details of this title." /></label>
-    <label className="admin-label">Actors<textarea rows={4} value={value.actors} onChange={(e) => onChange('actors', e.target.value)} className="admin-field" placeholder="Add actors, one per line. You can include the characters they play." /><span className="mt-1 block text-xs font-normal text-[var(--muted)]">Each line will have its own reserved portrait space on the title page.</span></label>
-    <label className="admin-label">Directors<textarea rows={3} value={value.director} onChange={(e) => onChange('director', e.target.value)} className="admin-field" placeholder="Add directors, one per line." /><span className="mt-1 block text-xs font-normal text-[var(--muted)]">Add one director per line. Each name will appear as a separate card in the horizontal Directors list.</span></label>
+    {peopleDirectoryReady ? (
+      <div className="grid gap-5 md:grid-cols-2">
+        <PeoplePicker label="Cast" people={people.filter((person) => person.role === 'actor')} selectedIds={value.actorIds} onChange={(ids) => onChange('actorIds', ids)} />
+        <PeoplePicker label="Directors" people={people.filter((person) => person.role === 'director')} selectedIds={value.directorIds} onChange={(ids) => onChange('directorIds', ids)} />
+      </div>
+    ) : (
+      <div className="space-y-3 rounded-xl border border-[var(--line)] p-4">
+        <p className="text-xs leading-5 text-[var(--muted)]">The shared people directory becomes available after its Supabase migration is applied. Existing credits can still be edited below.</p>
+        <label className="admin-label">Cast<textarea rows={4} value={value.actors} onChange={(e) => onChange('actors', e.target.value)} className="admin-field" placeholder="Add cast members, one per line." /></label>
+        <label className="admin-label">Directors<textarea rows={3} value={value.director} onChange={(e) => onChange('director', e.target.value)} className="admin-field" placeholder="Add directors, one per line." /></label>
+      </div>
+    )}
     <label className="flex items-center gap-2 text-sm text-[var(--muted)]"><input type="checkbox" checked={value.featured} onChange={(e) => onChange('featured', e.target.checked)} /> Feature on the home page</label>
   </>
 }
@@ -62,6 +74,8 @@ function AdminTabIcon({ tab }: { tab: AdminTab }) {
       return <svg {...common}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" /></svg>
     case 'downloads':
       return <svg {...common}><path d="M12 3v12m0 0 4-4m-4 4-4-4" /><path d="M5 17v3h14v-3" /></svg>
+    case 'people':
+      return <svg {...common}><circle cx="9" cy="8" r="3" /><path d="M3.5 20c.4-3 2.2-4.7 5.5-4.7s5.1 1.7 5.5 4.7M16 5.5a3 3 0 0 1 0 5.8M17 15.5c2.1.5 3.3 2 3.5 4.5" /></svg>
     case 'content':
       return <svg {...common}><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v5h5M10 12h5M10 16h5" /></svg>
     case 'seo':
@@ -74,6 +88,14 @@ function AdminTabIcon({ tab }: { tab: AdminTab }) {
 export default function AdminPage() {
   const [tab, setTab] = useState<AdminTab>('catalogue')
   const [titles, setTitles] = useState<CatalogTitle[]>([])
+  const [people, setPeople] = useState<Person[]>([])
+  const [titlePeopleByTitle, setTitlePeopleByTitle] = useState<Record<string, { actorIds: string[]; directorIds: string[] }>>({})
+  const [peopleDirectoryReady, setPeopleDirectoryReady] = useState(false)
+  const [peopleSetupError, setPeopleSetupError] = useState('')
+  const [personSearch, setPersonSearch] = useState('')
+  const [selectedPersonId, setSelectedPersonId] = useState('')
+  const [personDraft, setPersonDraft] = useState({ first_name: '', family_name: '', profile_poster_url: '', role: 'actor' as PersonRole })
+  const [savingPerson, setSavingPerson] = useState(false)
   const [downloadLinks, setDownloadLinks] = useState<Record<string, Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>>>>({})
   const [downloadTitleId, setDownloadTitleId] = useState('')
   const [editTitleId, setEditTitleId] = useState('')
@@ -100,13 +122,19 @@ export default function AdminPage() {
   const closeAdminDialog = useCallback(() => setAdminDialog(null), [])
   const [busy, setBusy] = useState(false)
   const [savingDownloadLinks, setSavingDownloadLinks] = useState(false)
-  const isSaving = busy || savingDownloadLinks
+  const isSaving = busy || savingDownloadLinks || savingPerson
   const [initialDataReady, setInitialDataReady] = useState(false)
   const sortedTitles = useMemo(() => [...titles].sort((a, b) => a.title.localeCompare(b.title)), [titles])
   const filteredEditTitles = useMemo(() => sortedTitles.filter((item) => matchesTitleSearch(item, editSearch)), [sortedTitles, editSearch])
   const filteredDownloadTitles = useMemo(() => sortedTitles.filter((item) => matchesTitleSearch(item, downloadSearch)), [sortedTitles, downloadSearch])
   const selectedEditTitle = sortedTitles.find((item) => item.id === editTitleId)
   const selectedDownloadTitle = sortedTitles.find((item) => item.id === downloadTitleId)
+  const filteredPeople = useMemo(() => {
+    const query = personSearch.trim().toLocaleLowerCase()
+    return [...people].sort((a, b) => getPersonDisplayName(a).localeCompare(getPersonDisplayName(b))).filter((person) =>
+      !query || getPersonDisplayName(person).toLocaleLowerCase().includes(query) || person.role.includes(query)
+    )
+  }, [people, personSearch])
 
   useEffect(() => {
     if (!downloadSearchOpen) return
@@ -145,7 +173,8 @@ export default function AdminPage() {
     const item = sortedTitles.find((title) => title.id === id)
     if (!item) return
     setEditTitleId(item.id)
-    setDraft({ slug: item.slug, title: item.title, kind: item.kind, year: item.year, genre: item.genre, short_description: item.short_description, full_description: item.full_description, actors: item.actors, director: item.director, poster_url: item.poster_url, banner_url: item.banner_url ?? null, featured: item.featured })
+    const titleCredits = titlePeopleByTitle[item.id] ?? { actorIds: [], directorIds: [] }
+    setDraft({ slug: item.slug, title: item.title, kind: item.kind, year: item.year, genre: item.genre, short_description: item.short_description, full_description: item.full_description, actors: item.actors, director: item.director, actorIds: titleCredits.actorIds, directorIds: titleCredits.directorIds, poster_url: item.poster_url, banner_url: item.banner_url ?? null, featured: item.featured })
     setEditSearch('')
     setEditSearchOpen(false)
   }
@@ -156,12 +185,14 @@ export default function AdminPage() {
       return
     }
     try {
-      const [catalogResult, sectionResult, pageResult, settingsResult, downloadResult] = await Promise.all([
+      const [catalogResult, sectionResult, pageResult, settingsResult, downloadResult, peopleResult, titlePeopleResult] = await Promise.all([
         supabase.from('titles').select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured').order('sort_order').order('title'),
         supabase.from('site_sections').select('section_key,title,description,eyebrow,button_text,supporting_text,extra_copy'),
         supabase.from('site_pages').select('slug,seo_title,seo_description'),
         supabase.from('site_settings').select('palette,site_name,brand_icon,brand_tagline').eq('id', true).maybeSingle(),
         supabase.from('title_download_links').select('title_id,version,quality,url'),
+        supabase.from('people').select('id,first_name,family_name,profile_poster_url,role').order('family_name').order('first_name'),
+        supabase.from('title_people').select('title_id,person_id,sort_order').order('sort_order'),
       ])
       const failure = catalogResult.error || sectionResult.error || pageResult.error || settingsResult.error || downloadResult.error
       if (failure) {
@@ -170,6 +201,26 @@ export default function AdminPage() {
       }
       const loadedTitles = (catalogResult.data ?? []).map((item) => ({ id: item.id, slug: item.slug, title: item.title, kind: item.kind, year: item.release_year ?? 0, genre: item.genre, short_description: item.short_description ?? '', full_description: item.full_description ?? '', actors: item.actors ?? '', director: item.director ?? '', poster_url: item.poster_url, banner_url: item.banner_url ?? null, featured: item.featured }))
       setTitles(loadedTitles)
+      if (peopleResult.error || titlePeopleResult.error) {
+        setPeopleDirectoryReady(false)
+        setPeopleSetupError(peopleResult.error?.message || titlePeopleResult.error?.message || 'The people directory migration is not available yet.')
+        setPeople([])
+        setTitlePeopleByTitle({})
+      } else {
+        const loadedPeople = (peopleResult.data ?? []) as Person[]
+        setPeople(loadedPeople)
+        setPeopleDirectoryReady(true)
+        setPeopleSetupError('')
+        const personById = new Map(loadedPeople.map((person) => [person.id, person]))
+        const creditsByTitle: Record<string, { actorIds: string[]; directorIds: string[] }> = {}
+        for (const credit of titlePeopleResult.data ?? []) {
+          const person = personById.get(credit.person_id)
+          if (!person) continue
+          creditsByTitle[credit.title_id] ??= { actorIds: [], directorIds: [] }
+          creditsByTitle[credit.title_id][person.role === 'actor' ? 'actorIds' : 'directorIds'].push(person.id)
+        }
+        setTitlePeopleByTitle(creditsByTitle)
+      }
       const linksByTitle: Record<string, Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>>> = {}
       for (const row of downloadResult.data ?? []) {
         const quality = row.quality as DownloadQuality
