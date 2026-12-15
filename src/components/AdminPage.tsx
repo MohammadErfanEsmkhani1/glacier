@@ -270,6 +270,64 @@ export default function AdminPage() {
 
   useEffect(() => { void loadData() }, [])
 
+  const startNewPerson = () => {
+    setSelectedPersonId('')
+    setPersonDraft({ first_name: '', family_name: '', profile_poster_url: '', role: 'actor' })
+  }
+
+  const selectPersonForEdit = (person: Person) => {
+    setSelectedPersonId(person.id)
+    setPersonDraft({
+      first_name: person.first_name,
+      family_name: person.family_name,
+      profile_poster_url: person.profile_poster_url ?? '',
+      role: person.role,
+    })
+  }
+
+  const savePerson = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!supabase) return
+    const firstName = personDraft.first_name.trim()
+    const familyName = personDraft.family_name.trim()
+    if (!firstName || !familyName) return
+    setSavingPerson(true)
+    let outcome: AdminDialogContent | null = null
+    try {
+      const payload = {
+        first_name: firstName,
+        family_name: familyName,
+        profile_poster_url: personDraft.profile_poster_url.trim() || null,
+        role: personDraft.role,
+        updated_at: new Date().toISOString(),
+      }
+      const result = selectedPersonId
+        ? await supabase.from('people').update(payload).eq('id', selectedPersonId).select('id,first_name,family_name,profile_poster_url,role').single()
+        : await supabase.from('people').insert(payload).select('id,first_name,family_name,profile_poster_url,role').single()
+
+      if (result.error || !result.data) {
+        outcome = { variant: 'error', title: 'Person could not be saved', message: result.error?.message || 'Please try again.' }
+      } else {
+        const savedPerson = result.data as Person
+        setPeople((current) => [...current.filter((person) => person.id !== savedPerson.id), savedPerson].sort((a, b) => getPersonDisplayName(a).localeCompare(getPersonDisplayName(b))))
+        setSelectedPersonId(savedPerson.id)
+        setPersonDraft({
+          first_name: savedPerson.first_name,
+          family_name: savedPerson.family_name,
+          profile_poster_url: savedPerson.profile_poster_url ?? '',
+          role: savedPerson.role,
+        })
+        await loadData()
+        outcome = { variant: 'success', title: selectedPersonId ? 'Person updated!' : 'Person added!', message: getPersonDisplayName(savedPerson) + ' is ready to assign to titles.' }
+      }
+    } catch (error) {
+      outcome = { variant: 'error', title: 'Person could not be saved', message: error instanceof Error ? error.message : 'Please try again.' }
+    } finally {
+      setSavingPerson(false)
+    }
+    if (outcome) setAdminDialog(outcome)
+  }
+
   const saveTitle = async (event: React.FormEvent<HTMLFormElement>, mode: 'add' | 'edit') => {
     event.preventDefault()
     const formDraft = mode === 'edit' ? draft : addDraft
@@ -309,21 +367,53 @@ export default function AdminPage() {
         if (yearLookupErrorMessage) {
           outcome = { variant: 'error', title: 'Could not save', message: yearLookupErrorMessage }
         } else {
-          const payload = { title: normalizedTitle, slug, kind: formDraft.kind, release_year: formDraft.year, genre: formDraft.genre, short_description: formDraft.short_description, full_description: formDraft.full_description, actors: formDraft.actors, director: formDraft.director, description: formDraft.short_description, poster_url: formDraft.poster_url, banner_url: formDraft.banner_url, featured: formDraft.featured }
-          const result = targetId
-            ? await supabase.from('titles').update(payload).eq('id', targetId)
-            : await supabase.from('titles').insert(payload)
+          const actorNames = peopleDirectoryReady
+            ? formDraft.actorIds.map((id) => people.find((person) => person.id === id)).filter((person): person is Person => Boolean(person)).map(getPersonDisplayName)
+            : formDraft.actors.split(/\\r?\\n/).map((name) => name.trim()).filter(Boolean)
+          const directorNames = peopleDirectoryReady
+            ? formDraft.directorIds.map((id) => people.find((person) => person.id === id)).filter((person): person is Person => Boolean(person)).map(getPersonDisplayName)
+            : formDraft.director.split(/\\r?\\n/).map((name) => name.trim()).filter(Boolean)
+          const payload = { title: normalizedTitle, slug, kind: formDraft.kind, release_year: formDraft.year, genre: formDraft.genre, short_description: formDraft.short_description, full_description: formDraft.full_description, actors: actorNames.join('\\n'), director: directorNames.join('\\n'), description: formDraft.short_description, poster_url: formDraft.poster_url, banner_url: formDraft.banner_url, featured: formDraft.featured }
 
-          if (result.error) {
-            outcome = { variant: 'error', title: 'Save failed', message: result.error.message }
+          let savedTitleId = targetId
+          let titleSaveError: string | null = null
+          if (targetId) {
+            const { error } = await supabase.from('titles').update(payload).eq('id', targetId)
+            titleSaveError = error?.message ?? null
           } else {
+            const { data: insertedTitle, error } = await supabase.from('titles').insert(payload).select('id').single()
+            titleSaveError = error?.message ?? null
+            savedTitleId = insertedTitle?.id ?? null
+          }
+
+          if (titleSaveError || !savedTitleId) {
+            outcome = { variant: 'error', title: 'Save failed', message: titleSaveError || 'The title was saved without returning its identifier.' }
+          } else {
+            let creditSaveError = ''
+            if (peopleDirectoryReady) {
+              const { error: clearCreditsError } = await supabase.from('title_people').delete().eq('title_id', savedTitleId)
+              if (clearCreditsError) {
+                creditSaveError = clearCreditsError.message
+              } else {
+                const creditRows = [
+                  ...formDraft.actorIds.map((person_id, sort_order) => ({ title_id: savedTitleId, person_id, sort_order })),
+                  ...formDraft.directorIds.map((person_id, sort_order) => ({ title_id: savedTitleId, person_id, sort_order })),
+                ]
+                if (creditRows.length > 0) {
+                  const { error: insertCreditsError } = await supabase.from('title_people').insert(creditRows)
+                  if (insertCreditsError) creditSaveError = insertCreditsError.message
+                }
+              }
+            }
             if (mode === 'add') {
               setAddDraft(emptyDraft)
               setAddModalOpen(false)
             }
             await loadData()
             window.dispatchEvent(new Event('glacier:catalogue-updated'))
-            outcome = { variant: 'success', title: mode === 'edit' ? 'Updated!' : 'Added!', message: mode === 'edit' ? 'Title changes saved.' : 'Title added to your catalogue.' }
+            outcome = creditSaveError
+              ? { variant: 'error', title: 'Title saved, credits need attention', message: 'The title details were saved, but its cast/director selections could not be updated: ' + creditSaveError }
+              : { variant: 'success', title: mode === 'edit' ? 'Updated!' : 'Added!', message: mode === 'edit' ? 'Title and credits saved.' : 'Title and credits added to your catalogue.' }
           }
         }
       }
@@ -555,7 +645,7 @@ export default function AdminPage() {
           <span className="w-fit rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-medium text-[var(--text)]">Supabase connected</span>
         </div>
         <div className="mt-8 flex flex-wrap gap-2" role="tablist" aria-label="Admin sections">
-          {tabButton('catalogue', 'Catalogue')}{tabButton('downloads', 'Download links')}{tabButton('content', 'Section content')}{tabButton('seo', 'Page SEO')}{tabButton('appearance', 'Appearance')}
+          {tabButton('catalogue', 'Catalogue')}{tabButton('downloads', 'Download links')}{tabButton('people', 'Actors & Directors')}{tabButton('content', 'Section content')}{tabButton('seo', 'Page SEO')}{tabButton('appearance', 'Appearance')}
         </div>
         {notice && <p role="status" className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{notice}</p>}
         {tab === 'catalogue' && <>
@@ -595,7 +685,7 @@ export default function AdminPage() {
                 {selectedEditTitle
                   ? <form onSubmit={(event) => void saveTitle(event, 'edit')} className="admin-panel h-fit space-y-4">
                       <div><h3 className="font-serif text-2xl text-[var(--text)]">Edit {selectedEditTitle.title}</h3><p className="mt-2 text-sm text-[var(--muted)]">Changes are shared with every Glacier visitor.</p></div>
-                      <TitleFormFields value={draft} onChange={updateDraft} />
+                      <TitleFormFields value={draft} onChange={updateDraft} people={people} peopleDirectoryReady={peopleDirectoryReady} />
                       <div className="flex flex-wrap gap-2"><button disabled={busy} type="submit" className="admin-primary">{busy ? 'Saving…' : 'Save changes'}</button><button type="button" onClick={() => requestDeleteTitle(selectedEditTitle.id)} className="admin-danger">Delete title</button></div>
                     </form>
                   : <div className="admin-panel"><p className="text-sm text-[var(--muted)]">Select a title above to show its editing form.</p></div>}
@@ -610,7 +700,7 @@ export default function AdminPage() {
               </div>
               {notice && <p role="status" className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{notice}</p>}
               <form onSubmit={(event) => void saveTitle(event, 'add')} className="mt-6 space-y-4">
-                <TitleFormFields value={addDraft} onChange={updateAddDraft} />
+                <TitleFormFields value={addDraft} onChange={updateAddDraft} people={people} peopleDirectoryReady={peopleDirectoryReady} />
                 <div className="flex flex-wrap gap-2"><button disabled={busy} type="submit" className="admin-primary">{busy ? 'Saving…' : 'Add to catalogue'}</button><button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary">Cancel</button></div>
               </form>
             </div>
@@ -636,6 +726,53 @@ export default function AdminPage() {
           </div>
           {selectedDownloadTitle && <><div className="mt-6 grid gap-6 md:grid-cols-2">{downloadVersions.map((version) => <div key={version} className="rounded-xl border border-[var(--line)] p-4"><h3 className="font-serif text-xl text-[var(--text)]">{version === 'subbed' ? 'Subtitled' : 'Dubbed'}</h3><p className="mt-2 text-sm text-[var(--muted)]">{version === 'subbed' ? 'Movie with Persian subtitles' : 'Movie dubbed in Persian'}</p><div className="mt-4 space-y-3">{downloadQualities.map((quality) => <label key={quality} className="admin-label">{quality} download URL<input type="url" value={downloadDraft[version][quality]} onChange={(e) => setDownloadDraft((current) => ({ ...current, [version]: { ...current[version], [quality]: e.target.value } }))} className="admin-field" placeholder="https://..." /></label>)}</div></div>)}</div><div className="mt-6 flex flex-wrap items-center gap-3"><button disabled={savingDownloadLinks || !downloadTitleId} type="button" onClick={() => void saveDownloadLinks()} className="admin-primary">{savingDownloadLinks ? 'Saving…' : 'Save download links'}</button><span className="text-xs text-[var(--muted)]">Only non-empty links appear to visitors.</span></div></>}
         </div>}</section>}
+        {tab === 'people' && <section className="mt-7 space-y-6">
+          <header>
+            <h2 className="font-serif text-2xl text-[var(--text)]">Actors & Directors</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-7 text-[var(--muted)]">Create a reusable people directory. Add each person once, then select them from a list when editing a title's cast or directors.</p>
+          </header>
+          {!peopleDirectoryReady ? (
+            <div className="admin-panel">
+              <h3 className="font-serif text-xl text-[var(--text)]">Database setup required</h3>
+              <p className="mt-2 text-sm leading-7 text-[var(--muted)]">The people directory needs its Supabase migration before it can be used. The existing title credits are still available in their original text fields until setup is complete.</p>
+              {peopleSetupError && <p className="mt-3 break-words rounded-lg border border-[var(--line)] bg-[var(--page)] p-3 text-xs text-[var(--muted)]">Database response: {peopleSetupError}</p>}
+              <a className="mt-4 inline-flex text-sm font-semibold text-[var(--accent)] underline underline-offset-4" href="https://github.com/MohammadErfanEsmkhani1/glacier/blob/feature/glacier-pages-admin-foundation/supabase/migrations/202612150001_people_directory.sql" target="_blank" rel="noreferrer">Open the people directory migration</a>
+              <p className="mt-3 text-xs text-[var(--muted)]">Apply this SQL once in Supabase Dashboard → SQL Editor. The migration imports the current actor and director names.</p>
+            </div>
+          ) : (
+            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+              <section className="admin-panel min-w-0">
+                <div className="flex items-center justify-between gap-3">
+                  <div><h3 className="font-serif text-xl text-[var(--text)]">People directory</h3><p className="mt-1 text-xs text-[var(--muted)]">{people.length} people saved</p></div>
+                  <button type="button" onClick={startNewPerson} className="admin-primary shrink-0">Add person</button>
+                </div>
+                <label className="admin-label mt-5 block">Search people<input value={personSearch} onChange={(event) => setPersonSearch(event.target.value)} className="admin-field" placeholder="Search first name, family name, or role" /></label>
+                <div className="mt-4 max-h-[34rem] space-y-2 overflow-y-auto">
+                  {filteredPeople.map((person) => (
+                    <button key={person.id} type="button" onClick={() => selectPersonForEdit(person)} aria-pressed={selectedPersonId === person.id} className={selectedPersonId === person.id ? 'flex w-full items-center gap-3 rounded-xl border border-[var(--accent)] bg-[var(--page)] p-3 text-left' : 'flex w-full items-center gap-3 rounded-xl border border-[var(--line)] p-3 text-left transition hover:bg-[var(--page)]'}>
+                      {person.profile_poster_url
+                        ? <img src={person.profile_poster_url} alt="" loading="lazy" className="h-14 w-10 shrink-0 rounded-md border border-[var(--line)] object-cover" />
+                        : <span aria-hidden="true" className="grid h-14 w-10 shrink-0 place-items-center rounded-md border border-[var(--line)] bg-[var(--page)] text-[var(--muted)]">♙</span>}
+                      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-[var(--text)]">{getPersonDisplayName(person)}</span><span className="mt-1 block text-xs capitalize text-[var(--muted)]">{person.role}</span></span>
+                      <span className="text-xs font-semibold text-[var(--accent)]">{selectedPersonId === person.id ? 'Editing' : 'Edit'}</span>
+                    </button>
+                  ))}
+                  {filteredPeople.length === 0 && <p className="rounded-lg border border-dashed border-[var(--line)] p-4 text-sm text-[var(--muted)]">{people.length ? 'No people match this search.' : 'No people yet. Add your first actor or director.'}</p>}
+                </div>
+              </section>
+
+              <form onSubmit={(event) => void savePerson(event)} className="admin-panel space-y-4">
+                <div><h3 className="font-serif text-xl text-[var(--text)]">{selectedPersonId ? 'Edit person' : 'Add a person'}</h3><p className="mt-1 text-xs text-[var(--muted)]">Names and profile posters are shared across every title using this person.</p></div>
+                <label className="admin-label">First name<input required value={personDraft.first_name} onChange={(event) => setPersonDraft((current) => ({ ...current, first_name: event.target.value }))} className="admin-field" placeholder="e.g. Florence" /></label>
+                <label className="admin-label">Family name<input required value={personDraft.family_name} onChange={(event) => setPersonDraft((current) => ({ ...current, family_name: event.target.value }))} className="admin-field" placeholder="e.g. Pugh" /></label>
+                <label className="admin-label">Profile poster URL<input type="url" value={personDraft.profile_poster_url} onChange={(event) => setPersonDraft((current) => ({ ...current, profile_poster_url: event.target.value }))} className="admin-field" placeholder="https://..." /></label>
+                <label className="admin-label">Person type<select value={personDraft.role} onChange={(event) => setPersonDraft((current) => ({ ...current, role: event.target.value as PersonRole }))} className="admin-field"><option value="actor">Actor</option><option value="director">Director</option></select></label>
+                {personDraft.profile_poster_url && <div className="flex items-center gap-3 rounded-xl border border-[var(--line)] p-3"><img src={personDraft.profile_poster_url} alt="" className="h-20 w-14 rounded-lg border border-[var(--line)] object-cover" /><span className="text-xs text-[var(--muted)]">Profile poster preview</span></div>}
+                <div className="flex flex-wrap gap-2"><button type="submit" disabled={savingPerson || !personDraft.first_name.trim() || !personDraft.family_name.trim()} className="admin-primary">{savingPerson ? 'Saving…' : selectedPersonId ? 'Save changes' : 'Add person'}</button>{selectedPersonId && <button type="button" onClick={startNewPerson} className="admin-secondary">New person</button>}</div>
+              </form>
+            </div>
+          )}
+        </section>}
         {tab === 'content' && <section className="mt-7 space-y-7">
           <div className="admin-panel">
             <h2 className="font-serif text-2xl text-[var(--text)]">Home hero</h2>
