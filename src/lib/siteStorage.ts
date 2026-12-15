@@ -65,7 +65,7 @@ export const defaultCopy: Record<string, SiteCopy> = {
     title: 'My movies',
     description: 'Keep the stories you love close. Your favourites and recently viewed titles will live here when you create an account.',
     eyebrow: 'Your personal space',
-    supportingText: 'Your latest watches and the five titles you most recently saved.',
+    supportingText: 'Your latest watches and the titles you most recently saved.',
     extras: {
       recentEyebrow: 'Pick up where you left off',
       favoritesEyebrow: 'Freshly saved',
