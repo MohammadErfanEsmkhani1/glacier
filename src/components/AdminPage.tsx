@@ -93,6 +93,7 @@ export default function AdminPage() {
   const [peopleDirectoryReady, setPeopleDirectoryReady] = useState(false)
   const [peopleSetupError, setPeopleSetupError] = useState('')
   const [personSearch, setPersonSearch] = useState('')
+  const [personRoleFilter, setPersonRoleFilter] = useState<'all' | PersonRole>('all')
   const [selectedPersonId, setSelectedPersonId] = useState('')
   const [personModalOpen, setPersonModalOpen] = useState(false)
   const [personDraft, setPersonDraft] = useState({ first_name: '', family_name: '', profile_poster_url: '', role: 'actor' as PersonRole })
@@ -130,12 +131,18 @@ export default function AdminPage() {
   const filteredDownloadTitles = useMemo(() => sortedTitles.filter((item) => matchesTitleSearch(item, downloadSearch)), [sortedTitles, downloadSearch])
   const selectedEditTitle = sortedTitles.find((item) => item.id === editTitleId)
   const selectedDownloadTitle = sortedTitles.find((item) => item.id === downloadTitleId)
+  const castCount = people.filter((person) => person.role === 'actor').length
+  const directorCount = people.filter((person) => person.role === 'director').length
   const filteredPeople = useMemo(() => {
     const query = personSearch.trim().toLocaleLowerCase()
-    return [...people].sort((a, b) => getPersonDisplayName(a).localeCompare(getPersonDisplayName(b))).filter((person) =>
-      !query || getPersonDisplayName(person).toLocaleLowerCase().includes(query) || person.role.includes(query)
-    )
-  }, [people, personSearch])
+    return [...people]
+      .sort((a, b) => getPersonDisplayName(a).localeCompare(getPersonDisplayName(b)))
+      .filter((person) => {
+        const matchesRole = personRoleFilter === 'all' || person.role === personRoleFilter
+        const matchesSearch = !query || getPersonDisplayName(person).toLocaleLowerCase().includes(query) || person.role.includes(query)
+        return matchesRole && matchesSearch
+      })
+  }, [people, personSearch, personRoleFilter])
 
   useEffect(() => {
     if (!downloadSearchOpen) return
@@ -757,7 +764,29 @@ export default function AdminPage() {
           ) : (
             <section className="admin-panel min-w-0">
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                <div><h3 className="font-serif text-xl text-[var(--text)]">Cast</h3><p className="mt-1 text-xs text-[var(--muted)]">{people.length} people saved</p></div>
+                <div>
+                  <h3 className="font-serif text-xl text-[var(--text)]">Cast</h3>
+                  <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter people by role">
+                    {([
+                      { value: 'all', label: 'All', count: people.length },
+                      { value: 'actor', label: 'Cast', count: castCount },
+                      { value: 'director', label: 'Directors', count: directorCount },
+                    ] as const).map((filter) => (
+                      <button
+                        key={filter.value}
+                        type="button"
+                        onClick={() => setPersonRoleFilter(filter.value)}
+                        aria-pressed={personRoleFilter === filter.value}
+                        className={personRoleFilter === filter.value
+                          ? 'inline-flex items-center gap-2 rounded-full border border-[var(--accent)] bg-[var(--accent)]/10 px-3 py-1.5 text-sm font-medium text-[var(--text)]'
+                          : 'inline-flex items-center gap-2 rounded-full border border-[var(--line)] px-3 py-1.5 text-sm text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]'}
+                      >
+                        <span>{filter.label}</span>
+                        <span className="text-xs tabular-nums text-[var(--muted)]">{filter.count}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <button type="button" onClick={startNewPerson} className="admin-primary shrink-0">Add person</button>
               </div>
               <label className="admin-label mt-5 block">Search people<input value={personSearch} onChange={(event) => setPersonSearch(event.target.value)} className="admin-field" placeholder="Search first name, family name, or role" /></label>
