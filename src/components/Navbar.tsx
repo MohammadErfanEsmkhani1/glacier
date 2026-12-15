@@ -64,10 +64,9 @@ export default function Navbar({ mode, onToggleMode }: NavbarProps) {
   }, [])
 
   useEffect(() => {
-    const sections = items
-      .map(({ key }) => document.getElementById(key))
-      .filter((el): el is HTMLElement => el !== null)
-
+    // HomePage and its sections are lazy-loaded independently from the navbar.
+    // Keep this list current as those sections mount or are remounted.
+    let sections: HTMLElement[] = []
     let frame = 0
 
     const updateActive = () => {
@@ -89,12 +88,23 @@ export default function Navbar({ mode, onToggleMode }: NavbarProps) {
       })
     }
 
-    updateActive()
+    const refreshSections = () => {
+      sections = items
+        .map(({ key }) => document.getElementById(key))
+        .filter((el): el is HTMLElement => el !== null)
+      updateActive()
+    }
+
+    refreshSections()
+    const sectionObserver = new MutationObserver(refreshSections)
+    sectionObserver.observe(document.body, { childList: true, subtree: true })
+
     window.addEventListener('scroll', updateActive, { passive: true })
     window.addEventListener('resize', updateActive)
 
     return () => {
       if (frame) cancelAnimationFrame(frame)
+      sectionObserver.disconnect()
       window.removeEventListener('scroll', updateActive)
       window.removeEventListener('resize', updateActive)
     }
