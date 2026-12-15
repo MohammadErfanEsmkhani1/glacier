@@ -42,6 +42,35 @@ function TitleFormFields({ value, onChange }: { value: Draft; onChange: DraftUpd
 
 const pageLabels: Record<string, string> = { home: 'Home', categories: 'Categories', login: 'Sign in', register: 'Registration' }
 
+
+function AdminTabIcon({ tab }: { tab: AdminTab }) {
+  const iconClass = 'h-4 w-4 shrink-0'
+  const common = {
+    className: iconClass,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.8,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true as const,
+    focusable: false as const,
+  }
+
+  switch (tab) {
+    case 'catalogue':
+      return <svg {...common}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" /></svg>
+    case 'downloads':
+      return <svg {...common}><path d="M12 3v12m0 0 4-4m-4 4-4-4" /><path d="M5 17v3h14v-3" /></svg>
+    case 'content':
+      return <svg {...common}><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v5h5M10 12h5M10 16h5" /></svg>
+    case 'seo':
+      return <svg {...common}><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
+    case 'appearance':
+      return <svg {...common}><path d="M4 7h6m4 0h6M4 17h2m4 0h10" /><circle cx="12" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></svg>
+  }
+}
+
 export default function AdminPage() {
   const [tab, setTab] = useState<AdminTab>('catalogue')
   const [titles, setTitles] = useState<CatalogTitle[]>([])
@@ -454,7 +483,16 @@ export default function AdminPage() {
   }
 
   const tabButton = (key: AdminTab, label: string) => (
-    <button type="button" onClick={() => { setTab(key); setNotice('') }} className={tab === key ? 'admin-tab is-active' : 'admin-tab'}>{label}</button>
+    <button
+      type="button"
+      role="tab"
+      aria-selected={tab === key}
+      onClick={() => { setTab(key); setNotice('') }}
+      className={tab === key ? 'admin-tab is-active inline-flex items-center gap-2' : 'admin-tab inline-flex items-center gap-2'}
+    >
+      <AdminTabIcon tab={key} />
+      <span>{label}</span>
+    </button>
   )
 
   return (
