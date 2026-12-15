@@ -290,7 +290,7 @@ export default function AdminPage() {
     if (!supabase) return
     const firstName = personDraft.first_name.trim()
     const familyName = personDraft.family_name.trim()
-    if (!firstName || !familyName) return
+    if (!firstName) return
     setSavingPerson(true)
     let outcome: AdminDialogContent | null = null
     try {
@@ -763,12 +763,12 @@ export default function AdminPage() {
 
               <form onSubmit={(event) => void savePerson(event)} className="admin-panel space-y-4">
                 <div><h3 className="font-serif text-xl text-[var(--text)]">{selectedPersonId ? 'Edit person' : 'Add a person'}</h3><p className="mt-1 text-xs text-[var(--muted)]">Names and profile posters are shared across every title using this person.</p></div>
-                <label className="admin-label">First name<input required value={personDraft.first_name} onChange={(event) => setPersonDraft((current) => ({ ...current, first_name: event.target.value }))} className="admin-field" placeholder="e.g. Florence" /></label>
-                <label className="admin-label">Family name<input required value={personDraft.family_name} onChange={(event) => setPersonDraft((current) => ({ ...current, family_name: event.target.value }))} className="admin-field" placeholder="e.g. Pugh" /></label>
+                <label className="admin-label">Name<input required value={personDraft.first_name} onChange={(event) => setPersonDraft((current) => ({ ...current, first_name: event.target.value }))} className="admin-field" placeholder="e.g. Florence" /></label>
+                <label className="admin-label">Family name <span className="font-normal text-[var(--muted)]">(optional)</span><input value={personDraft.family_name} onChange={(event) => setPersonDraft((current) => ({ ...current, family_name: event.target.value }))} className="admin-field" placeholder="e.g. Pugh" /></label>
                 <label className="admin-label">Profile poster URL<input type="url" value={personDraft.profile_poster_url} onChange={(event) => setPersonDraft((current) => ({ ...current, profile_poster_url: event.target.value }))} className="admin-field" placeholder="https://..." /></label>
                 <label className="admin-label">Person type<select value={personDraft.role} onChange={(event) => setPersonDraft((current) => ({ ...current, role: event.target.value as PersonRole }))} className="admin-field"><option value="actor">Actor</option><option value="director">Director</option></select></label>
                 {personDraft.profile_poster_url && <div className="flex items-center gap-3 rounded-xl border border-[var(--line)] p-3"><img src={personDraft.profile_poster_url} alt="" className="h-20 w-14 rounded-lg border border-[var(--line)] object-cover" /><span className="text-xs text-[var(--muted)]">Profile poster preview</span></div>}
-                <div className="flex flex-wrap gap-2"><button type="submit" disabled={savingPerson || !personDraft.first_name.trim() || !personDraft.family_name.trim()} className="admin-primary">{savingPerson ? 'Saving…' : selectedPersonId ? 'Save changes' : 'Add person'}</button>{selectedPersonId && <button type="button" onClick={startNewPerson} className="admin-secondary">New person</button>}</div>
+                <div className="flex flex-wrap gap-2"><button type="submit" disabled={savingPerson || !personDraft.first_name.trim()} className="admin-primary">{savingPerson ? 'Saving…' : selectedPersonId ? 'Save changes' : 'Add person'}</button>{selectedPersonId && <button type="button" onClick={startNewPerson} className="admin-secondary">New person</button>}</div>
               </form>
             </div>
           )}
