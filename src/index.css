@@ -1381,6 +1381,7 @@
     min-width:0;
     max-width:100%;
     justify-self:stretch;
+    justify-content:center;
   }
   .glacier-homebar-nav > button {
     width:auto;
