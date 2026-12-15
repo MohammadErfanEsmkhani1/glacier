@@ -161,11 +161,11 @@ export default function Hero() {
       <div className="hero-atmosphere absolute inset-0" aria-hidden="true">
         <div className="hero-atmosphere-clouds" />
       </div>
-      <div aria-hidden="true" className="hero-color-shader pointer-events-none absolute inset-0" />
       <div aria-hidden="true" className="hero-theme-overlay pointer-events-none absolute inset-0" />
       <div aria-hidden="true" className="absolute inset-0 bg-black/25" />
       <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(0,0,0,.28)_0%,transparent_24%,transparent_61%,rgba(0,0,0,.48)_100%)]" />
       <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(to_right,rgba(0,0,0,.18)_0%,transparent_20%,transparent_80%,rgba(0,0,0,.18)_100%)]" />
+      <div aria-hidden="true" className="hero-color-shader pointer-events-none absolute inset-0 z-[1]" />
       <div className="relative z-10 flex min-h-[100svh] flex-1 flex-col items-center justify-center px-6 pb-28 pt-32 text-center">
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.1, ease: 'easeOut' }} className="mb-7 flex flex-col items-center gap-3">
           <div className="flex items-center gap-3"><span className="text-2xl text-white">{getBrandIconGlyph(branding.icon)}</span><span className="pl-[0.28em] font-sans text-sm font-medium uppercase tracking-[0.3em] text-white">{branding.name}</span></div>
