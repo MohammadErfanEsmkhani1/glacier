@@ -229,6 +229,29 @@
   mix-blend-mode: screen;
 }
 
+/* A restrained, slow-moving color wash that enriches the hero video on every viewport. */
+.hero-color-shader {
+  background:
+    radial-gradient(ellipse 42% 52% at 12% 28%, rgba(52, 211, 205, .30), transparent 74%),
+    radial-gradient(ellipse 48% 42% at 86% 20%, rgba(130, 102, 255, .28), transparent 74%),
+    radial-gradient(ellipse 44% 48% at 78% 88%, rgba(244, 115, 160, .20), transparent 76%),
+    radial-gradient(ellipse 42% 42% at 18% 92%, rgba(245, 180, 95, .15), transparent 76%);
+  background-size: 145% 145%;
+  background-position: 0% 50%;
+  mix-blend-mode: screen;
+  opacity: .46;
+  animation: glacier-color-shift 38s ease-in-out infinite alternate;
+}
+
+@keyframes glacier-color-shift {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-color-shader { animation: none; }
+}
+
 /* Soft, atmospheric haze shared by recommendations and account highlights. */
 .site-home #exhibit.recommendations-atmosphere {
   background:
