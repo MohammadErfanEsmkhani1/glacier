@@ -15,11 +15,13 @@ export default function CategoryPage() {
   const copy = useSectionCopy('categories')
   const copyReady = useSectionCopyReady('categories')
   const { userId, favoriteIds, toggleFavorite, loading: favoritesLoading, error: favoriteError } = useFavorites()
-  const filtered = useMemo(() => titles.filter((item) => {
-    const term = query.trim().toLowerCase()
-    return (kind === 'all' || item.kind === kind) &&
-      (!term || (item.title + ' ' + item.genre + ' ' + item.year + ' ' + item.short_description).toLowerCase().includes(term))
-  }), [titles, kind, query])
+  const filtered = useMemo(() => titles
+    .filter((item) => {
+      const term = query.trim().toLowerCase()
+      return (kind === 'all' || item.kind === kind) &&
+        (!term || (item.title + ' ' + item.genre + ' ' + item.year + ' ' + item.short_description).toLowerCase().includes(term))
+    })
+    .sort((a, b) => b.year - a.year || (Date.parse(b.createdAt ?? '') || 0) - (Date.parse(a.createdAt ?? '') || 0) || a.title.localeCompare(b.title)), [titles, kind, query])
   const heading = kind === 'all' ? 'Everything' : kind === 'movie' ? 'Movies' : 'Series'
 
   return (
