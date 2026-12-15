@@ -308,7 +308,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                 {userId ? (
                   <button type="button" disabled={favoritesLoading} aria-pressed={isFavorite} onClick={() => void toggleFavorite(title.id)} className="favorite-action mt-5 self-start rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:bg-[var(--surface)] disabled:opacity-50">{isFavorite ? '♥ Saved to favorites' : '♡ Add to favorites'}</button>
                 ) : (
-                  <a href="/register" className="mt-5 inline-flex self-start rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]">Sign in to save</a>
+                  <a href="/register" className="favorite-action mt-5 inline-flex self-start rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]">Sign in to save</a>
                 )}
                 <div className="mt-8 h-px w-20 bg-[var(--accent)]/60" />
                 <div className="title-info-stack mt-8">
