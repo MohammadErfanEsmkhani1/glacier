@@ -6,6 +6,7 @@ export type Person = {
   family_name: string
   profile_poster_url: string | null
   role: PersonRole
+  created_at?: string
 }
 
 export function getPersonDisplayName(person: Pick<Person, 'first_name' | 'family_name'>) {
