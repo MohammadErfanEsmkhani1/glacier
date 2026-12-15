@@ -43,7 +43,7 @@ function TitleFormFields({ value, onChange, people, peopleDirectoryReady }: { va
       </div>
     ) : (
       <div className="space-y-3 rounded-xl border border-[var(--line)] p-4">
-        <p className="text-xs leading-5 text-[var(--muted)]">The shared people directory becomes available after its Supabase migration is applied. Existing credits can still be edited below.</p>
+        <p className="text-xs leading-5 text-[var(--muted)]">The shared cast list becomes available after its Supabase migration is applied. Existing credits can still be edited below.</p>
         <label className="admin-label">Cast<textarea rows={4} value={value.actors} onChange={(e) => onChange('actors', e.target.value)} className="admin-field" placeholder="Add cast members, one per line." /></label>
         <label className="admin-label">Directors<textarea rows={3} value={value.director} onChange={(e) => onChange('director', e.target.value)} className="admin-field" placeholder="Add directors, one per line." /></label>
       </div>
@@ -213,7 +213,7 @@ export default function AdminPage() {
       setTitles(loadedTitles)
       if (peopleResult.error || titlePeopleResult.error) {
         setPeopleDirectoryReady(false)
-        setPeopleSetupError(peopleResult.error?.message || titlePeopleResult.error?.message || 'The people directory migration is not available yet.')
+        setPeopleSetupError(peopleResult.error?.message || titlePeopleResult.error?.message || 'Cast setup is not available yet.')
         setPeople([])
         setTitlePeopleByTitle({})
       } else {
@@ -658,7 +658,7 @@ export default function AdminPage() {
           <span className="w-fit rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-medium text-[var(--text)]">Supabase connected</span>
         </div>
         <div className="mt-8 flex flex-wrap gap-2" role="tablist" aria-label="Admin sections">
-          {tabButton('catalogue', 'Catalogue')}{tabButton('downloads', 'Download links')}{tabButton('people', 'Actors & Directors')}{tabButton('content', 'Section content')}{tabButton('seo', 'Page SEO')}{tabButton('appearance', 'Appearance')}
+          {tabButton('catalogue', 'Catalogue')}{tabButton('downloads', 'Download links')}{tabButton('people', 'Cast')}{tabButton('content', 'Section content')}{tabButton('seo', 'Page SEO')}{tabButton('appearance', 'Appearance')}
         </div>
         {notice && <p role="status" className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{notice}</p>}
         {tab === 'catalogue' && <>
@@ -742,22 +742,22 @@ export default function AdminPage() {
         {tab === 'people' && <section className="mt-7 space-y-6">
           <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
-              <h2 className="font-serif text-2xl text-[var(--text)]">Actors & Directors</h2>
-              <p className="mt-2 max-w-2xl text-sm leading-7 text-[var(--muted)]">Create a reusable people directory. Add each person once, then select them from a list when editing a title's cast or directors.</p>
+              <h2 className="font-serif text-2xl text-[var(--text)]">Cast</h2>
+              <p className="mt-2 max-w-2xl text-sm leading-7 text-[var(--muted)]">Manage the cast and directors used across your titles. Add each person once, then select them when editing a title.</p>
             </div>
           </header>
           {!peopleDirectoryReady ? (
             <div className="admin-panel">
               <h3 className="font-serif text-xl text-[var(--text)]">Database setup required</h3>
-              <p className="mt-2 text-sm leading-7 text-[var(--muted)]">The people directory needs its Supabase migration before it can be used. The existing title credits are still available in their original text fields until setup is complete.</p>
+              <p className="mt-2 text-sm leading-7 text-[var(--muted)]">Cast management needs its Supabase migration before it can be used. The existing title credits are still available in their original text fields until setup is complete.</p>
               {peopleSetupError && <p className="mt-3 break-words rounded-lg border border-[var(--line)] bg-[var(--page)] p-3 text-xs text-[var(--muted)]">Database response: {peopleSetupError}</p>}
-              <a className="mt-4 inline-flex text-sm font-semibold text-[var(--accent)] underline underline-offset-4" href="https://github.com/MohammadErfanEsmkhani1/glacier/blob/feature/glacier-pages-admin-foundation/supabase/migrations/202612150001_people_directory.sql" target="_blank" rel="noreferrer">Open the people directory migration</a>
+              <a className="mt-4 inline-flex text-sm font-semibold text-[var(--accent)] underline underline-offset-4" href="https://github.com/MohammadErfanEsmkhani1/glacier/blob/feature/glacier-pages-admin-foundation/supabase/migrations/202612150001_people_directory.sql" target="_blank" rel="noreferrer">Open the cast setup migration</a>
               <p className="mt-3 text-xs text-[var(--muted)]">Apply this SQL once in Supabase Dashboard → SQL Editor. The migration imports the current actor and director names.</p>
             </div>
           ) : (
             <section className="admin-panel min-w-0">
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                <div><h3 className="font-serif text-xl text-[var(--text)]">People directory</h3><p className="mt-1 text-xs text-[var(--muted)]">{people.length} people saved</p></div>
+                <div><h3 className="font-serif text-xl text-[var(--text)]">Cast</h3><p className="mt-1 text-xs text-[var(--muted)]">{people.length} people saved</p></div>
                 <button type="button" onClick={startNewPerson} className="admin-primary shrink-0">Add person</button>
               </div>
               <label className="admin-label mt-5 block">Search people<input value={personSearch} onChange={(event) => setPersonSearch(event.target.value)} className="admin-field" placeholder="Search first name, family name, or role" /></label>
