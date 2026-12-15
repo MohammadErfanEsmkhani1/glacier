@@ -126,7 +126,7 @@ export default function AdminPage() {
   const [savingDownloadLinks, setSavingDownloadLinks] = useState(false)
   const isSaving = busy || savingDownloadLinks || savingPerson
   const [initialDataReady, setInitialDataReady] = useState(false)
-  const sortedTitles = useMemo(() => [...titles].sort((a, b) => a.title.localeCompare(b.title)), [titles])
+  const sortedTitles = useMemo(() => [...titles].sort((a, b) => b.year - a.year || (Date.parse(b.createdAt ?? '') || 0) - (Date.parse(a.createdAt ?? '') || 0) || a.title.localeCompare(b.title)), [titles])
   const filteredEditTitles = useMemo(() => sortedTitles.filter((item) => matchesTitleSearch(item, editSearch)), [sortedTitles, editSearch])
   const filteredDownloadTitles = useMemo(() => sortedTitles.filter((item) => matchesTitleSearch(item, downloadSearch)), [sortedTitles, downloadSearch])
   const selectedEditTitle = sortedTitles.find((item) => item.id === editTitleId)
@@ -136,7 +136,7 @@ export default function AdminPage() {
   const filteredPeople = useMemo(() => {
     const query = personSearch.trim().toLocaleLowerCase()
     return [...people]
-      .sort((a, b) => getPersonDisplayName(a).localeCompare(getPersonDisplayName(b)))
+      .sort((a, b) => (Date.parse(b.created_at ?? '') || 0) - (Date.parse(a.created_at ?? '') || 0) || getPersonDisplayName(a).localeCompare(getPersonDisplayName(b)))
       .filter((person) => {
         const matchesRole = personRoleFilter === 'all' || person.role === personRoleFilter
         const matchesSearch = !query || getPersonDisplayName(person).toLocaleLowerCase().includes(query) || person.role.includes(query)
@@ -203,12 +203,12 @@ export default function AdminPage() {
     }
     try {
       const [catalogResult, sectionResult, pageResult, settingsResult, downloadResult, peopleResult, titlePeopleResult] = await Promise.all([
-        supabase.from('titles').select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured').order('sort_order').order('title'),
+        supabase.from('titles').select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured,created_at').order('release_year', { ascending: false }).order('created_at', { ascending: false }),
         supabase.from('site_sections').select('section_key,title,description,eyebrow,button_text,supporting_text,extra_copy'),
         supabase.from('site_pages').select('slug,seo_title,seo_description'),
         supabase.from('site_settings').select('palette,site_name,brand_icon,brand_tagline').eq('id', true).maybeSingle(),
         supabase.from('title_download_links').select('title_id,version,quality,url'),
-        supabase.from('people').select('id,first_name,family_name,profile_poster_url,role').order('family_name').order('first_name'),
+        supabase.from('people').select('id,first_name,family_name,profile_poster_url,role,created_at').order('created_at', { ascending: false }),
         supabase.from('title_people').select('title_id,person_id,sort_order').order('sort_order'),
       ])
       const failure = catalogResult.error || sectionResult.error || pageResult.error || settingsResult.error || downloadResult.error
@@ -216,7 +216,7 @@ export default function AdminPage() {
         setNotice('Could not load saved settings: ' + failure.message)
         return
       }
-      const loadedTitles = (catalogResult.data ?? []).map((item) => ({ id: item.id, slug: item.slug, title: item.title, kind: item.kind, year: item.release_year ?? 0, genre: item.genre, short_description: item.short_description ?? '', full_description: item.full_description ?? '', actors: item.actors ?? '', director: item.director ?? '', poster_url: item.poster_url, banner_url: item.banner_url ?? null, featured: item.featured }))
+      const loadedTitles = (catalogResult.data ?? []).map((item) => ({ id: item.id, slug: item.slug, title: item.title, kind: item.kind, year: item.release_year ?? 0, genre: item.genre, short_description: item.short_description ?? '', full_description: item.full_description ?? '', actors: item.actors ?? '', director: item.director ?? '', poster_url: item.poster_url, banner_url: item.banner_url ?? null, featured: item.featured, createdAt: item.created_at ?? undefined }))
       setTitles(loadedTitles)
       if (peopleResult.error || titlePeopleResult.error) {
         setPeopleDirectoryReady(false)
@@ -321,14 +321,14 @@ export default function AdminPage() {
         updated_at: new Date().toISOString(),
       }
       const result = selectedPersonId
-        ? await supabase.from('people').update(payload).eq('id', selectedPersonId).select('id,first_name,family_name,profile_poster_url,role').single()
-        : await supabase.from('people').insert(payload).select('id,first_name,family_name,profile_poster_url,role').single()
+        ? await supabase.from('people').update(payload).eq('id', selectedPersonId).select('id,first_name,family_name,profile_poster_url,role,created_at').single()
+        : await supabase.from('people').insert(payload).select('id,first_name,family_name,profile_poster_url,role,created_at').single()
 
       if (result.error || !result.data) {
         outcome = { variant: 'error', title: 'Person could not be saved', message: result.error?.message || 'Please try again.' }
       } else {
         const savedPerson = result.data as Person
-        setPeople((current) => [...current.filter((person) => person.id !== savedPerson.id), savedPerson].sort((a, b) => getPersonDisplayName(a).localeCompare(getPersonDisplayName(b))))
+        setPeople((current) => [...current.filter((person) => person.id !== savedPerson.id), savedPerson].sort((a, b) => (Date.parse(b.created_at ?? '') || 0) - (Date.parse(a.created_at ?? '') || 0) || getPersonDisplayName(a).localeCompare(getPersonDisplayName(b))))
         setSelectedPersonId(savedPerson.id)
         setPersonDraft({
           first_name: savedPerson.first_name,
