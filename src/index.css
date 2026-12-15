@@ -1481,3 +1481,20 @@
   height:1.05rem;
   flex:none;
 }
+
+/* Keep the inner-page Home control on the viewport centerline on phones,
+   independently of the unequal-width account and appearance columns. */
+@media (max-width:760px) {
+  .glacier-pagebar > .home-header-link-centered {
+    position:absolute;
+    left:50%;
+    top:50%;
+    grid-column:auto;
+    grid-row:auto;
+    justify-self:auto;
+    transform:translate(-50%,-50%);
+  }
+  .glacier-pagebar > .home-header-link-centered:hover {
+    transform:translate(-50%,-50%);
+  }
+}
