@@ -94,6 +94,7 @@ export default function AdminPage() {
   const [peopleSetupError, setPeopleSetupError] = useState('')
   const [personSearch, setPersonSearch] = useState('')
   const [selectedPersonId, setSelectedPersonId] = useState('')
+  const [personModalOpen, setPersonModalOpen] = useState(false)
   const [personDraft, setPersonDraft] = useState({ first_name: '', family_name: '', profile_poster_url: '', role: 'actor' as PersonRole })
   const [savingPerson, setSavingPerson] = useState(false)
   const [downloadLinks, setDownloadLinks] = useState<Record<string, Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>>>>({})
@@ -166,6 +167,15 @@ export default function AdminPage() {
     document.addEventListener('keydown', handleEscape)
     return () => document.removeEventListener('keydown', handleEscape)
   }, [addModalOpen])
+
+  useEffect(() => {
+    if (!personModalOpen) return
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPersonModalOpen(false)
+    }
+    document.addEventListener('keydown', handleEscape)
+    return () => document.removeEventListener('keydown', handleEscape)
+  }, [personModalOpen])
 
   const updateDraft: DraftUpdater = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }))
   const updateAddDraft: DraftUpdater = <K extends keyof Draft>(key: K, value: Draft[K]) => setAddDraft((current) => ({ ...current, [key]: value }))
@@ -273,6 +283,7 @@ export default function AdminPage() {
   const startNewPerson = () => {
     setSelectedPersonId('')
     setPersonDraft({ first_name: '', family_name: '', profile_poster_url: '', role: 'actor' })
+    setPersonModalOpen(true)
   }
 
   const selectPersonForEdit = (person: Person) => {
@@ -283,6 +294,7 @@ export default function AdminPage() {
       profile_poster_url: person.profile_poster_url ?? '',
       role: person.role,
     })
+    setPersonModalOpen(true)
   }
 
   const savePerson = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -318,6 +330,7 @@ export default function AdminPage() {
           role: savedPerson.role,
         })
         await loadData()
+        setPersonModalOpen(false)
         outcome = { variant: 'success', title: selectedPersonId ? 'Person updated!' : 'Person added!', message: getPersonDisplayName(savedPerson) + ' is ready to assign to titles.' }
       }
     } catch (error) {
@@ -727,9 +740,11 @@ export default function AdminPage() {
           {selectedDownloadTitle && <><div className="mt-6 grid gap-6 md:grid-cols-2">{downloadVersions.map((version) => <div key={version} className="rounded-xl border border-[var(--line)] p-4"><h3 className="font-serif text-xl text-[var(--text)]">{version === 'subbed' ? 'Subtitled' : 'Dubbed'}</h3><p className="mt-2 text-sm text-[var(--muted)]">{version === 'subbed' ? 'Movie with Persian subtitles' : 'Movie dubbed in Persian'}</p><div className="mt-4 space-y-3">{downloadQualities.map((quality) => <label key={quality} className="admin-label">{quality} download URL<input type="url" value={downloadDraft[version][quality]} onChange={(e) => setDownloadDraft((current) => ({ ...current, [version]: { ...current[version], [quality]: e.target.value } }))} className="admin-field" placeholder="https://..." /></label>)}</div></div>)}</div><div className="mt-6 flex flex-wrap items-center gap-3"><button disabled={savingDownloadLinks || !downloadTitleId} type="button" onClick={() => void saveDownloadLinks()} className="admin-primary">{savingDownloadLinks ? 'Saving…' : 'Save download links'}</button><span className="text-xs text-[var(--muted)]">Only non-empty links appear to visitors.</span></div></>}
         </div>}</section>}
         {tab === 'people' && <section className="mt-7 space-y-6">
-          <header>
-            <h2 className="font-serif text-2xl text-[var(--text)]">Actors & Directors</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-7 text-[var(--muted)]">Create a reusable people directory. Add each person once, then select them from a list when editing a title's cast or directors.</p>
+          <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <h2 className="font-serif text-2xl text-[var(--text)]">Actors & Directors</h2>
+              <p className="mt-2 max-w-2xl text-sm leading-7 text-[var(--muted)]">Create a reusable people directory. Add each person once, then select them from a list when editing a title's cast or directors.</p>
+            </div>
           </header>
           {!peopleDirectoryReady ? (
             <div className="admin-panel">
@@ -740,38 +755,42 @@ export default function AdminPage() {
               <p className="mt-3 text-xs text-[var(--muted)]">Apply this SQL once in Supabase Dashboard → SQL Editor. The migration imports the current actor and director names.</p>
             </div>
           ) : (
-            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-              <section className="admin-panel min-w-0">
-                <div className="flex items-center justify-between gap-3">
-                  <div><h3 className="font-serif text-xl text-[var(--text)]">People directory</h3><p className="mt-1 text-xs text-[var(--muted)]">{people.length} people saved</p></div>
-                  <button type="button" onClick={startNewPerson} className="admin-primary shrink-0">Add person</button>
-                </div>
-                <label className="admin-label mt-5 block">Search people<input value={personSearch} onChange={(event) => setPersonSearch(event.target.value)} className="admin-field" placeholder="Search first name, family name, or role" /></label>
-                <div className="mt-4 max-h-[34rem] space-y-2 overflow-y-auto">
-                  {filteredPeople.map((person) => (
-                    <button key={person.id} type="button" onClick={() => selectPersonForEdit(person)} aria-pressed={selectedPersonId === person.id} className={selectedPersonId === person.id ? 'flex w-full items-center gap-3 rounded-xl border border-[var(--accent)] bg-[var(--page)] p-3 text-left' : 'flex w-full items-center gap-3 rounded-xl border border-[var(--line)] p-3 text-left transition hover:bg-[var(--page)]'}>
-                      {person.profile_poster_url
-                        ? <img src={person.profile_poster_url} alt="" loading="lazy" className="h-14 w-10 shrink-0 rounded-md border border-[var(--line)] object-cover" />
-                        : <span aria-hidden="true" className="grid h-14 w-10 shrink-0 place-items-center rounded-md border border-[var(--line)] bg-[var(--page)] text-[var(--muted)]">♙</span>}
-                      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-[var(--text)]">{getPersonDisplayName(person)}</span><span className="mt-1 block text-xs capitalize text-[var(--muted)]">{person.role}</span></span>
-                      <span className="text-xs font-semibold text-[var(--accent)]">{selectedPersonId === person.id ? 'Editing' : 'Edit'}</span>
-                    </button>
-                  ))}
-                  {filteredPeople.length === 0 && <p className="rounded-lg border border-dashed border-[var(--line)] p-4 text-sm text-[var(--muted)]">{people.length ? 'No people match this search.' : 'No people yet. Add your first actor or director.'}</p>}
-                </div>
-              </section>
-
-              <form onSubmit={(event) => void savePerson(event)} className="admin-panel space-y-4">
-                <div><h3 className="font-serif text-xl text-[var(--text)]">{selectedPersonId ? 'Edit person' : 'Add a person'}</h3><p className="mt-1 text-xs text-[var(--muted)]">Names and profile posters are shared across every title using this person.</p></div>
-                <label className="admin-label">Name<input required value={personDraft.first_name} onChange={(event) => setPersonDraft((current) => ({ ...current, first_name: event.target.value }))} className="admin-field" placeholder="e.g. Florence" /></label>
+            <section className="admin-panel min-w-0">
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <div><h3 className="font-serif text-xl text-[var(--text)]">People directory</h3><p className="mt-1 text-xs text-[var(--muted)]">{people.length} people saved</p></div>
+                <button type="button" onClick={startNewPerson} className="admin-primary shrink-0">Add person</button>
+              </div>
+              <label className="admin-label mt-5 block">Search people<input value={personSearch} onChange={(event) => setPersonSearch(event.target.value)} className="admin-field" placeholder="Search first name, family name, or role" /></label>
+              <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                {filteredPeople.map((person) => (
+                  <button key={person.id} type="button" onClick={() => selectPersonForEdit(person)} aria-pressed={personModalOpen && selectedPersonId === person.id} className={personModalOpen && selectedPersonId === person.id ? 'flex w-full items-center gap-3 rounded-xl border border-[var(--accent)] bg-[var(--page)] p-3 text-left' : 'flex w-full items-center gap-3 rounded-xl border border-[var(--line)] p-3 text-left transition hover:bg-[var(--page)]'}>
+                    {person.profile_poster_url
+                      ? <img src={person.profile_poster_url} alt="" loading="lazy" className="h-14 w-10 shrink-0 rounded-md border border-[var(--line)] object-cover" />
+                      : <span aria-hidden="true" className="grid h-14 w-10 shrink-0 place-items-center rounded-md border border-[var(--line)] bg-[var(--page)] text-[var(--muted)]">♙</span>}
+                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-[var(--text)]">{getPersonDisplayName(person)}</span><span className="mt-1 block text-xs capitalize text-[var(--muted)]">{person.role}</span></span>
+                    <span className="text-xs font-semibold text-[var(--accent)]">{personModalOpen && selectedPersonId === person.id ? 'Editing' : 'Edit'}</span>
+                  </button>
+                ))}
+                {filteredPeople.length === 0 && <p className="rounded-lg border border-dashed border-[var(--line)] p-4 text-sm text-[var(--muted)] sm:col-span-2">{people.length ? 'No people match this search.' : 'No people yet. Add your first actor or director.'}</p>}
+              </div>
+            </section>
+          )}
+          {peopleDirectoryReady && personModalOpen && <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/70 p-3 sm:items-center sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPersonModalOpen(false) }}>
+            <div role="dialog" aria-modal="true" aria-labelledby="person-modal-heading" className="admin-panel my-3 w-full max-w-xl max-h-[calc(100vh-1.5rem)] overflow-y-auto shadow-2xl">
+              <div className="flex items-start justify-between gap-4">
+                <div><h2 id="person-modal-heading" className="font-serif text-2xl text-[var(--text)]">{selectedPersonId ? 'Edit person' : 'Add a person'}</h2><p className="mt-2 text-sm text-[var(--muted)]">Names and profile posters are shared across every title using this person.</p></div>
+                <button type="button" onClick={() => setPersonModalOpen(false)} className="admin-secondary" aria-label="Close person form">Close</button>
+              </div>
+              <form onSubmit={(event) => void savePerson(event)} className="mt-6 space-y-4">
+                <label className="admin-label">Name<input required autoFocus value={personDraft.first_name} onChange={(event) => setPersonDraft((current) => ({ ...current, first_name: event.target.value }))} className="admin-field" placeholder="e.g. Florence" /></label>
                 <label className="admin-label">Family name <span className="font-normal text-[var(--muted)]">(optional)</span><input value={personDraft.family_name} onChange={(event) => setPersonDraft((current) => ({ ...current, family_name: event.target.value }))} className="admin-field" placeholder="e.g. Pugh" /></label>
                 <label className="admin-label">Profile poster URL<input type="url" value={personDraft.profile_poster_url} onChange={(event) => setPersonDraft((current) => ({ ...current, profile_poster_url: event.target.value }))} className="admin-field" placeholder="https://..." /></label>
                 <label className="admin-label">Person type<select value={personDraft.role} onChange={(event) => setPersonDraft((current) => ({ ...current, role: event.target.value as PersonRole }))} className="admin-field"><option value="actor">Actor</option><option value="director">Director</option></select></label>
                 {personDraft.profile_poster_url && <div className="flex items-center gap-3 rounded-xl border border-[var(--line)] p-3"><img src={personDraft.profile_poster_url} alt="" className="h-20 w-14 rounded-lg border border-[var(--line)] object-cover" /><span className="text-xs text-[var(--muted)]">Profile poster preview</span></div>}
-                <div className="flex flex-wrap gap-2"><button type="submit" disabled={savingPerson || !personDraft.first_name.trim()} className="admin-primary">{savingPerson ? 'Saving…' : selectedPersonId ? 'Save changes' : 'Add person'}</button>{selectedPersonId && <button type="button" onClick={startNewPerson} className="admin-secondary">New person</button>}</div>
+                <div className="flex flex-wrap gap-2"><button type="submit" disabled={savingPerson || !personDraft.first_name.trim()} className="admin-primary">{savingPerson ? 'Saving…' : selectedPersonId ? 'Save changes' : 'Add person'}</button><button type="button" onClick={() => setPersonModalOpen(false)} className="admin-secondary">Cancel</button></div>
               </form>
             </div>
-          )}
+          </div>}
         </section>}
         {tab === 'content' && <section className="mt-7 space-y-7">
           <div className="admin-panel">
