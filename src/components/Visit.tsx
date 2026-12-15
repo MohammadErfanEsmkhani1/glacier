@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import SectionHeading from './SectionHeading'
 import { getTitleUrl, useCatalog } from '../lib/catalog'
@@ -5,6 +6,14 @@ import { useFavorites } from '../lib/favorites'
 import { useSectionCopy, useSiteBranding } from '../lib/siteStorage'
 
 export default function Visit() {
+  const [isPhoneViewport, setIsPhoneViewport] = useState(() => window.matchMedia('(max-width: 639px)').matches)
+
+  useEffect(() => {
+    const phoneQuery = window.matchMedia('(max-width: 639px)')
+    const updateViewport = () => setIsPhoneViewport(phoneQuery.matches)
+    phoneQuery.addEventListener('change', updateViewport)
+    return () => phoneQuery.removeEventListener('change', updateViewport)
+  }, [])
   const catalog = useCatalog()
   const {
     userId,
@@ -22,14 +31,15 @@ export default function Visit() {
   // to wait for the full catalogue request to finish.
   const knownTitles = new Map(catalog.map((item) => [item.id, item] as const))
   personalRecentTitles.forEach((item) => knownTitles.set(item.id, item))
-  const favoriteTitles = favoriteIds.slice(0, 5).map((id) => knownTitles.get(id)).filter((item) => item !== undefined)
-  const recentTitles = recentIds.slice(0, 5).map((id) => knownTitles.get(id)).filter((item) => item !== undefined)
+  const homeShelfLimit = isPhoneViewport ? 4 : 5
+  const favoriteTitles = favoriteIds.slice(0, homeShelfLimit).map((id) => knownTitles.get(id)).filter((item) => item !== undefined)
+  const recentTitles = recentIds.slice(0, homeShelfLimit).map((id) => knownTitles.get(id)).filter((item) => item !== undefined)
   const signedIn = Boolean(userId)
 
   const titleGrid = (items: typeof catalog) => (
     <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-5">
       {items.map((item, index) => (
-        <article key={item.id} className={index === 4 ? 'min-w-0 hidden sm:block' : 'min-w-0'}>
+        <article key={item.id} className="min-w-0">
           <a href={getTitleUrl(item)} className="group block rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]">
             {item.poster_url ? <img src={item.poster_url} alt={'Poster for ' + item.title} className="aspect-[2/3] w-full rounded-xl border border-[var(--line)] object-cover shadow-lg transition group-hover:-translate-y-1" loading="lazy" /> : <div className={'catalogue-artwork home-artwork artwork-' + (index % 4)}><span className="rounded-full border border-white/25 bg-black/20 px-2 py-1 text-[8px] uppercase tracking-[0.16em] text-white">{item.kind}</span></div>}
             <h3 className="mt-3 font-serif text-lg leading-tight text-[var(--text)] group-hover:text-[var(--accent)]">{item.title}</h3>
@@ -95,7 +105,7 @@ export default function Visit() {
           </>
         ) : (
           <>
-            <SectionHeading eyebrow={copy.eyebrow || 'Your personal space'} title={copy.title || 'My movies'} intro={copy.supportingText || 'Your latest watches and the five titles you most recently saved.'} />
+            <SectionHeading eyebrow={copy.eyebrow || 'Your personal space'} title={copy.title || 'My movies'} intro={copy.supportingText || 'Your latest watches and favorites, all in one place.'} />
             {listsRefreshing && (
               <div className="mt-4 flex items-center justify-center gap-2 text-xs text-[var(--muted)]" role="status" aria-live="polite">
                 <span aria-hidden="true" className="h-3 w-3 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
