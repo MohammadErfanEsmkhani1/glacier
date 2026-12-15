@@ -1292,3 +1292,74 @@
   .admin-saving-card { animation:none; }
   .admin-saving-spinner { animation:none; border-top-color:var(--accent); }
 }
+
+/* Appearance control: reserve a reliable touch target and adapt its thumb to the active theme. */
+:root { --theme-toggle-thumb: #ffffff; }
+:root[data-mode="light"] { --theme-toggle-thumb: #26394b; }
+.theme-track > span {
+  background:var(--theme-toggle-thumb);
+  box-shadow:0 1px 3px rgba(0,0,0,.24);
+}
+.theme-control {
+  position:relative;
+  z-index:5;
+  cursor:pointer;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+.theme-control:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:3px;
+}
+
+/* The glass navigation keeps its dark palette in dark mode, but uses readable ink in light mode. */
+:root[data-mode="light"] .glacier-homebar {
+  border-color:var(--line);
+  background:color-mix(in srgb,var(--surface) 94%,transparent);
+  box-shadow:0 10px 28px rgba(21,38,56,.14),inset 0 1px 0 rgba(255,255,255,.9);
+}
+:root[data-mode="light"] .glacier-homebar-nav {
+  border-color:var(--line);
+  background:color-mix(in srgb,var(--surface) 94%,var(--page));
+  box-shadow:0 3px 12px rgba(21,38,56,.10),inset 0 1px 0 rgba(255,255,255,.92);
+}
+:root[data-mode="light"] .glacier-homebar-nav > button {
+  color:var(--muted) !important;
+}
+:root[data-mode="light"] .glacier-homebar-nav > button:hover,
+:root[data-mode="light"] .glacier-homebar-nav > button[aria-current="location"] {
+  color:var(--text) !important;
+}
+:root[data-mode="light"] .glacier-homebar-nav > button[aria-current="location"] > span:first-child {
+  border-color:color-mix(in srgb,var(--accent) 24%,var(--line)) !important;
+  background:color-mix(in srgb,var(--accent) 13%,var(--surface)) !important;
+  box-shadow:0 1px 4px rgba(21,38,56,.08) !important;
+}
+:root[data-mode="light"] .theme-track:not(.is-on) {
+  background:#b9c4ce;
+}
+
+/* Small elevation helps outlined favorite actions read as tappable on pale surfaces. */
+.favorite-action {
+  transition:box-shadow .2s ease,transform .2s ease,border-color .2s ease,background .2s ease;
+}
+:root[data-mode="light"] .favorite-action {
+  background-color:color-mix(in srgb,var(--surface) 92%,var(--page));
+  box-shadow:0 2px 7px rgba(21,38,56,.12),inset 0 1px 0 rgba(255,255,255,.86);
+}
+:root[data-mode="light"] .favorite-action:hover {
+  box-shadow:0 4px 10px rgba(21,38,56,.15),inset 0 1px 0 rgba(255,255,255,.92);
+}
+
+@media (max-width:760px) {
+  /* Give the account and appearance controls their full width instead of shrinking them
+     to share equal side columns with the fixed-width center dock. */
+  .glacier-homebar {
+    grid-template-columns:max-content minmax(0,1fr) max-content;
+  }
+  .glacier-homebar > .theme-control {
+    min-width:4.25rem;
+    min-height:2.75rem;
+    z-index:8;
+  }
+}
