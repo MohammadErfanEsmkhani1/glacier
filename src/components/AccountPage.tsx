@@ -50,6 +50,19 @@ export default function AccountPage() {
   const recentTitles = recentIds.map((id) => knownTitles.get(id)).filter((item) => item !== undefined)
   const favoriteTitles = favoriteIds.map((id) => knownTitles.get(id)).filter((item) => item !== undefined)
 
+  const goBack = () => {
+    try {
+      const previousPage = new URL(document.referrer)
+      if (previousPage.origin === window.location.origin) {
+        window.history.back()
+        return
+      }
+    } catch {
+      // No usable same-site referrer: return to the homepage.
+    }
+    window.location.assign('/')
+  }
+
   const logOut = async () => {
     if (!supabase || signingOut) return
     setSigningOut(true)
@@ -69,7 +82,11 @@ export default function AccountPage() {
 
   if (!signedIn) {
     return (
-      <main className="account-page flex min-h-screen items-center justify-center px-4 pb-12 pt-28 sm:px-5 sm:pb-16 sm:pt-36">
+      <main className="account-page relative flex min-h-screen items-center justify-center px-4 pb-12 pt-28 sm:px-5 sm:pb-16 sm:pt-36">
+        <button type="button" onClick={goBack} className="glacier-focus absolute left-4 top-24 z-10 inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)]/80 px-4 py-2 text-sm font-medium text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--surface)] sm:left-8 sm:top-32">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7" /></svg>
+          Back
+        </button>
         <section className="account-welcome-card w-full min-w-0 max-w-xl rounded-3xl border border-[var(--line)] p-6 text-center shadow-xl sm:p-12">
           <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[var(--accent)]">A little place for your favourites</p>
           <h1 className="mt-5 break-words font-serif text-3xl leading-tight text-[var(--text)] sm:text-5xl">Your {branding.name} account.</h1>
@@ -86,6 +103,10 @@ export default function AccountPage() {
   return (
     <main data-preloader-pending={!catalogReady ? 'true' : undefined} className="account-page min-h-screen w-full min-w-0 overflow-x-clip px-4 pb-20 pt-28 sm:px-8 sm:pb-24 sm:pt-36">
       <div className="mx-auto w-full min-w-0 max-w-6xl">
+        <button type="button" onClick={goBack} className="glacier-focus mb-7 inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)]/80 px-4 py-2 text-sm font-medium text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--surface)] sm:mb-8">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7" /></svg>
+          Back
+        </button>
         <motion.header initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="mx-auto w-full min-w-0 max-w-3xl px-1 text-center">
           <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--accent)] sm:text-xs sm:tracking-[0.25em]">Your own little corner of {branding.name}</p>
           <h1 className="mt-3 break-words font-serif text-[clamp(1.8rem,8vw,3rem)] leading-[1.12] text-[var(--text)] sm:text-5xl [overflow-wrap:anywhere]">{'Welcome back' + (emailName ? ', ' + emailName : '')}</h1>
