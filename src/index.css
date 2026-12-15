@@ -1363,3 +1363,82 @@
     z-index:8;
   }
 }
+
+
+/* Keep the phone theme control in a dedicated grid column so the centre dock
+   cannot overlap its tap target on narrow screens. */
+@media (max-width:760px) {
+  .glacier-homebar {
+    grid-template-columns:2.45rem minmax(0,1fr) 4.25rem;
+    gap:.25rem;
+  }
+  .glacier-homebar > .account-header-link {
+    width:2.45rem;
+    min-width:2.45rem;
+  }
+  .glacier-homebar-nav {
+    width:100%;
+    min-width:0;
+    max-width:100%;
+    justify-self:stretch;
+  }
+  .glacier-homebar-nav > button {
+    width:auto;
+    min-width:0;
+    flex:1 1 0;
+    max-width:48px;
+  }
+  .glacier-homebar > .theme-control {
+    width:4.25rem;
+    min-width:4.25rem;
+    justify-self:end;
+    position:relative;
+    z-index:20;
+    pointer-events:auto;
+    touch-action:manipulation;
+  }
+  .glacier-homebar > .theme-control * {
+    pointer-events:none;
+  }
+}
+
+@media (max-width:380px) {
+  .glacier-homebar {
+    grid-template-columns:2.25rem minmax(0,1fr) 3.75rem;
+    gap:.2rem;
+  }
+  .glacier-homebar > .account-header-link,
+  .glacier-pagebar > .home-header-link-centered {
+    width:2.25rem;
+    min-width:2.25rem;
+  }
+  .glacier-homebar-nav {
+    min-width:0;
+    width:100%;
+    max-width:100%;
+  }
+  .glacier-homebar-nav > button {
+    width:auto;
+    min-width:0;
+    flex:1 1 0;
+    max-width:42px;
+  }
+  .glacier-homebar > .theme-control {
+    width:3.75rem;
+    min-width:3.75rem;
+    padding:.2rem .24rem;
+    gap:.16rem;
+  }
+  .glacier-homebar > .theme-control .theme-control-icon {
+    width:1.2rem;
+    height:1.2rem;
+  }
+  .glacier-homebar .theme-track {
+    width:1.3rem;
+  }
+}
+
+/* A restrained lift makes primary save/add actions clearer on pale surfaces. */
+:root[data-mode="light"] .admin-primary {
+  box-shadow:0 3px 9px rgba(21,38,56,.14),inset 0 1px 0 rgba(255,255,255,.35);
+}
