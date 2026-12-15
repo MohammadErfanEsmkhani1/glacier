@@ -251,6 +251,40 @@
   animation: glacier-color-shift 34s ease-in-out infinite alternate;
 }
 
+/* Ember gets a more defined warm spectrum so its close peach tones do not blend into haze. */
+:root[data-palette="ember"] .hero-color-shader {
+  background:
+    radial-gradient(
+      ellipse 43% 49% at 13% 25%,
+      color-mix(in srgb, var(--hero-gradient-from) 72%, #ff8a3d 28%),
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 42% 43% at 86% 20%,
+      color-mix(in srgb, var(--hero-gradient-mid) 62%, #ff684d 38%),
+      transparent 66%
+    ),
+    radial-gradient(
+      ellipse 44% 48% at 82% 84%,
+      color-mix(in srgb, var(--hero-gradient-to) 72%, #bd456f 28%),
+      transparent 69%
+    ),
+    radial-gradient(
+      ellipse 39% 40% at 16% 91%,
+      color-mix(in srgb, var(--hero-tint) 58%, #c9573e 42%),
+      transparent 67%
+    ),
+    linear-gradient(
+      118deg,
+      color-mix(in srgb, var(--hero-gradient-from) 10%, transparent),
+      transparent 44%,
+      color-mix(in srgb, var(--hero-gradient-to) 11%, transparent)
+    );
+  background-size: 122% 122%;
+  background-position: 0% 50%;
+  opacity: .7;
+}
+
 @keyframes glacier-color-shift {
   from { background-position: 0% 50%; }
   to { background-position: 100% 50%; }
