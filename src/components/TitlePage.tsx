@@ -33,7 +33,10 @@ function getSafeReturnPath() {
   try {
     if (!document.referrer) return fallback
     const previousPage = new URL(document.referrer)
-    if (previousPage.origin !== window.location.origin || /^(?:\/fa)?\/title\//.test(previousPage.pathname)) return fallback
+    const previousPagePath = previousPage.pathname.startsWith('/fa/')
+      ? previousPage.pathname.slice(3)
+      : previousPage.pathname
+    if (previousPage.origin !== window.location.origin || previousPagePath.startsWith('/title/')) return fallback
     return previousPage.pathname + previousPage.search + previousPage.hash
   } catch {
     return fallback
@@ -45,8 +48,11 @@ function handleTitlePageBack(event: MouseEvent<HTMLAnchorElement>) {
 
   try {
     const previousPage = new URL(document.referrer)
+    const previousPagePath = previousPage.pathname.startsWith('/fa/')
+      ? previousPage.pathname.slice(3)
+      : previousPage.pathname
     const canReturnToPreviousPage = previousPage.origin === window.location.origin
-      && !/^(?:\\/fa)?\\/title\\//.test(previousPage.pathname)
+      && !previousPagePath.startsWith('/title/')
 
     // Use real browser history so Reloading.js sees the same Back navigation
     // as the browser's own Back button. The href remains the fallback.
