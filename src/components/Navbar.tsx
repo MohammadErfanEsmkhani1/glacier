@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { useSiteBranding } from '../lib/siteStorage'
+import LanguageSwitch from './LanguageSwitch'
+import { getCurrentLocale, getRoutePath, localizePath, translate } from '../lib/i18n'
 
 function HomeIcon() {
   return (
@@ -111,14 +113,14 @@ export default function Navbar({ mode, onToggleMode }: NavbarProps) {
   }, [])
 
   const goTo = (key: string) => {
-    if (window.location.pathname !== '/') {
+    if (getRoutePath() !== '/') {
       const destinations: Record<string, string> = {
         home: '/',
         exhibit: '/categories',
         visit: '/login',
         mission: '/#mission',
       }
-      window.location.href = destinations[key] ?? '/'
+      window.location.href = localizePath(destinations[key] ?? '/', getCurrentLocale())
       return
     }
 
@@ -134,13 +136,14 @@ export default function Navbar({ mode, onToggleMode }: NavbarProps) {
 
   return (
     <header data-preloader-pending={sessionReady ? undefined : 'true'} className="glacier-homebar">
-        <a href={signedIn ? '/account' : '/register'} aria-label={signedIn ? 'Your account' : 'Sign in or create an account'} className="account-header-link">
-          <span className="account-header-label">{signedIn ? 'Your Account' : 'Sign in / Create account ↗'}</span>
+        <LanguageSwitch />
+        <a href={localizePath(signedIn ? '/account' : '/register')} aria-label={translate(signedIn ? 'Your account' : 'Sign in or create an account')} className="account-header-link">
+          <span className="account-header-label">{translate(signedIn ? 'Your Account' : 'Sign in / Create account ↗')}</span>
           <svg className="account-header-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="12" cy="8" r="3.5" /><path d="M5 20c.7-3.4 3.2-5.2 7-5.2s6.3 1.8 7 5.2" />
           </svg>
         </a>
-        <button type="button" onClick={onToggleMode} aria-pressed={mode === 'light'} className="theme-control" aria-label={mode === 'dark' ? 'Switch to light appearance' : 'Switch to dark appearance'} title={mode === 'dark' ? 'Switch to light appearance' : 'Switch to dark appearance'}>
+        <button type="button" onClick={onToggleMode} aria-pressed={mode === 'light'} className="theme-control" aria-label={translate(mode === 'dark' ? 'Switch to light appearance' : 'Switch to dark appearance')} title={translate(mode === 'dark' ? 'Switch to light appearance' : 'Switch to dark appearance')}>
           <span className="theme-control-icon" aria-hidden="true">
             {mode === 'dark' ? (
               <svg className="theme-control-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -153,7 +156,7 @@ export default function Navbar({ mode, onToggleMode }: NavbarProps) {
               </svg>
             )}
           </span>
-          <span className="theme-control-label text-xs font-medium">Dark/Light mode</span>
+          <span className="theme-control-label text-xs font-medium">{translate('Dark/Light mode')}</span>
           <span className={mode === 'light' ? 'theme-track is-on' : 'theme-track'} aria-hidden="true"><span /></span>
         </button>
       <motion.nav
