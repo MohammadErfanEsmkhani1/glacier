@@ -56,7 +56,7 @@ comment on column public.title_translations.display_mode is
 -- Localized admin-managed section copy. English remains in public.site_sections.
 create table if not exists public.site_section_translations (
   section_key text not null,
-  language_code text not null check (language_code ~ '^[a-z]{2}(-[A-Z]{2})?),
+  language_code text not null check (length(language_code) in (2, 5) and (length(language_code) = 2 or substring(language_code, 3, 1) = '-')),
   title text not null default '',
   description text not null default '',
   eyebrow text not null default '',
@@ -85,7 +85,7 @@ grant insert, update, delete on public.site_section_translations to authenticate
 -- Localized SEO metadata for existing stable page slugs.
 create table if not exists public.site_page_translations (
   page_slug text not null references public.site_pages(slug) on delete cascade,
-  language_code text not null check (language_code ~ '^[a-z]{2}(-[A-Z]{2})?),
+  language_code text not null check (length(language_code) in (2, 5) and (length(language_code) = 2 or substring(language_code, 3, 1) = '-')),
   seo_title text not null default '',
   seo_description text not null default '',
   created_at timestamptz not null default now(),
@@ -108,12 +108,12 @@ grant select on public.site_page_translations to anon, authenticated;
 grant insert, update, delete on public.site_page_translations to authenticated;
 
 create or replace function public.set_localization_updated_at()
-returns trigger language plpgsql as $
+returns trigger language plpgsql as '
 begin
   new.updated_at = now();
   return new;
 end;
-$;
+';
 
 drop trigger if exists site_section_translations_updated_at on public.site_section_translations;
 create trigger site_section_translations_updated_at
