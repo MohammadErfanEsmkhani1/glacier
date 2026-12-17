@@ -1507,11 +1507,15 @@ html[lang="fa-IR"] body {
   font-family: "Vazirmatn", "Inter", ui-sans-serif, system-ui, sans-serif;
   letter-spacing: normal;
 }
-html[lang="fa-IR"] .font-serif,
 html[lang="fa-IR"] .font-sans,
 html[lang="fa-IR"] .download-panel,
 html[lang="fa-IR"] .download-panel * {
   font-family: "Vazirmatn", "Inter", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: normal;
+}
+html[lang="fa-IR"] .font-serif,
+html[lang="fa-IR"] .download-panel .font-serif {
+  font-family: "Noto Naskh Arabic", "Vazirmatn", Georgia, serif;
   letter-spacing: normal;
 }
 html[lang="fa-IR"] [class*="tracking-"] { letter-spacing: normal !important; }
