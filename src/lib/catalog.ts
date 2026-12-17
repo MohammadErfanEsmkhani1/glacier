@@ -115,7 +115,7 @@ async function loadCatalog(force = false) {
           .select('title_id,display_title,display_mode,short_description,full_description')
           .eq('language_code', 'fa')
         if (!translationError) {
-          translationsByTitle = new Map((translationRows ?? []).map((row) => [row.title_id, row]))
+          translationsByTitle = new Map((translationRows ?? []).map((row) => [row.title_id, row] as const))
         } else {
           console.info('Persian title translations are not available yet:', translationError.message)
         }
