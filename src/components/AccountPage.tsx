@@ -75,7 +75,7 @@ export default function AccountPage() {
       setSigningOut(false)
       return
     }
-    window.location.assign('/')
+    window.location.assign(localizePath('/'))
   }
 
   if (checkingSession) {
@@ -90,12 +90,12 @@ export default function AccountPage() {
           {translate('Back')}
         </button>
         <section className="account-welcome-card w-full min-w-0 max-w-xl rounded-3xl border border-[var(--line)] p-6 text-center shadow-xl sm:p-12">
-          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[var(--accent)]">A little place for your favourites</p>
-          <h1 className="mt-5 break-words font-serif text-3xl leading-tight text-[var(--text)] sm:text-5xl">Your {branding.name} account.</h1>
-          <p className="mx-auto mt-4 max-w-md text-sm leading-6 sm:leading-7 text-[var(--muted)]">Sign in to keep your favourite movies and series together, all in one cosy corner.</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[var(--accent)]">{translate("A little place for your favourites")}</p>
+          <h1 className="mt-5 break-words font-serif text-3xl leading-tight text-[var(--text)] sm:text-5xl">{translate("Your Glacier account").replace("Glacier", branding.name)}</h1>
+          <p className="mx-auto mt-4 max-w-md text-sm leading-6 sm:leading-7 text-[var(--muted)]">{translate("Sign in to keep your favourite movies and series together, all in one cosy corner.")}</p>
           <div className="mt-8 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row sm:flex-wrap">
-            <a href={localizePath("/login")} className="glacier-focus inline-flex w-full items-center justify-center rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628] sm:w-auto">Sign in</a>
-            <a href={localizePath("/register")} className="glacier-focus inline-flex w-full items-center justify-center rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--text)] sm:w-auto">Create account</a>
+            <a href={localizePath("/login")} className="glacier-focus inline-flex w-full items-center justify-center rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628] sm:w-auto">{translate("Sign in")}</a>
+            <a href={localizePath("/register")} className="glacier-focus inline-flex w-full items-center justify-center rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--text)] sm:w-auto">{translate("Create account")}</a>
           </div>
         </section>
       </main>
@@ -107,17 +107,17 @@ export default function AccountPage() {
       <div className="mx-auto w-full min-w-0 max-w-6xl">
         <button type="button" onClick={goBack} className="glacier-focus mb-7 inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)]/80 px-4 py-2 text-sm font-medium text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--surface)] sm:mb-8">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7" /></svg>
-          Back
+          {translate('Back')}
         </button>
         <motion.header initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="mx-auto w-full min-w-0 max-w-3xl px-1 text-center">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--accent)] sm:text-xs sm:tracking-[0.25em]">Your own little corner of {branding.name}</p>
+          <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--accent)] sm:text-xs sm:tracking-[0.25em]">{translate("Your own little corner of Glacier").replace("Glacier", branding.name)}</p>
           <h1 className="mt-3 break-words font-serif text-[clamp(1.8rem,8vw,3rem)] leading-[1.12] text-[var(--text)] sm:text-5xl [overflow-wrap:anywhere]">{'Welcome back' + (emailName ? ', ' + emailName : '')}</h1>
         </motion.header>
 
         <section aria-labelledby="account-favorites-heading" className="mt-12 sm:mt-16">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--accent)]">Collected by you</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--accent)]">{translate("Collected by you")}</p>
               <h2 id="account-favorites-heading" className="mt-2 font-serif text-2xl leading-tight text-[var(--text)] sm:text-4xl">{translate('Your favorites')}</h2>
             </div>
             <a href={localizePath("/categories")} className="glacier-focus inline-flex w-full items-center justify-center rounded-full border border-[var(--line)] px-4 py-3 text-center text-xs font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:bg-[var(--surface)] sm:w-fit sm:px-5 sm:text-sm">{translate('Explore recommendations')} <span aria-hidden="true" className="ml-2">↗</span></a>
@@ -149,7 +149,7 @@ export default function AccountPage() {
                 </span>
                 <h3 className="mt-5 font-serif text-xl leading-tight text-[var(--text)] sm:text-2xl">{translate('Your shelf is waiting for its first story.')}</h3>
                 <p className="mt-3 text-sm leading-6 sm:leading-7 text-[var(--muted)]">{translate('When a movie or series catches your eye, save it from Explore and it will be waiting here for you.')}</p>
-                <a href="/categories" className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-[var(--accent)] px-5 py-3 text-center text-sm font-semibold text-[#101628] transition hover:-translate-y-0.5 hover:brightness-110 sm:w-auto sm:px-6">{translate('Find something to love')}</a>
+                <a href={localizePath("/categories")} className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-[var(--accent)] px-5 py-3 text-center text-sm font-semibold text-[#101628] transition hover:-translate-y-0.5 hover:brightness-110 sm:w-auto sm:px-6">{translate('Find something to love')}</a>
               </div>
             )}
             {favoritesError && <p role="status" className="mt-5 text-center text-xs text-[var(--muted)]">{translate('Your favorites could not be updated. Please try again.')}</p>}
@@ -159,7 +159,7 @@ export default function AccountPage() {
         <section aria-labelledby="account-recent-heading" className="mt-10 sm:mt-12">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--accent)]">Your viewing trail</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--accent)]">{translate("Your viewing trail")}</p>
               <h2 id="account-recent-heading" className="mt-2 font-serif text-3xl text-[var(--text)] sm:text-4xl">{translate('Recently watched')}</h2>
             </div>
           </div>
@@ -172,12 +172,12 @@ export default function AccountPage() {
                   <motion.article key={item.id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: Math.min(index * 0.04, 0.24) }} className="group min-w-0">
                     <a href={getTitleUrl(item)} className="group block rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]">
                       {item.poster_url
-                        ? <img src={getPosterImageUrl(item.poster_url, 360)} alt={'Poster for ' + item.title} className="aspect-[2/3] w-full rounded-xl border border-[var(--line)] object-cover shadow-lg transition duration-300 group-hover:-translate-y-1" loading="lazy" />
-                        : <div className={'catalogue-artwork home-artwork artwork-' + (index % 4)}><span className="rounded-full border border-white/25 bg-black/20 px-2 py-1 text-[8px] uppercase tracking-[0.16em] text-white">{item.kind}</span></div>}
-                      <h3 className="mt-3 font-serif text-lg leading-tight text-[var(--text)] group-hover:text-[var(--accent)]">{item.title}</h3>
+                        ? <img src={getPosterImageUrl(item.poster_url, 360)} alt={translate('Poster for') + ' ' + item.title} className="aspect-[2/3] w-full rounded-xl border border-[var(--line)] object-cover shadow-lg transition duration-300 group-hover:-translate-y-1" loading="lazy" />
+                        : <div className={'catalogue-artwork home-artwork artwork-' + (index % 4)}><span className="rounded-full border border-white/25 bg-black/20 px-2 py-1 text-[8px] uppercase tracking-[0.16em] text-white">{translate(item.kind === "movie" ? "Movie" : "Series")}</span></div>}
+                      <h3 className="mt-3 font-serif text-lg leading-tight text-[var(--text)] group-hover:text-[var(--accent)]"><LocalizedTitle title={item} /></h3>
                     </a>
                     <p className="mt-1 text-[10px] text-[var(--muted)]">{item.year} · {item.genre}</p>
-                    {item.short_description && <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-[var(--muted)]">{item.short_description}</p>}
+                    {item.short_description && <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-[var(--muted)]">{(getCurrentLocale() === 'fa' ? item.persianShortDescription : item.short_description) || item.short_description}</p>}
                   </motion.article>
                 ))}
               </div>
