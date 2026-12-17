@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { isSupabaseConfigured, supabase } from './supabase'
+import { translate } from './i18n'
 
 export type Palette = 'glacier' | 'aurora' | 'ember'
 export type BrandIcon = 'diamond' | 'snowflake' | 'sparkle' | 'star'
@@ -292,7 +293,7 @@ export function useSectionCopy(key: string) {
       window.removeEventListener('storage', refresh)
     }
   }, [key])
-  const replace = (value?: string) => value === undefined ? undefined : replaceBrandName(value, branding.name)
+  const replace = (value?: string) => value === undefined ? undefined : replaceBrandName(translate(value), branding.name)
   return {
     ...copy,
     title: replace(copy.title) ?? copy.title,
@@ -300,6 +301,6 @@ export function useSectionCopy(key: string) {
     eyebrow: replace(copy.eyebrow),
     buttonText: replace(copy.buttonText),
     supportingText: replace(copy.supportingText),
-    extras: Object.fromEntries(Object.entries(copy.extras ?? {}).map(([extraKey, value]) => [extraKey, replaceBrandName(value, branding.name)])),
+    extras: Object.fromEntries(Object.entries(copy.extras ?? {}).map(([extraKey, value]) => [extraKey, replaceBrandName(translate(value), branding.name)])),
   }
 }
