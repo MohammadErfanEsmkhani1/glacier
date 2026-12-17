@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { motion } from 'framer-motion'
 import { getBrandIconGlyph, useSectionCopy, useSectionCopyReady, useSiteBranding } from '../lib/siteStorage'
+import { localizePath, translate } from '../lib/i18n'
 export default function Hero() {
   const heroVideoRef = useRef<HTMLVideoElement>(null)
   const heroVideoNextRef = useRef<HTMLVideoElement>(null)
@@ -169,14 +170,14 @@ export default function Hero() {
       <div className="relative z-10 flex min-h-[100svh] flex-1 flex-col items-center justify-center px-6 pb-28 pt-32 text-center">
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.1, ease: 'easeOut' }} className="mb-7 flex flex-col items-center gap-3">
           <div className="flex items-center gap-3"><span className="text-2xl text-white">{getBrandIconGlyph(branding.icon)}</span><span className="pl-[0.28em] font-sans text-sm font-medium uppercase tracking-[0.3em] text-white">{branding.name}</span></div>
-          <span className="pl-[0.24em] text-[10px] font-medium uppercase tracking-[0.32em] text-white/75">{branding.tagline}</span>
+          <span className="pl-[0.24em] text-[10px] font-medium uppercase tracking-[0.32em] text-white/75">{translate(branding.tagline)}</span>
         </motion.div>
         <motion.h1 initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.85, delay: 0.24, ease: 'easeOut' }} className="hero-title max-w-5xl font-serif text-5xl font-semibold uppercase leading-[1.06] tracking-[0.015em] drop-shadow-[0_2px_32px_rgba(0,0,0,.45)] sm:text-6xl md:text-7xl lg:text-8xl">
           {copy.title}
         </motion.h1>
         <motion.p initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.42, ease: 'easeOut' }} className="mt-7 max-w-2xl font-serif text-base italic leading-relaxed text-white/90 drop-shadow-[0_1px_18px_rgba(0,0,0,.55)] md:text-lg">{copy.description}</motion.p>
         <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.58, ease: 'easeOut' }} className="mt-10 flex flex-wrap items-center justify-center gap-3">
-          <a href="/categories" className="hero-primary-cta glacier-focus inline-flex items-center rounded-full px-6 py-3.5 text-sm font-semibold text-[#111628] transition duration-200 hover:-translate-y-0.5">{copy.buttonText || 'Explore categories'}</a>
+          <a href={localizePath("/categories")} className="hero-primary-cta glacier-focus inline-flex items-center rounded-full px-6 py-3.5 text-sm font-semibold text-[#111628] transition duration-200 hover:-translate-y-0.5">{copy.buttonText || 'Explore categories'}</a>
         </motion.div>
         <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 0.82 }} className="mt-12 text-[10px] font-medium uppercase tracking-[0.22em] text-white/65">{copy.supportingText || 'A little less scrolling. A lot more discovering.'}</motion.p>
       </div>
