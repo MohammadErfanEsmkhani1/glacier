@@ -18,7 +18,7 @@ export default function AuthConfirmPage() {
     const secret = params.get('handoff_secret') ?? ''
     if (!id || !secret) {
       setFailed(true)
-      setMessage(`This confirmation link is incomplete. Return to ${branding.name} and request a fresh link.`)
+      setMessage(translate('This confirmation link is incomplete. Return to Glacier and request a fresh link.').replace('Glacier', branding.name))
       return
     }
     setHandoffId(id)
@@ -28,17 +28,17 @@ export default function AuthConfirmPage() {
     const checkSession = async () => {
       if (!confirmationSupabase) {
         setFailed(true)
-        setMessage(`${branding.name} authentication is not configured. Please return to ${branding.name}.`)
+        setMessage(translate('Glacier authentication is not configured. Please return to Glacier.').replaceAll('Glacier', branding.name))
         return
       }
       const { data, error } = await confirmationSupabase.auth.getSession()
       if (!active) return
       if (error || !data.session) {
         setFailed(true)
-        setMessage(`Your email link could not be verified. It may have expired; return to ${branding.name} and request a fresh one.`)
+        setMessage(translate('Your email link could not be verified. It may have expired; return to Glacier and request a fresh one.').replace('Glacier', branding.name))
         return
       }
-      setMessage('Your email is confirmed. Complete the sign-in handoff to the browser where you created your account.')
+      setMessage(translate('Your email is confirmed. Complete the sign-in handoff to the browser where you created your account.'))
     }
     void checkSession()
     return () => { active = false }
@@ -52,7 +52,7 @@ export default function AuthConfirmPage() {
       const { data, error: sessionError } = await confirmationSupabase.auth.getSession()
       if (sessionError) throw sessionError
       if (!data.session?.access_token || !data.session.refresh_token) {
-        throw new Error('The confirmation session is missing. Please open the confirmation email again.')
+        throw new Error(translate('The confirmation session is missing. Please open the confirmation email again.'))
       }
       const localId = localStorage.getItem('glacier-auth-handoff-id')
       const localSecret = localStorage.getItem('glacier-auth-handoff-secret')
@@ -67,7 +67,7 @@ export default function AuthConfirmPage() {
         localStorage.removeItem('glacier-auth-handoff-secret')
         localStorage.removeItem('glacier-auth-pending-email')
         setConfirmed(true)
-        setMessage(`Your email is confirmed. You’re signed in to ${branding.name}.`)
+        setMessage(translate('Your email is confirmed. You’re signed in to Glacier.').replace('Glacier', branding.name))
         window.setTimeout(() => window.location.replace(localizePath('/')), 700)
       } else {
         const { error: publishError } = await confirmationSupabase.functions.invoke('email-verification-handoff', {
@@ -81,12 +81,12 @@ export default function AuthConfirmPage() {
         })
         if (publishError) throw publishError
         setConfirmed(true)
-        setMessage(`Email confirmed. Return to the original ${branding.name} browser — it will finish signing you in automatically.`)
+        setMessage(translate('Email confirmed. Return to the original Glacier browser — it will finish signing you in automatically.').replace('Glacier', branding.name))
         window.history.replaceState({}, document.title, localizePath('/auth/confirm'))
       }
     } catch (error) {
       setFailed(true)
-      setMessage(error instanceof Error ? error.message : 'We could not complete sign-in. Please try again.')
+      setMessage(error instanceof Error ? error.message : translate('We could not complete sign-in. Please try again.'))
     } finally {
       setBusy(false)
     }
@@ -106,7 +106,7 @@ export default function AuthConfirmPage() {
         <p role={failed ? 'alert' : 'status'} className="mt-4 text-sm leading-7 text-[var(--muted)]">{message}</p>
         {!failed && !confirmed && (
           <button type="button" onClick={completeHandoff} disabled={busy || !handoffId || !handoffSecret} className="mt-8 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628] disabled:cursor-not-allowed disabled:opacity-60">
-            {busy ? 'Finishing…' : `Continue to ${branding.name}`}
+            {translate(busy ? 'Finishing…' : 'Continue to Glacier').replace('Glacier', branding.name)}
           </button>
         )}
         {(failed || confirmed) && <a href={localizePath("/")} className="mt-8 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">{translate("Back to Glacier").replace("Glacier", branding.name)}</a>}
