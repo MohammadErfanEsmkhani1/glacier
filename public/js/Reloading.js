@@ -16,7 +16,7 @@ window.addEventListener("pageshow", function (event) {
 
   var historyTraversal = event.persisted || navigationType === "back_forward";
 
-  if (historyTraversal && window.location.pathname === "/") {
+  if (historyTraversal && (window.location.pathname === "/" || window.location.pathname === "/fa" || window.location.pathname === "/fa/")) {
     // React listens for this signal and remounts only the Visit section.
     // No document reload is performed here.
     window.__glacierVisitReloadPending = true;
