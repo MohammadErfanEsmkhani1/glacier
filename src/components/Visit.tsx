@@ -32,7 +32,10 @@ export default function Visit() {
   // Prefer account-scoped cached title records so the recent shelf never has
   // to wait for the full catalogue request to finish.
   const knownTitles = new Map(catalog.map((item) => [item.id, item] as const))
-  personalRecentTitles.forEach((item) => knownTitles.set(item.id, item))
+  personalRecentTitles.forEach((item) => {
+    const translatedCatalogItem = knownTitles.get(item.id)
+    knownTitles.set(item.id, translatedCatalogItem ? { ...item, ...translatedCatalogItem } : item)
+  })
   const homeShelfLimit = isPhoneViewport ? 4 : 5
   const favoriteTitles = favoriteIds.slice(0, homeShelfLimit).map((id) => knownTitles.get(id)).filter((item) => item !== undefined)
   const recentTitles = recentIds.slice(0, homeShelfLimit).map((id) => knownTitles.get(id)).filter((item) => item !== undefined)
@@ -99,7 +102,7 @@ export default function Visit() {
               <div><h3 className="text-base font-semibold text-white">{translate('Recently viewed')}</h3><p className="mt-1 text-sm leading-6 text-slate-300/70">{translate('Find the titles you explored recently without searching again.')}</p></div>
             </div>
             <a href={localizePath("/register")} className="glacier-focus mt-8 inline-flex w-fit items-center gap-3 rounded-full bg-[#a28dff] px-6 py-3.5 text-sm font-semibold text-[#101628] transition hover:-translate-y-0.5 hover:bg-[#b5a5ff]">
-              Sign in / Create account <span aria-hidden="true">↗</span>
+              {translate('Sign in / Create account ↗')} <span aria-hidden="true">↗</span>
             </a>
             <p className="mt-5 text-xs leading-5 text-slate-300/55">{translate('You can still explore recommendations without an account.')}</p>
           </div>
@@ -111,7 +114,7 @@ export default function Visit() {
             {listsRefreshing && (
               <div className="mt-4 flex items-center justify-center gap-2 text-xs text-[var(--muted)]" role="status" aria-live="polite">
                 <span aria-hidden="true" className="h-3 w-3 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
-                Updating favorites and watch history…
+                {translate('Updating favorites and watch history…')}
               </div>
             )}
             <section aria-labelledby="recently-watched-heading" className="mt-14">
