@@ -1,11 +1,16 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { isSupabaseConfigured, supabase } from './supabase'
+import { getCurrentLocale, localizePath, normalizeSearchText } from './i18n'
 
 export type CatalogKind = 'movie' | 'series'
 export type CatalogTitle = {
   id: string
   slug?: string
   title: string
+  persianTitle?: string
+  persianDisplayMode?: 'persian_only' | 'original_and_persian'
+  persianShortDescription?: string
+  persianFullDescription?: string
   kind: CatalogKind
   year: number
   genre: string
@@ -103,10 +108,29 @@ async function loadCatalog(force = false) {
         return
       }
 
-      cachedTitles = (data ?? []).map((item) => ({
+      let translationsByTitle = new Map<string, { display_title: string; display_mode: 'persian_only' | 'original_and_persian'; short_description: string; full_description: string }>()
+      if (getCurrentLocale() === 'fa') {
+        const { data: translationRows, error: translationError } = await supabase
+          .from('title_translations')
+          .select('title_id,display_title,display_mode,short_description,full_description')
+          .eq('language_code', 'fa')
+        if (!translationError) {
+          translationsByTitle = new Map((translationRows ?? []).map((row) => [row.title_id, row]))
+        } else {
+          console.info('Persian title translations are not available yet:', translationError.message)
+        }
+      }
+
+      cachedTitles = (data ?? []).map((item) => {
+        const translation = translationsByTitle.get(item.id)
+        return {
         id: item.id,
         slug: item.slug,
         title: item.title,
+        persianTitle: translation?.display_title ?? undefined,
+        persianDisplayMode: translation?.display_mode ?? 'persian_only',
+        persianShortDescription: translation?.short_description ?? undefined,
+        persianFullDescription: translation?.full_description ?? undefined,
         kind: item.kind,
         year: item.release_year ?? 0,
         genre: item.genre,
@@ -118,7 +142,8 @@ async function loadCatalog(force = false) {
         banner_url: item.banner_url ?? null,
         featured: item.featured,
         createdAt: item.created_at,
-      }))
+      }
+      })
       // Persist successful catalogue responses so the next page load can render
       // from local storage immediately while this query refreshes in background.
       persistLocalCatalog(cachedTitles)
@@ -167,8 +192,10 @@ export function slugifyTitle(title: string) {
 }
 
 export function getTitleUrl(item: Pick<CatalogTitle, 'title' | 'slug'>) {
-  return '/title/' + (item.slug || slugifyTitle(item.title))
+  return localizePath('/title/' + (item.slug || slugifyTitle(item.title)), getCurrentLocale())
 }
+
+export { normalizeSearchText }
 
 export function readCatalog(): CatalogTitle[] {
   return cachedTitles
