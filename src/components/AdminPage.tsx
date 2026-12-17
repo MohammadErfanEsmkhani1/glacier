@@ -60,7 +60,7 @@ function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleT
 }
 
 const pageLabels: Record<string, string> = { home: 'Home', categories: 'Categories', login: 'Sign in', register: 'Registration' }
-const persianSectionLabels: Record<string, string> = { homeHero: 'Home hero', recommendations: 'Recommended titles', myMovies: 'My movies', about: 'About section', aboutCard1: 'About card 1', aboutCard2: 'About card 2', aboutCard3: 'About card 3', categories: 'Categories page', account: 'Account section' }
+const persianSectionLabels: Record<string, string> = { homeHero: 'Home hero', recommendations: 'Recommended titles', myMovies: 'My movies', about: 'About section', aboutCard1: 'About card 1', aboutCard2: 'About card 2', aboutCard3: 'About card 3', categories: 'Categories page' }
 
 
 function AdminTabIcon({ tab }: { tab: AdminTab }) {
@@ -450,9 +450,19 @@ export default function AdminPage() {
             let creditSaveError = ''
             let titleTranslationSaveError = ''
             const persianTitle = (formDraft.persianTitle ?? '').trim()
-            if (persianTitle || titleTranslationsReady) {
-              const translationResult = persianTitle
-                ? await supabase.from('title_translations').upsert({ title_id: savedTitleId, language_code: 'fa', display_title: persianTitle, display_mode: formDraft.persianDisplayMode ?? 'persian_only', short_description: formDraft.persianShortDescription ?? '', full_description: formDraft.persianFullDescription ?? '' }, { onConflict: 'title_id,language_code' })
+            const persianShortDescription = (formDraft.persianShortDescription ?? '').trim()
+            const persianFullDescription = (formDraft.persianFullDescription ?? '').trim()
+            const hasPersianContent = Boolean(persianTitle || persianShortDescription || persianFullDescription)
+            if (hasPersianContent || titleTranslationsReady) {
+              const translationResult = hasPersianContent
+                ? await supabase.from('title_translations').upsert({
+                    title_id: savedTitleId,
+                    language_code: 'fa',
+                    display_title: persianTitle,
+                    display_mode: formDraft.persianDisplayMode ?? 'persian_only',
+                    short_description: persianShortDescription,
+                    full_description: persianFullDescription,
+                  }, { onConflict: 'title_id,language_code' })
                 : await supabase.from('title_translations').delete().eq('title_id', savedTitleId).eq('language_code', 'fa')
               titleTranslationSaveError = translationResult.error?.message ?? ''
             }
