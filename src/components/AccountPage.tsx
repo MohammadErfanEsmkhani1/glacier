@@ -48,7 +48,10 @@ export default function AccountPage() {
   }, [])
 
   const knownTitles = new Map(catalog.map((item) => [item.id, item] as const))
-  personalRecentTitles.forEach((item) => knownTitles.set(item.id, item))
+  personalRecentTitles.forEach((item) => {
+    const translatedCatalogItem = knownTitles.get(item.id)
+    knownTitles.set(item.id, translatedCatalogItem ? { ...item, ...translatedCatalogItem } : item)
+  })
   const recentTitles = recentIds.map((id) => knownTitles.get(id)).filter((item) => item !== undefined)
   const favoriteTitles = favoriteIds.map((id) => knownTitles.get(id)).filter((item) => item !== undefined)
 
