@@ -254,13 +254,13 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
   ) => (
     <div key={version} className="min-w-0">
       <div>
-        <h3 className="font-serif text-xl text-[var(--text)]">{heading}</h3>
-        <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{description}</p>
+        <h3 className="font-serif text-xl text-[var(--text)]">{translate(heading)}</h3>
+        <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{translate(description)}</p>
       </div>
       <div className="mt-4 grid grid-cols-2 gap-3" role="group" aria-label={heading + ' download qualities'}>
         {availableQualities.map((quality, qualityIndex) => {
           const isSelected = selectedVersion === version && selectedQuality === quality.value
-          const versionLabel = version === 'subbed' ? 'Subbed' : 'Dubbed'
+          const versionLabel = translate(version === 'subbed' ? 'Subbed' : 'Dubbed')
           return (
             <button
               key={quality.value}
@@ -278,14 +278,14 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                   <span className="download-quality-radio" aria-hidden="true" />
                 )}
               </span>
-              <span className="download-quality-name">{quality.value} ({quality.name}) - {versionLabel}</span>
-              <span className="download-quality-description">{quality.description}</span>
-              <span className="download-quality-meter" aria-label={'Quality level ' + (qualityIndex + 1) + ' of ' + availableQualities.length}>
+              <span className="download-quality-name">{quality.value} ({translate(quality.name)}) - {versionLabel}</span>
+              <span className="download-quality-description">{translate(quality.description)}</span>
+              <span className="download-quality-meter" aria-label={translate('Quality level') + ' ' + (qualityIndex + 1) + ' ' + translate('of') + ' ' + availableQualities.length}>
                 {Array.from({ length: availableQualities.length }, (_, index) => (
                   <span key={index} className={index <= qualityIndex ? 'is-filled' : ''} />
                 ))}
               </span>
-              {quality.recommended && <span className="download-recommended">RECOMMENDED</span>}
+              {quality.recommended && <span className="download-recommended">{translate('RECOMMENDED')}</span>}
             </button>
           )
         })}
