@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { confirmationSupabase, supabase } from '../lib/supabase'
 import { useSiteBranding } from '../lib/siteStorage'
+import { localizePath, translate } from '../lib/i18n'
 
 export default function AuthConfirmPage() {
   const branding = useSiteBranding()
   const [handoffId, setHandoffId] = useState('')
   const [handoffSecret, setHandoffSecret] = useState('')
-  const [message, setMessage] = useState('Checking your confirmation…')
+  const [message, setMessage] = useState(translate('Checking your confirmation…'))
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
@@ -67,7 +68,7 @@ export default function AuthConfirmPage() {
         localStorage.removeItem('glacier-auth-pending-email')
         setConfirmed(true)
         setMessage(`Your email is confirmed. You’re signed in to ${branding.name}.`)
-        window.setTimeout(() => window.location.replace('/'), 700)
+        window.setTimeout(() => window.location.replace(localizePath('/')), 700)
       } else {
         const { error: publishError } = await confirmationSupabase.functions.invoke('email-verification-handoff', {
           body: {
@@ -81,7 +82,7 @@ export default function AuthConfirmPage() {
         if (publishError) throw publishError
         setConfirmed(true)
         setMessage(`Email confirmed. Return to the original ${branding.name} browser — it will finish signing you in automatically.`)
-        window.history.replaceState({}, document.title, '/auth/confirm')
+        window.history.replaceState({}, document.title, localizePath('/auth/confirm'))
       }
     } catch (error) {
       setFailed(true)
@@ -100,15 +101,15 @@ export default function AuthConfirmPage() {
             <path d="M12 3v2M4.9 5l1.4 1.4M3 12h2" />
           </svg>
         </div>
-        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--accent)]">A note from {branding.name}</p>
-        <h1 className="mt-3 font-serif text-3xl text-[var(--text)]">{failed ? 'Let’s try that again.' : confirmed ? 'You’re all set.' : 'You’re nearly there.'}</h1>
+        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--accent)]">{translate("A note from Glacier").replace("Glacier", branding.name)}</p>
+        <h1 className="mt-3 font-serif text-3xl text-[var(--text)]">{translate(failed ? 'Let’s try that again.' : confirmed ? 'You’re all set.' : 'You’re nearly there.')}</h1>
         <p role={failed ? 'alert' : 'status'} className="mt-4 text-sm leading-7 text-[var(--muted)]">{message}</p>
         {!failed && !confirmed && (
           <button type="button" onClick={completeHandoff} disabled={busy || !handoffId || !handoffSecret} className="mt-8 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628] disabled:cursor-not-allowed disabled:opacity-60">
             {busy ? 'Finishing…' : `Continue to ${branding.name}`}
           </button>
         )}
-        {(failed || confirmed) && <a href="/" className="mt-8 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">Back to {branding.name}</a>}
+        {(failed || confirmed) && <a href={localizePath("/")} className="mt-8 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">{translate("Back to Glacier").replace("Glacier", branding.name)}</a>}
       </section>
     </main>
   )
