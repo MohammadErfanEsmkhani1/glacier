@@ -7,6 +7,8 @@ import { getPosterImageSrcSet, getPosterImageUrl } from '../lib/imagekit'
 import { useSiteBranding } from '../lib/siteStorage'
 import { recordRecentlyWatched } from '../lib/personalLists'
 import { getPersonDisplayName, type Person } from '../lib/people'
+import LocalizedTitle from './LocalizedTitle'
+import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
 
 type TitlePageProps = { titleId?: string; titleSlug?: string }
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
@@ -27,11 +29,11 @@ const downloadQualities: {
 ]
 
 function getSafeReturnPath() {
-  const fallback = '/categories'
+  const fallback = localizePath('/categories')
   try {
     if (!document.referrer) return fallback
     const previousPage = new URL(document.referrer)
-    if (previousPage.origin !== window.location.origin || previousPage.pathname.startsWith('/title/')) return fallback
+    if (previousPage.origin !== window.location.origin || /^(?:\/fa)?\/title\//.test(previousPage.pathname)) return fallback
     return previousPage.pathname + previousPage.search + previousPage.hash
   } catch {
     return fallback
@@ -91,10 +93,23 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         setLoading(false)
         return
       }
+      let titleTranslation: { display_title: string; display_mode: 'persian_only' | 'original_and_persian'; short_description: string; full_description: string } | null = null
+      if (getCurrentLocale() === 'fa') {
+        const { data: translation, error: translationError } = await supabase.from('title_translations')
+          .select('display_title,display_mode,short_description,full_description')
+          .eq('title_id', data.id).eq('language_code', 'fa').maybeSingle()
+        if (!translationError && translation) titleTranslation = translation
+        else if (translationError) console.info('Persian title translation is not available yet:', translationError.message)
+      }
+      if (!active) return
       const item: CatalogTitle = {
         id: data.id,
         slug: data.slug,
         title: data.title,
+        persianTitle: titleTranslation?.display_title ?? undefined,
+        persianDisplayMode: titleTranslation?.display_mode ?? 'persian_only',
+        persianShortDescription: titleTranslation?.short_description ?? undefined,
+        persianFullDescription: titleTranslation?.full_description ?? undefined,
         kind: data.kind as CatalogKind,
         year: data.release_year ?? 0,
         genre: data.genre,
@@ -115,9 +130,13 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
       if (window.location.pathname + window.location.search !== canonicalUrl) {
         window.history.replaceState(window.history.state, '', canonicalUrl)
       }
-      document.title = item.title + ' — ' + branding.name
+      const displayTitle = getCurrentLocale() === 'fa' && item.persianTitle
+        ? item.persianDisplayMode === 'original_and_persian' ? item.title + ' - ' + item.persianTitle : item.persianTitle
+        : item.title
+      document.title = displayTitle + ' — ' + branding.name
       const descriptionMeta = document.querySelector<HTMLMetaElement>('meta[name="description"]')
-      if (descriptionMeta) descriptionMeta.content = item.short_description || 'Discover ' + item.title + ' on ' + branding.name + '.'
+      const description = getCurrentLocale() === 'fa' ? item.persianShortDescription : item.short_description
+      if (descriptionMeta) descriptionMeta.content = description || 'Discover ' + displayTitle + ' on ' + branding.name + '.'
 
       const { data: linkRows, error: linkError } = await supabase.from('title_download_links').select('version,quality,url').eq('title_id', item.id)
       if (!active) return
@@ -290,11 +309,11 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         </div>
       )}
       <div className="relative z-10 mx-auto max-w-6xl">
-        <a href={returnTo} onClick={handleTitlePageBack} className="inline-flex items-center gap-2 text-sm text-[var(--muted)] transition hover:text-[var(--text)]">← Back</a>
+        <a href={returnTo} onClick={handleTitlePageBack} className="inline-flex items-center gap-2 text-sm text-[var(--muted)] transition hover:text-[var(--text)]">← {translate("Back")}</a>
         {loading ? (
-          <div className="py-28 text-center text-sm text-[var(--muted)]">Loading title…</div>
+          <div className="py-28 text-center text-sm text-[var(--muted)]">{translate("Loading title…")}</div>
         ) : loadError || !title ? (
-          <div className="mx-auto max-w-xl py-24 text-center"><h1 className="font-serif text-4xl text-[var(--text)]">Title unavailable</h1><p className="mt-4 text-sm leading-7 text-[var(--muted)]">{loadError}</p><a href={returnTo} onClick={handleTitlePageBack} className="mt-7 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">Go back</a></div>
+          <div className="mx-auto max-w-xl py-24 text-center"><h1 className="font-serif text-4xl text-[var(--text)]">{translate("Title unavailable")}</h1><p className="mt-4 text-sm leading-7 text-[var(--muted)]">{loadError}</p><a href={returnTo} onClick={handleTitlePageBack} className="mt-7 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">{translate("Back")}</a></div>
         ) : (
           <>
             <motion.article initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55 }} className="mt-10 grid items-start gap-10 md:grid-cols-[minmax(184px,0.55fr)_1.45fr] md:gap-16">
@@ -302,24 +321,24 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                 {title.poster_url ? <img src={getPosterImageUrl(title.poster_url, 360)} srcSet={getPosterImageSrcSet(title.poster_url)} sizes="184px" alt={'Poster for ' + title.title} className="aspect-[2/3] w-full rounded-xl border border-[var(--line)] object-cover shadow-2xl" /> : <div className="catalogue-artwork home-artwork artwork-0 aspect-[2/3] w-full rounded-xl"><span className="rounded-full border border-white/25 bg-black/20 px-3 py-1 text-[10px] uppercase tracking-[0.16em] text-white">{title.kind}</span></div>}
               </div>
               <div className="flex flex-col justify-center py-1 md:min-h-[276px]">
-                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{title.kind === 'movie' ? 'Movie' : 'Series'} · {branding.name} catalogue</p>
-                <h1 className="mt-5 font-serif text-4xl leading-tight text-[var(--text)] sm:text-5xl">{title.title}</h1>
+                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{translate(title.kind === 'movie' ? 'Movie' : 'Series')} · {branding.name} catalogue</p>
+                <h1 className="mt-5 font-serif text-4xl leading-tight text-[var(--text)] sm:text-5xl"><LocalizedTitle title={title} /></h1>
                 <p className="mt-5 text-sm text-[var(--muted)]">{title.year}{title.genre ? ' · ' + title.genre : ''}</p>
                 {userId ? (
-                  <button type="button" disabled={favoritesLoading} aria-pressed={isFavorite} onClick={() => void toggleFavorite(title.id)} className="favorite-action mt-5 self-start rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:bg-[var(--surface)] disabled:opacity-50">{isFavorite ? '♥ Saved to favorites' : '♡ Add to favorites'}</button>
+                  <button type="button" disabled={favoritesLoading} aria-pressed={isFavorite} onClick={() => void toggleFavorite(title.id)} className="favorite-action mt-5 self-start rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:bg-[var(--surface)] disabled:opacity-50">{translate(isFavorite ? '♥ Saved to favorites' : '♡ Add to favorites')}</button>
                 ) : (
-                  <a href="/register" className="favorite-action mt-5 inline-flex self-start rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]">Sign in to save</a>
+                  <a href={localizePath("/register")} className="favorite-action mt-5 inline-flex self-start rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]">{translate("Sign in to save")}</a>
                 )}
                 <div className="mt-8 h-px w-20 bg-[var(--accent)]/60" />
                 <div className="title-info-stack mt-8">
                   <details className="title-info-accordion">
-                    <summary><span>About the movie</span><span className="title-info-summary-hint">Full description</span></summary>
+                    <summary><span>{translate("About the movie")}</span><span className="title-info-summary-hint">{translate("Full description")}</span></summary>
                     <div className="title-info-content">
-                      <p className="whitespace-pre-line text-sm leading-7 text-[var(--muted)]">{title.full_description || 'A full description for this title will be added soon.'}</p>
+                      <p className="whitespace-pre-line text-sm leading-7 text-[var(--muted)]">{(getCurrentLocale() === 'fa' ? title.persianFullDescription : title.full_description) || translate('A full description for this title will be added soon.')}</p>
                     </div>
                   </details>
                   <section className="title-people-section" aria-labelledby="cast-heading">
-                    <h2 id="cast-heading" className="title-people-heading">Cast</h2>
+                    <h2 id="cast-heading" className="title-people-heading">{translate("Cast")}</h2>
                     {castDisplay.length > 0 ? (
                       <div className="title-people-scroll" aria-label="Cast, horizontally scrollable">
                         {castDisplay.map((person) => (
@@ -333,10 +352,10 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                           </div>
                         ))}
                       </div>
-                    ) : <p className="text-sm text-[var(--muted)]">Cast information will be added soon.</p>}
+                    ) : <p className="text-sm text-[var(--muted)]">{translate("Cast information will be added soon.")}</p>}
                   </section>
                   <section className="title-people-section" aria-labelledby="directors-heading">
-                    <h2 id="directors-heading" className="title-people-heading">Directors</h2>
+                    <h2 id="directors-heading" className="title-people-heading">{translate("Directors")}</h2>
                     {directorDisplay.length > 0 ? (
                       <div className="title-people-scroll" aria-label="Directors, horizontally scrollable">
                         {directorDisplay.map((person) => (
@@ -350,7 +369,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                           </div>
                         ))}
                       </div>
-                    ) : <p className="text-sm text-[var(--muted)]">Director information will be added soon.</p>}
+                    ) : <p className="text-sm text-[var(--muted)]">{translate("Director information will be added soon.")}</p>}
                   </section>
                 </div>
 
@@ -368,15 +387,15 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
               <div className="relative z-10">
                 <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
                   <div>
-                    <p className="download-eyebrow">Your viewing experience</p>
-                    <h2 id="download-heading" className="mt-3 font-serif text-3xl text-[var(--text)] sm:text-4xl">Download</h2>
-                    <p className="mt-3 max-w-xl text-sm leading-7 text-[var(--muted)]">Choose a subtitled or Persian-dubbed version and select the picture quality you prefer.</p>
+                    <p className="download-eyebrow">{translate("Your viewing experience")}</p>
+                    <h2 id="download-heading" className="mt-3 font-serif text-3xl text-[var(--text)] sm:text-4xl">{translate("Download")}</h2>
+                    <p className="mt-3 max-w-xl text-sm leading-7 text-[var(--muted)]">{translate("Choose a subtitled or Persian-dubbed version and select the picture quality you prefer.")}</p>
                   </div>
                   <div className="download-format-chip">
                     <span className="download-format-dot" aria-hidden="true" />
-                    <span>VIDEO QUALITY</span>
+                    <span>{translate("VIDEO QUALITY")}</span>
                     <span className="download-format-divider" />
-                    <span>{totalDownloadOptions} OPTIONS</span>
+                    <span>{totalDownloadOptions} {translate("OPTIONS")}</span>
                   </div>
                 </div>
 
@@ -397,7 +416,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
 
                 <div className="download-action-row">
                   <div className="min-w-0">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">Selected quality</p>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">{translate("Selected quality")}</p>
                     <p className="mt-1 text-sm font-semibold text-[var(--text)]">
                       {activeDownloadQuality ? activeDownloadQuality.value + ' (' + activeDownloadQuality.name + ') - ' + (activeDownloadVersion === 'subbed' ? 'Subbed' : 'Dubbed') : ''}
                     </p>
@@ -412,7 +431,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                     <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
                       <path d="M10 2.75v9.5m0 0 3.5-3.5M10 12.25l-3.5-3.5M3.25 13.5v2.25c0 .55.45 1 1 1h11.5c.55 0 1-.45 1-1V13.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
-                    Download
+                    {translate('Download')}
                   </a>
                 </div>
               </div>
