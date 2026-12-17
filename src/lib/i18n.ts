@@ -30,6 +30,8 @@ export function normalizeSearchText(value: string | number | undefined) {
     .replace(/[يى]/g, 'ی')
     .replace(/ك/g, 'ک')
     .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
     .trim()
     .toLocaleLowerCase()
 }
