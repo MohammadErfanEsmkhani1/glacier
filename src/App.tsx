@@ -7,6 +7,7 @@ import { applyPalette, defaultSeo, getPalette, readAllSeo } from './lib/siteStor
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { installScrollRestoration } from './lib/scrollRestoration'
 import { refreshPersonalLists } from './lib/personalLists'
+import { getLocaleFromPath, getRoutePath, localizePath } from './lib/i18n'
 import './index.css'
 
 const Navbar = lazy(() => import('./components/Navbar'))
@@ -79,6 +80,8 @@ function AdminRoute() {
 
 function App() {
   const [path, setPath] = useState(window.location.pathname)
+  const locale = getLocaleFromPath(path)
+  const routePath = getRoutePath(path)
   const [paletteReady, setPaletteReady] = useState(false)
   const [visitReloadKey, setVisitReloadKey] = useState(0)
   const [preloaderComplete, setPreloaderComplete] = useState(false)
@@ -95,7 +98,7 @@ function App() {
     const browserWindow = window as HistoryReloadWindow
 
     const requestVisitRefresh = () => {
-      if (window.location.pathname !== '/') {
+      if (getRoutePath(window.location.pathname) !== '/') {
         browserWindow.__glacierVisitReloadPending = false
         return
       }
@@ -116,7 +119,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (!historyRefreshRequested || !preloaderComplete || path !== '/') return
+    if (!historyRefreshRequested || !preloaderComplete || routePath !== '/') return
 
     // Give the browser another second after the preloader disappears before
     // refreshing the two personal lists and remounting only the Visit section.
@@ -131,21 +134,45 @@ function App() {
     }, 1000)
 
     return () => window.clearTimeout(refreshTimer)
-  }, [historyRefreshRequested, preloaderComplete, path])
+  }, [historyRefreshRequested, preloaderComplete, routePath])
 
   useEffect(() => {
-    const isKnownPath = path === '/' || specialPaths.includes(path) || /^\/title\/[^/]+$/i.test(path)
+    const isKnownPath = routePath === '/' || specialPaths.includes(routePath) || /^\/title\/[^/]+$/i.test(routePath)
     if (isKnownPath) return
 
-    // Keep the existing fallback-to-home behavior, but clean the address bar too.
-    window.history.replaceState(window.history.state, '', window.location.origin)
-    setPath('/')
-  }, [path])
+    // Keep the existing fallback-to-home behavior, but preserve the current locale.
+    const homePath = localizePath('/', locale)
+    window.history.replaceState(window.history.state, '', window.location.origin + homePath)
+    setPath(homePath)
+  }, [path, routePath, locale])
 
   useEffect(() => {
     document.documentElement.dataset.mode = mode
     localStorage.setItem('glacier-mode', mode)
   }, [mode])
+
+  useEffect(() => {
+    const root = document.documentElement
+    root.lang = locale === 'fa' ? 'fa-IR' : 'en'
+    root.dir = locale === 'fa' ? 'rtl' : 'ltr'
+    root.dataset.locale = locale
+
+    const route = routePath + window.location.search + window.location.hash
+    const alternates: Array<[string, string]> = [
+      ['en', window.location.origin + localizePath(route, 'en')],
+      ['fa-IR', window.location.origin + localizePath(route, 'fa')],
+    ]
+    for (const [language, href] of alternates) {
+      let link = document.querySelector<HTMLLinkElement>(`link[rel="alternate"][hreflang="${language}"]`)
+      if (!link) {
+        link = document.createElement('link')
+        link.rel = 'alternate'
+        link.hreflang = language
+        document.head.appendChild(link)
+      }
+      link.href = href
+    }
+  }, [locale, routePath])
 
   useEffect(() => {
     let active = true
@@ -169,7 +196,7 @@ function App() {
   useEffect(() => {
     let active = true
     const updateSeo = async () => {
-      const isNoIndexPage = path === '/privacy-policy' || path === '/terms-of-service' || path === '/admin'
+      const isNoIndexPage = routePath === '/privacy-policy' || routePath === '/terms-of-service' || routePath === '/admin'
       let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
       if (!robots) {
         robots = document.createElement('meta')
@@ -178,8 +205,8 @@ function App() {
       }
       robots.content = isNoIndexPage ? 'noindex, follow' : 'index, follow'
 
-      if (path.startsWith('/title/')) return
-      const pageKey = path === '/' ? 'home' : path.replace('/', '')
+      if (routePath.startsWith('/title/')) return
+      const pageKey = routePath === '/' ? 'home' : routePath.replace('/', '')
       const isHardCodedPage = pageKey === 'privacy-policy' || pageKey === 'terms-of-service' || pageKey === 'admin'
       let seo = isHardCodedPage ? defaultSeo[pageKey] : (readAllSeo()[pageKey] ?? defaultSeo.home)
       if (!isHardCodedPage && isSupabaseConfigured && supabase) {
@@ -199,31 +226,31 @@ function App() {
     void updateSeo()
     window.addEventListener('glacier:seo-updated', updateSeo)
     return () => { active = false; window.removeEventListener('glacier:seo-updated', updateSeo) }
-  }, [path])
+  }, [path, routePath])
 
   const onToggleMode = () => setMode((current) => current === 'dark' ? 'light' : 'dark')
-  const titleMatch = path.match(/^\/title\/([^/]+)$/i)
+  const titleMatch = routePath.match(/^\/title\/([^/]+)$/i)
   const titleSegment = titleMatch?.[1] ?? null
   const legacyTitleId = titleSegment && /^[0-9a-f-]{36}$/i.test(titleSegment) ? titleSegment : null
   const queryTitleId = new URLSearchParams(window.location.search).get('id')
   const titleId = queryTitleId || legacyTitleId
   const titleSlug = titleId ? undefined : titleSegment || undefined
   const isTitlePage = Boolean(titleMatch)
-  const isSpecialPage = specialPaths.includes(path) || isTitlePage
+  const isSpecialPage = specialPaths.includes(routePath) || isTitlePage
 
   return (
     <div data-preloader-pending={paletteReady ? undefined : 'true'} className={isSpecialPage ? 'app-shell min-h-screen' : 'site-home min-h-screen'}>
-      {path === '/' && <Suspense fallback={<RouteLoadingFallback />}><Navbar mode={mode} onToggleMode={onToggleMode} /></Suspense>}
-      {path !== '/' && <SiteHeader mode={mode} onToggleMode={onToggleMode} />}
-      {path === '/categories' && <Suspense fallback={<RouteLoadingFallback />}><CategoryPage /></Suspense>}
-      {(path === '/login' || path === '/register') && <Suspense fallback={<RouteLoadingFallback />}><AuthPage key={path} initialMode={path === '/register' ? 'register' : 'login'} /></Suspense>}
-      {path === '/auth/confirm' && <Suspense fallback={<RouteLoadingFallback />}><AuthConfirmPage /></Suspense>}
-      {path === '/account' && <Suspense fallback={<RouteLoadingFallback />}><AccountPage /></Suspense>}
-      {path === '/admin' && <Suspense fallback={<RouteLoadingFallback />}><AdminRoute /></Suspense>}
-      {path === '/privacy-policy' && <Suspense fallback={<RouteLoadingFallback />}><PrivacyPolicyPage /></Suspense>}
-      {path === '/terms-of-service' && <Suspense fallback={<RouteLoadingFallback />}><TermsOfServicePage /></Suspense>}
+      {routePath === '/' && <Suspense fallback={<RouteLoadingFallback />}><Navbar mode={mode} onToggleMode={onToggleMode} /></Suspense>}
+      {routePath !== '/' && <SiteHeader mode={mode} onToggleMode={onToggleMode} />}
+      {routePath === '/categories' && <Suspense fallback={<RouteLoadingFallback />}><CategoryPage /></Suspense>}
+      {(routePath === '/login' || routePath === '/register') && <Suspense fallback={<RouteLoadingFallback />}><AuthPage key={routePath} initialMode={routePath === '/register' ? 'register' : 'login'} /></Suspense>}
+      {routePath === '/auth/confirm' && <Suspense fallback={<RouteLoadingFallback />}><AuthConfirmPage /></Suspense>}
+      {routePath === '/account' && <Suspense fallback={<RouteLoadingFallback />}><AccountPage /></Suspense>}
+      {routePath === '/admin' && <Suspense fallback={<RouteLoadingFallback />}><AdminRoute /></Suspense>}
+      {routePath === '/privacy-policy' && <Suspense fallback={<RouteLoadingFallback />}><PrivacyPolicyPage /></Suspense>}
+      {routePath === '/terms-of-service' && <Suspense fallback={<RouteLoadingFallback />}><TermsOfServicePage /></Suspense>}
       {isTitlePage && (titleId || titleSlug) && <Suspense fallback={<RouteLoadingFallback />}><TitlePage titleId={titleId ?? undefined} titleSlug={titleSlug} /></Suspense>}
-      {isTitlePage && !titleId && !titleSlug && <main className="flex min-h-screen items-center justify-center px-6 pt-32 text-center"><div><h1 className="font-serif text-4xl text-[var(--text)]">Title link unavailable</h1><p className="mt-4 text-sm text-[var(--muted)]">This link does not contain a valid title slug.</p><a href="/categories" className="mt-6 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">Browse the catalogue</a></div></main>}
+      {isTitlePage && !titleId && !titleSlug && <main className="flex min-h-screen items-center justify-center px-6 pt-32 text-center"><div><h1 className="font-serif text-4xl text-[var(--text)]">Title link unavailable</h1><p className="mt-4 text-sm text-[var(--muted)]">This link does not contain a valid title slug.</p><a href={localizePath("/categories", locale)} className="mt-6 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">Browse the catalogue</a></div></main>}
       {!isSpecialPage && <Suspense fallback={<RouteLoadingFallback />}><HomePage visitReloadKey={visitReloadKey} /></Suspense>}
       <SiteFooter />
       <ViewportPreloader mode={mode} onComplete={handlePreloaderComplete} />
