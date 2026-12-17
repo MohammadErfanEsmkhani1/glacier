@@ -1,13 +1,12 @@
-import { getCurrentLocale, localizePath } from '../lib/i18n'
-import { translate } from '../lib/i18n'
+import { getCurrentLocale, getRoutePath, localizePath, translate } from '../lib/i18n'
 
 type Props = { variant?: 'header' | 'footer' }
 
 export default function LanguageSwitch({ variant = 'header' }: Props) {
   const locale = getCurrentLocale()
   const targetLocale = locale === 'fa' ? 'en' : 'fa'
-  const pathname = window.location.pathname + window.location.search + window.location.hash
-  const targetPath = localizePath(pathname, targetLocale)
+  const routeWithState = getRoutePath() + window.location.search + window.location.hash
+  const targetPath = localizePath(routeWithState, targetLocale)
 
   return (
     <a
