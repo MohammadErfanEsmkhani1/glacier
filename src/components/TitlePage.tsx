@@ -46,7 +46,7 @@ function handleTitlePageBack(event: MouseEvent<HTMLAnchorElement>) {
   try {
     const previousPage = new URL(document.referrer)
     const canReturnToPreviousPage = previousPage.origin === window.location.origin
-      && !previousPage.pathname.startsWith('/title/')
+      && !/^(?:\\/fa)?\\/title\\//.test(previousPage.pathname)
 
     // Use real browser history so Reloading.js sees the same Back navigation
     // as the browser's own Back button. The href remains the fallback.
