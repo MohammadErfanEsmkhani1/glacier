@@ -24,7 +24,7 @@ type DraftUpdater = <K extends keyof Draft>(key: K, value: Draft[K]) => void
 
 function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleTranslationsReady, titleTranslationsError }: { value: Draft; onChange: DraftUpdater; people: Person[]; peopleDirectoryReady: boolean; titleTranslationsReady: boolean; titleTranslationsError: string }) {
   return <>
-    <label className="admin-label">Title<input required value={value.title} onChange={(e) => onChange('title', e.target.value)} className="admin-field" placeholder="e.g. Arrival" /></label>
+    <label className="admin-label">English title<input required dir="ltr" value={value.title} onChange={(e) => onChange('title', e.target.value)} className="admin-field" placeholder="e.g. Arrival" /></label>
     <div className="grid grid-cols-2 gap-3">
       <label className="admin-label">Category<select value={value.kind} onChange={(e) => onChange('kind', e.target.value as CatalogKind)} className="admin-field"><option value="movie">Movie</option><option value="series">Series</option></select></label>
       <label className="admin-label">Release year<input required type="number" min="1888" max="2200" value={value.year} onChange={(e) => onChange('year', Number(e.target.value))} className="admin-field" /></label>
@@ -60,6 +60,7 @@ function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleT
 }
 
 const pageLabels: Record<string, string> = { home: 'Home', categories: 'Categories', login: 'Sign in', register: 'Registration' }
+const persianSectionLabels: Record<string, string> = { homeHero: 'Home hero', recommendations: 'Recommended titles', myMovies: 'My movies', about: 'About section', aboutCard1: 'About card 1', aboutCard2: 'About card 2', aboutCard3: 'About card 3', categories: 'Categories page', account: 'Account section' }
 
 
 function AdminTabIcon({ tab }: { tab: AdminTab }) {
@@ -124,6 +125,11 @@ export default function AdminPage() {
   })
   const [draft, setDraft] = useState<Draft>(emptyDraft)
   const [copy, setCopy] = useState<Record<string, SiteCopy>>(defaultCopy)
+  const [persianCopy, setPersianCopy] = useState<Record<string, SiteCopy>>({})
+  const [persianSectionKey, setPersianSectionKey] = useState('homeHero')
+  const [persianSeo, setPersianSeo] = useState<Record<string, PageSeo>>({})
+  const [siteTranslationsReady, setSiteTranslationsReady] = useState(false)
+  const [siteTranslationsError, setSiteTranslationsError] = useState('')
   const [branding, setBranding] = useState<SiteBranding>(defaultBranding)
   const [seo, setSeo] = useState<Record<string, PageSeo>>(defaultSeo)
   const [palette, setPalette] = useState<Palette>(getPalette())
@@ -211,7 +217,7 @@ export default function AdminPage() {
       return
     }
     try {
-      const [catalogResult, sectionResult, pageResult, settingsResult, downloadResult, peopleResult, titlePeopleResult, titleTranslationsResult] = await Promise.all([
+      const [catalogResult, sectionResult, pageResult, settingsResult, downloadResult, peopleResult, titlePeopleResult, titleTranslationsResult, sectionTranslationsResult, pageTranslationsResult] = await Promise.all([
         supabase.from('titles').select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured,created_at').order('release_year', { ascending: false }).order('created_at', { ascending: false }),
         supabase.from('site_sections').select('section_key,title,description,eyebrow,button_text,supporting_text,extra_copy'),
         supabase.from('site_pages').select('slug,seo_title,seo_description'),
@@ -220,6 +226,8 @@ export default function AdminPage() {
         supabase.from('people').select('id,first_name,family_name,profile_poster_url,role,created_at').order('created_at', { ascending: false }),
         supabase.from('title_people').select('title_id,person_id,sort_order').order('sort_order'),
         supabase.from('title_translations').select('title_id,language_code,display_title,display_mode,short_description,full_description').eq('language_code', 'fa'),
+        supabase.from('site_section_translations').select('section_key,language_code,title,description,eyebrow,button_text,supporting_text,extra_copy').eq('language_code', 'fa'),
+        supabase.from('site_page_translations').select('page_slug,language_code,seo_title,seo_description').eq('language_code', 'fa'),
       ])
       const failure = catalogResult.error || sectionResult.error || pageResult.error || settingsResult.error || downloadResult.error
       if (failure) {
@@ -228,6 +236,8 @@ export default function AdminPage() {
       }
       setTitleTranslationsReady(!titleTranslationsResult.error)
       setTitleTranslationsError(titleTranslationsResult.error?.message ?? '')
+      setSiteTranslationsReady(!sectionTranslationsResult.error && !pageTranslationsResult.error)
+      setSiteTranslationsError(sectionTranslationsResult.error?.message || pageTranslationsResult.error?.message || '')
       const translationByTitle = new Map((titleTranslationsResult.data ?? []).map((row) => [row.title_id, row] as const))
       const loadedTitles = (catalogResult.data ?? []).map((item) => {
         const translation = translationByTitle.get(item.id)
@@ -289,9 +299,21 @@ export default function AdminPage() {
         }
       }
       setCopy(nextCopy)
+      const nextPersianCopy: Record<string, SiteCopy> = {}
+      for (const item of sectionTranslationsResult.data ?? []) {
+        nextPersianCopy[item.section_key] = {
+          title: item.title ?? '', description: item.description ?? '', eyebrow: item.eyebrow ?? '',
+          buttonText: item.button_text ?? '', supportingText: item.supporting_text ?? '',
+          extras: (item.extra_copy ?? {}) as Record<string, string>,
+        }
+      }
+      setPersianCopy(nextPersianCopy)
       const nextSeo = { ...defaultSeo }
       for (const item of pageResult.data ?? []) nextSeo[item.slug] = { title: item.seo_title, description: item.seo_description }
       setSeo(nextSeo)
+      const nextPersianSeo: Record<string, PageSeo> = {}
+      for (const item of pageTranslationsResult.data ?? []) nextPersianSeo[item.page_slug] = { title: item.seo_title ?? '', description: item.seo_description ?? '' }
+      setPersianSeo(nextPersianSeo)
       if (settingsResult.data?.palette) setPalette(settingsResult.data.palette as Palette)
       if (settingsResult.data) setBranding({ name: settingsResult.data.site_name || defaultBranding.name, icon: (settingsResult.data.brand_icon || defaultBranding.icon) as BrandIcon, tagline: settingsResult.data.brand_tagline ?? defaultBranding.tagline })
     } catch (error) {
@@ -612,8 +634,16 @@ export default function AdminPage() {
       const { error } = await supabase.from('site_pages').upsert(rows, { onConflict: 'slug' })
       if (error) outcome = { variant: 'error', title: 'Save failed', message: error.message }
       else {
+        const persianRows = Object.entries(persianSeo).map(([page_slug, value]) => ({
+          page_slug, language_code: 'fa', seo_title: value.title ?? '', seo_description: value.description ?? '',
+        }))
+        const persianResult = persianRows.length
+          ? await supabase.from('site_page_translations').upsert(persianRows, { onConflict: 'page_slug,language_code' })
+          : { error: null }
         window.dispatchEvent(new Event('glacier:seo-updated'))
-        outcome = { variant: 'success', title: 'Saved!', message: 'SEO settings updated.' }
+        outcome = persianResult.error
+          ? { variant: 'error', title: 'English SEO saved; Persian SEO needs attention', message: 'The English settings were saved, but Persian SEO was not saved: ' + persianResult.error.message }
+          : { variant: 'success', title: 'Saved!', message: 'English and Persian SEO settings updated.' }
       }
     } catch (error) {
       outcome = { variant: 'error', title: 'Save failed', message: error instanceof Error ? error.message : 'Please try again.' }
@@ -629,6 +659,43 @@ export default function AdminPage() {
   const updateCopyExtra = (key: string, field: string, value: string) => {
     setCopy((current) => ({ ...current, [key]: { ...(current[key] ?? { title: '', description: '' }), extras: { ...(current[key]?.extras ?? {}), [field]: value } } }))
   }
+  const updatePersianCopyField = (key: string, field: 'title' | 'description' | 'eyebrow' | 'buttonText' | 'supportingText', value: string) => {
+    setPersianCopy((current) => ({ ...current, [key]: { ...(current[key] ?? { title: '', description: '' }), [field]: value } }))
+  }
+  const updatePersianCopyExtra = (key: string, field: string, value: string) => {
+    setPersianCopy((current) => ({ ...current, [key]: { ...(current[key] ?? { title: '', description: '' }), extras: { ...(current[key]?.extras ?? {}), [field]: value } } }))
+  }
+  const savePersianCopy = async () => {
+    if (!supabase) return
+    if (!siteTranslationsReady) {
+      setAdminDialog({ variant: 'error', title: 'Persian translations need setup', message: 'Apply the Glacier localization migration before saving Persian section content. ' + siteTranslationsError })
+      return
+    }
+    setBusy(true)
+    let outcome: AdminDialogContent | null = null
+    try {
+      const value = persianCopy[persianSectionKey] ?? { title: '', description: '' }
+      const hasContent = Boolean(value.title?.trim() || value.description?.trim() || value.eyebrow?.trim() || value.buttonText?.trim() || value.supportingText?.trim() || Object.values(value.extras ?? {}).some((item) => item?.trim()))
+      const result = hasContent
+        ? await supabase.from('site_section_translations').upsert({
+            section_key: persianSectionKey, language_code: 'fa',
+            title: value.title ?? '', description: value.description ?? '', eyebrow: value.eyebrow ?? '',
+            button_text: value.buttonText ?? '', supporting_text: value.supportingText ?? '', extra_copy: value.extras ?? {},
+          }, { onConflict: 'section_key,language_code' })
+        : await supabase.from('site_section_translations').delete().eq('section_key', persianSectionKey).eq('language_code', 'fa')
+      if (result.error) outcome = { variant: 'error', title: 'Persian translation not saved', message: result.error.message }
+      else {
+        window.dispatchEvent(new Event('glacier:site-copy-updated'))
+        outcome = { variant: 'success', title: 'Saved!', message: 'Persian section content has been updated.' }
+      }
+    } catch (error) {
+      outcome = { variant: 'error', title: 'Save failed', message: error instanceof Error ? error.message : 'Please try again.' }
+    } finally {
+      setBusy(false)
+    }
+    if (outcome) setAdminDialog(outcome)
+  }
+
   const saveBranding = async () => {
     if (!supabase) return
     setBusy(true)
@@ -930,9 +997,49 @@ export default function AdminPage() {
               <label className="admin-label">Description<textarea rows={2} value={copy.account?.description ?? ''} onChange={(e) => updateCopyField('account', 'description', e.target.value)} className="admin-field" /></label>
             </div>
           </div>
+          <div className="admin-panel space-y-4">
+            <div>
+              <h2 className="font-serif text-2xl text-[var(--text)]">Persian section content</h2>
+              <p className="mt-2 text-sm leading-6 text-[var(--muted)]">Choose a section and enter its Persian copy separately. Empty fields fall back to the English text. This does not change the English website.</p>
+            </div>
+            {!siteTranslationsReady && <p className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">Persian section storage is not available yet. Apply the localization migration before saving.{siteTranslationsError ? ' Database: ' + siteTranslationsError : ''}</p>}
+            <label className="admin-label">Section<select value={persianSectionKey} onChange={(e) => setPersianSectionKey(e.target.value)} className="admin-field">{Object.entries(persianSectionLabels).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+            <div dir="rtl" className="grid gap-4 md:grid-cols-2">
+              <label className="admin-label">عنوان<input dir="rtl" value={persianCopy[persianSectionKey]?.title ?? ''} onChange={(e) => updatePersianCopyField(persianSectionKey, 'title', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label">روتیتر<input dir="rtl" value={persianCopy[persianSectionKey]?.eyebrow ?? ''} onChange={(e) => updatePersianCopyField(persianSectionKey, 'eyebrow', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">توضیحات<textarea dir="rtl" rows={3} value={persianCopy[persianSectionKey]?.description ?? ''} onChange={(e) => updatePersianCopyField(persianSectionKey, 'description', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label">متن دکمه<input dir="rtl" value={persianCopy[persianSectionKey]?.buttonText ?? ''} onChange={(e) => updatePersianCopyField(persianSectionKey, 'buttonText', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label">متن تکمیلی<input dir="rtl" value={persianCopy[persianSectionKey]?.supportingText ?? ''} onChange={(e) => updatePersianCopyField(persianSectionKey, 'supportingText', e.target.value)} className="admin-field" /></label>
+              {Object.keys(defaultCopy[persianSectionKey]?.extras ?? {}).filter((field) => !['number','symbol','accent'].includes(field)).map((field) => <label key={field} className="admin-label md:col-span-2">{field.replace(/([A-Z])/g, ' $1')}<textarea dir="rtl" rows={2} value={persianCopy[persianSectionKey]?.extras?.[field] ?? ''} onChange={(e) => updatePersianCopyExtra(persianSectionKey, field, e.target.value)} className="admin-field" /></label>)}
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button disabled={busy || !siteTranslationsReady} type="button" onClick={() => void savePersianCopy()} className="admin-primary">Save Persian section</button>
+              <button disabled={busy} type="button" onClick={() => setPersianCopy((current) => ({ ...current, [persianSectionKey]: { title: '', description: '', eyebrow: '', buttonText: '', supportingText: '', extras: {} } }))} className="admin-secondary">Clear Persian translation</button>
+            </div>
+          </div>
           <div className="flex flex-wrap items-center gap-3"><button disabled={busy} type="button" onClick={() => void saveCopy()} className="admin-primary">{busy ? 'Saving…' : 'Save all page content'}</button><span className="text-xs text-[var(--muted)]">Saved copy is shared with every visitor.</span></div>
         </section>}
-                {tab === 'seo' && <section className="admin-panel mt-7"><h2 className="font-serif text-2xl text-[var(--text)]">Search engine settings</h2><p className="mt-2 text-sm text-[var(--muted)]">Set the browser title and search description for every page.</p><div className="mt-6 space-y-4">{Object.entries(pageLabels).map(([key,label]) => <div key={key} className="grid gap-3 rounded-xl border border-[var(--line)] p-4 md:grid-cols-[140px_1fr]"><p className="pt-2 text-sm font-medium text-[var(--text)]">{label}</p><div className="space-y-3"><label className="admin-label">SEO title<input value={seo[key]?.title ?? ''} onChange={(e) => setSeo((c) => ({...c,[key]:{...(c[key] ?? {title:'',description:''}),title:e.target.value}}))} className="admin-field" /></label><label className="admin-label">SEO description<textarea rows={2} value={seo[key]?.description ?? ''} onChange={(e) => setSeo((c) => ({...c,[key]:{...(c[key] ?? {title:'',description:''}),description:e.target.value}}))} className="admin-field" /></label></div></div>)}</div><button disabled={busy} type="button" onClick={() => void saveSeo()} className="admin-primary mt-6">{busy ? 'Saving…' : 'Save SEO settings'}</button></section>}
+                {tab === 'seo' && <section className="admin-panel mt-7">
+                  <h2 className="font-serif text-2xl text-[var(--text)]">Search engine settings</h2>
+                  <p className="mt-2 text-sm text-[var(--muted)]">Manage separate browser titles and search descriptions for English and Persian pages.</p>
+                  {!siteTranslationsReady && <p className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">Persian SEO storage is not available yet. Apply the localization migration before saving translated metadata.{siteTranslationsError ? ' Database: ' + siteTranslationsError : ''}</p>}
+                  <div className="mt-6 space-y-4">{Object.entries(pageLabels).map(([key,label]) => <div key={key} className="grid gap-3 rounded-xl border border-[var(--line)] p-4">
+                    <p className="text-sm font-semibold text-[var(--text)]">{label}</p>
+                    <div className="grid gap-4 lg:grid-cols-2">
+                      <div className="space-y-3">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">English</p>
+                        <label className="admin-label">SEO title<input dir="ltr" value={seo[key]?.title ?? ''} onChange={(e) => setSeo((c) => ({...c,[key]:{...(c[key] ?? {title:'',description:''}),title:e.target.value}}))} className="admin-field" /></label>
+                        <label className="admin-label">SEO description<textarea rows={3} dir="ltr" value={seo[key]?.description ?? ''} onChange={(e) => setSeo((c) => ({...c,[key]:{...(c[key] ?? {title:'',description:''}),description:e.target.value}}))} className="admin-field" /></label>
+                      </div>
+                      <div dir="rtl" className="space-y-3">
+                        <p className="text-xs font-semibold" dir="ltr">فارسی</p>
+                        <label className="admin-label">عنوان سئو<input dir="rtl" value={persianSeo[key]?.title ?? ''} onChange={(e) => setPersianSeo((c) => ({...c,[key]:{...(c[key] ?? {title:'',description:''}),title:e.target.value}}))} className="admin-field" /></label>
+                        <label className="admin-label">توضیحات سئو<textarea rows={3} dir="rtl" value={persianSeo[key]?.description ?? ''} onChange={(e) => setPersianSeo((c) => ({...c,[key]:{...(c[key] ?? {title:'',description:''}),description:e.target.value}}))} className="admin-field" /></label>
+                      </div>
+                    </div>
+                  </div>)}</div>
+                  <button disabled={busy} type="button" onClick={() => void saveSeo()} className="admin-primary mt-6">{busy ? 'Saving…' : 'Save English and Persian SEO'}</button>
+                </section>}
         {tab === 'appearance' && <section className="mt-7 space-y-7">
           <section className="admin-panel">
             <h2 className="font-serif text-2xl text-[var(--text)]">Website identity</h2>
