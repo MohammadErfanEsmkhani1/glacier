@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { getTitleUrl, normalizeSearchText, useCatalog, useCatalogReady, type CatalogKind } from '../lib/catalog'
 import LocalizedTitle from './LocalizedTitle'
-import { translate } from '../lib/i18n'
+import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
 import { useSectionCopy, useSectionCopyReady } from '../lib/siteStorage'
 import { useFavorites } from '../lib/favorites'
 import { getPosterImageSrcSet, getPosterImageUrl } from '../lib/imagekit'
@@ -30,12 +30,12 @@ export default function CategoryPage() {
     <main data-preloader-pending={catalogReady && copyReady && !favoritesLoading ? undefined : 'true'} className="min-h-screen px-5 pb-24 pt-36 sm:px-8">
       <div className="mx-auto max-w-6xl">
         <a
-          href="/"
-          aria-label="Back to Home"
+          href={localizePath("/")}
+          aria-label={translate("Back to Home")}
           className="mb-7 inline-flex items-center gap-2 rounded-full border border-[var(--line)] px-4 py-2 text-sm text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]"
         >
           <span aria-hidden="true">←</span>
-          Back to Home
+          {translate("Back to Home")}
         </a>
         <motion.header initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{copy.eyebrow || translate('Glacier catalogue · made for curious minds')}</p>
@@ -46,7 +46,7 @@ export default function CategoryPage() {
         <div className="mt-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter catalogue">
             {([['all', 'Everything'], ['movie', 'Movies'], ['series', 'Series']] as const).map(([value, label]) => (
-              <button key={value} type="button" aria-pressed={kind === value} onClick={() => setKind(value)} className={kind === value ? 'recommendation-filter is-active' : 'recommendation-filter'}>{label}</button>
+              <button key={value} type="button" aria-pressed={kind === value} onClick={() => setKind(value)} className={kind === value ? 'recommendation-filter is-active' : 'recommendation-filter'}>{translate(label)}</button>
             ))}
           </div>
           <label className="flex w-full items-center gap-3 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 py-3 sm:max-w-[320px]">
@@ -58,7 +58,7 @@ export default function CategoryPage() {
 
         <div className="mt-10 flex items-center justify-between">
           <h2 className="font-serif text-2xl text-[var(--text)]">{heading}</h2>
-          <span className="text-xs text-[var(--muted)]">{filtered.length} {filtered.length === 1 ? 'title' : 'titles'}</span>
+          <span className="text-xs text-[var(--muted)]">{filtered.length} {translate(filtered.length === 1 ? 'title' : 'titles')}</span>
         </div>
         <div className="mt-6 grid grid-cols-3 gap-4 sm:grid-cols-4 md:gap-6 lg:grid-cols-6">
           {filtered.map((item, index) => (
@@ -68,13 +68,13 @@ export default function CategoryPage() {
                 <h3 className="mt-2 min-w-0 break-words font-serif text-xs leading-snug text-[var(--text)] group-hover:text-[var(--accent)] sm:text-sm lg:text-base"><LocalizedTitle title={item} /></h3>
               </a>
               <p className="mt-1 text-[10px] text-[var(--muted)]">{item.year} · {item.genre}</p>
-              <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[var(--muted)]">{item.short_description}</p>
+              <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[var(--muted)]">{(getCurrentLocale() === 'fa' ? item.persianShortDescription : item.short_description) || item.short_description}</p>
               {userId ? (
                 <button type="button" aria-pressed={favoriteIds.includes(item.id)} onClick={() => void toggleFavorite(item.id)} className="favorite-action mt-3 rounded-full border border-[var(--line)] px-3 py-2 text-xs font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:bg-[var(--surface)]">
                   {translate(favoriteIds.includes(item.id) ? '♥ Saved' : '♡ Add to favorites')}
                 </button>
               ) : (
-                <a href="/register" className="favorite-action mt-3 inline-flex rounded-full border border-[var(--line)] px-3 py-2 text-xs font-medium text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]">{translate('Sign in to save')}</a>
+                <a href={localizePath("/register")} className="favorite-action mt-3 inline-flex rounded-full border border-[var(--line)] px-3 py-2 text-xs font-medium text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]">{translate('Sign in to save')}</a>
               )}
             </motion.article>
           ))}
