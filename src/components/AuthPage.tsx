@@ -303,7 +303,7 @@ export default function AuthPage({ initialMode }: Props) {
     setVerificationNotice('')
     setVerificationBusy(true)
     try {
-      const callback = new URL('/auth/confirm', window.location.origin)
+      const callback = new URL(localizePath('/auth/confirm'), window.location.origin)
       callback.searchParams.set('handoff_id', handoffId)
       callback.searchParams.set('handoff_secret', handoffSecret)
       const { error: resendError } = await supabase.auth.resend({
@@ -404,7 +404,7 @@ export default function AuthPage({ initialMode }: Props) {
 
           <button disabled={busy} type="submit" className="w-full rounded-full bg-[var(--accent)] px-5 py-3.5 text-sm font-semibold text-[#101628] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60">{translate(busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Continue to email verification')}</button>
         </form>
-        {error && <p role="alert" className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs leading-5 text-[var(--text)]">{error}</p>}
+        {error && <p role="alert" className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs leading-5 text-[var(--text)]" >{translate(error)}</p>}
         {notice && <p role="status" className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--page)] p-3 text-xs leading-5 text-[var(--muted)]">{notice}</p>}
         {mode === 'register' && <p className="mt-4 text-xs leading-5 text-[var(--muted)]" >{translate('We’ll send a confirmation link before your new account is ready.')}</p>}
         <p className="mt-7 text-center text-sm text-[var(--muted)]">{translate(mode === 'login' ? "Don't have an account?" : 'Already have an account?')}{' '}
@@ -428,18 +428,18 @@ export default function AuthPage({ initialMode }: Props) {
                 <path d="m16.5 3.5 1 1 2-2" />
               </svg>
             </div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--accent)]">A little note from {branding.name}</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--accent)]">{translate("A little note from Glacier").replace("Glacier", branding.name)}</p>
             <h2 id="glacier-verification-title" className="mt-3 font-serif text-3xl text-[var(--text)]">{translate('Your place is almost ready.')}</h2>
             <p className="mt-3 text-sm leading-6 text-[var(--muted)]">
-              We’ve sent a confirmation link to <span className="font-semibold text-[var(--text)]">{pendingEmail}</span>. Open it whenever you’re ready. If you use another device to open it, this browser will still be the one that signs in.
+              {translate('We’ve sent a confirmation link to')} <span className="font-semibold text-[var(--text)]">{pendingEmail}</span>. {translate('Open it whenever you’re ready. If you use another device to open it, this browser will still be the one that signs in.')}
             </p>
 
             <div className="mt-7 rounded-2xl border border-[var(--line)] bg-[var(--page)] p-4 text-sm leading-6 text-[var(--muted)]" role="status">
-              {verificationBusy ? `Your email is confirmed. We’re getting ${branding.name} ready…` : 'We’re keeping this page ready. As soon as you confirm your email, you’ll be signed in here automatically.'}
+              {verificationBusy ? translate('Your email is confirmed. We’re getting {{siteName}} ready…').replace('{{siteName}}', branding.name) : translate('We’re keeping this page ready. As soon as you confirm your email, you’ll be signed in here automatically.')}
             </div>
 
-            {verificationError && <p role="alert" className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs leading-5 text-[var(--text)]">{verificationError}</p>}
-            {verificationNotice && <p role="status" className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--page)] p-3 text-xs leading-5 text-[var(--muted)]">{verificationNotice}</p>}
+            {verificationError && <p role="alert" className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs leading-5 text-[var(--text)]" >{translate(verificationError)}</p>}
+            {verificationNotice && <p role="status" className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--page)] p-3 text-xs leading-5 text-[var(--muted)]" >{translate(verificationNotice)}</p>}
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-xs">
               <button type="button" disabled={verificationBusy || resendCooldown > 0} onClick={resendLink} className="font-semibold text-[var(--accent)] transition hover:underline disabled:cursor-not-allowed disabled:opacity-50">
@@ -447,7 +447,7 @@ export default function AuthPage({ initialMode }: Props) {
               </button>
               <button type="button" onClick={closeVerification} className="text-[var(--muted)] transition hover:text-[var(--text)]">{translate('Use a different email')}</button>
             </div>
-            <p className="mt-6 text-center text-xs leading-5 text-[var(--muted)]">If the email isn’t in your inbox, check your spam folder. If you didn’t ask for a {branding.name} account, you can simply close this window.</p>
+            <p className="mt-6 text-center text-xs leading-5 text-[var(--muted)]">{translate('If the email isn’t in your inbox, check your spam folder. If you didn’t ask for a {{siteName}} account, you can simply close this window.').replace('{{siteName}}', branding.name)}</p>
           </section>
         </div>
       )}
