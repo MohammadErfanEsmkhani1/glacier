@@ -3,7 +3,7 @@
 
 create table if not exists public.title_translations (
   title_id uuid not null references public.titles(id) on delete cascade,
-  language_code text not null check (language_code ~ '^[a-z]{2}(-[A-Z]{2})?$'),
+  language_code text not null check (language_code ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'),
   display_title text not null default '',
   display_mode text not null default 'persian_only'
     check (display_mode in ('persian_only', 'original_and_persian')),
@@ -56,7 +56,7 @@ comment on column public.title_translations.display_mode is
 -- Localized admin-managed section copy. English remains in public.site_sections.
 create table if not exists public.site_section_translations (
   section_key text not null,
-  language_code text not null check (length(language_code) in (2, 5) and (length(language_code) = 2 or substring(language_code, 3, 1) = '-')),
+  language_code text not null check (language_code ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'),
   title text not null default '',
   description text not null default '',
   eyebrow text not null default '',
@@ -85,7 +85,7 @@ grant insert, update, delete on public.site_section_translations to authenticate
 -- Localized SEO metadata for existing stable page slugs.
 create table if not exists public.site_page_translations (
   page_slug text not null references public.site_pages(slug) on delete cascade,
-  language_code text not null check (length(language_code) in (2, 5) and (length(language_code) = 2 or substring(language_code, 3, 1) = '-')),
+  language_code text not null check (language_code ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'),
   seo_title text not null default '',
   seo_description text not null default '',
   created_at timestamptz not null default now(),
