@@ -1498,3 +1498,74 @@
     transform:translate(-50%,-50%);
   }
 }
+
+
+/* Persian-only presentation layer. The English document retains the existing Inter and Playfair typography and layout. */
+html[lang="fa-IR"] body {
+  direction: rtl;
+  text-align: right;
+  font-family: "Vazirmatn", "Inter", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: normal;
+}
+html[lang="fa-IR"] .font-serif,
+html[lang="fa-IR"] .font-sans,
+html[lang="fa-IR"] .download-panel,
+html[lang="fa-IR"] .download-panel * {
+  font-family: "Vazirmatn", "Inter", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: normal;
+}
+html[lang="fa-IR"] [class*="tracking-"] { letter-spacing: normal !important; }
+html[lang="fa-IR"] .text-left { text-align: right; }
+html[lang="fa-IR"] .text-right { text-align: left; }
+html[lang="fa-IR"] input,
+html[lang="fa-IR"] textarea,
+html[lang="fa-IR"] select { text-align: start; }
+html[lang="fa-IR"] input[type="email"],
+html[lang="fa-IR"] input[type="password"],
+html[lang="fa-IR"] input[type="url"] { direction: ltr; text-align: left; }
+html[lang="fa-IR"] .admin-search-icon { left: auto; right: .9rem; }
+html[lang="fa-IR"] .admin-field.admin-search-field { padding-right: 2.75rem; padding-left: .9rem; }
+html[lang="fa-IR"] .glacier-homebar,
+html[lang="fa-IR"] .glacier-pagebar { direction: rtl; }
+html[lang="fa-IR"] .title-page-banner { direction: ltr; }
+html[lang="fa-IR"] .title-people-scroll { direction: rtl; }
+html[lang="fa-IR"] .download-action-row { direction: rtl; }
+.language-switch {
+  position: absolute;
+  top: calc(100% + .45rem);
+  inset-inline-end: .75rem;
+  z-index: 60;
+  display: inline-flex;
+  min-height: 2rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  padding: .35rem .85rem;
+  color: var(--text);
+  font-size: .68rem;
+  font-weight: 650;
+  line-height: 1;
+  box-shadow: 0 4px 14px rgba(0,0,0,.12);
+  backdrop-filter: blur(16px);
+  transition: border-color .2s ease, transform .2s ease;
+}
+.language-switch:hover { border-color: var(--accent); transform: translateY(-1px); }
+.language-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.language-switch-footer {
+  position: static;
+  top: auto;
+  inset-inline-end: auto;
+  z-index: auto;
+  margin-inline-start: .25rem;
+  backdrop-filter: none;
+}
+html[lang="fa-IR"] .site-home #visit { direction: rtl; }
+html[lang="fa-IR"] .site-home #visit > div { text-align: right; }
+@media (max-width: 760px) {
+  html[lang="fa-IR"] .glacier-homebar > .language-switch {
+    top: calc(100% + .35rem);
+    inset-inline-end: .35rem;
+  }
+}
