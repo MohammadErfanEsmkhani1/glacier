@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { isSupabaseConfigured, supabase } from './supabase'
-import { translate } from './i18n'
+import { getCurrentLocale, translate } from './i18n'
 
 export type Palette = 'glacier' | 'aurora' | 'ember'
 export type BrandIcon = 'diamond' | 'snowflake' | 'sparkle' | 'star'
@@ -260,23 +260,49 @@ export function useSectionCopy(key: string) {
         return
       }
       try {
+        const fallback = defaultCopy[key] ?? { title: '', description: '' }
+        let nextCopy = readSectionCopy(key)
         const { data, error } = await supabase.from('site_sections')
           .select('title,description,eyebrow,button_text,supporting_text,extra_copy')
           .eq('section_key', key).maybeSingle()
-        if (active && !error && data) {
-          const fallback = defaultCopy[key] ?? { title: '', description: '' }
-          setCopy({
+        if (!error && data) {
+          nextCopy = {
             ...fallback,
+            ...nextCopy,
             title: data.title ?? fallback.title,
             description: data.description ?? fallback.description,
             eyebrow: data.eyebrow || fallback.eyebrow || '',
             buttonText: data.button_text || fallback.buttonText || '',
             supportingText: data.supporting_text || fallback.supportingText || '',
             extras: { ...(fallback.extras ?? {}), ...((data.extra_copy ?? {}) as Record<string, string>) },
-          })
-        } else if (active && error) {
+          }
+        } else if (error) {
           console.error('Glacier section copy could not be loaded:', error.message)
         }
+
+        if (getCurrentLocale() === 'fa') {
+          const { data: translation, error: translationError } = await supabase
+            .from('site_section_translations')
+            .select('title,description,eyebrow,button_text,supporting_text,extra_copy')
+            .eq('section_key', key)
+            .eq('language_code', 'fa')
+            .maybeSingle()
+          if (!translationError && translation) {
+            nextCopy = {
+              ...nextCopy,
+              title: translation.title?.trim() ? translation.title : nextCopy.title,
+              description: translation.description?.trim() ? translation.description : nextCopy.description,
+              eyebrow: translation.eyebrow?.trim() ? translation.eyebrow : nextCopy.eyebrow,
+              buttonText: translation.button_text?.trim() ? translation.button_text : nextCopy.buttonText,
+              supportingText: translation.supporting_text?.trim() ? translation.supporting_text : nextCopy.supportingText,
+              extras: { ...(nextCopy.extras ?? {}), ...((translation.extra_copy ?? {}) as Record<string, string>) },
+            }
+          } else if (translationError) {
+            console.info('Persian section copy is not available yet:', translationError.message)
+          }
+        }
+
+        if (active) setCopy(nextCopy)
       } catch (error) {
         console.error('Glacier section copy could not be loaded:', error)
       } finally {
