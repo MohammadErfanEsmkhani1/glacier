@@ -5,6 +5,8 @@ import { getTitleUrl, useCatalog } from '../lib/catalog'
 import { useSectionCopy } from '../lib/siteStorage'
 import { useFavorites } from '../lib/favorites'
 import { getPosterImageSrcSet, getPosterImageUrl } from '../lib/imagekit'
+import LocalizedTitle from './LocalizedTitle'
+import { translate } from '../lib/i18n'
 
 export default function Exhibit() {
   const [filter, setFilter] = useState<'all' | 'movie' | 'series'>('all')
@@ -28,23 +30,23 @@ export default function Exhibit() {
           {visible.map((item, index) => (
             <motion.article key={item.id} initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.15 }} transition={{ duration: 0.45, delay: index * 0.045 }} className="group min-w-0">
               <a href={getTitleUrl(item)} className="group block rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]">
-                {item.poster_url ? <img src={getPosterImageUrl(item.poster_url, 360)} srcSet={getPosterImageSrcSet(item.poster_url)} sizes="(min-width: 1024px) 176px, (min-width: 768px) calc((100vw - 9.5rem) / 4), (min-width: 640px) calc((100vw - 7rem) / 4), calc((100vw - 5rem) / 3)" alt={'Poster for ' + item.title} className="aspect-[2/3] w-full rounded-xl border border-[var(--line)] object-cover shadow-lg transition group-hover:-translate-y-1" loading="lazy" /> : <div className={'catalogue-artwork home-artwork artwork-' + (index % 4)}><span className="rounded-full border border-white/25 bg-black/20 px-2 py-1 text-[8px] uppercase tracking-[0.16em] text-white">{item.kind}</span></div>}
-                <h3 className="mt-2 min-w-0 break-words font-serif text-xs leading-snug text-[var(--text)] group-hover:text-[var(--accent)] sm:text-sm lg:text-base">{item.title}</h3>
+                {item.poster_url ? <img src={getPosterImageUrl(item.poster_url, 360)} srcSet={getPosterImageSrcSet(item.poster_url)} sizes="(min-width: 1024px) 176px, (min-width: 768px) calc((100vw - 9.5rem) / 4), (min-width: 640px) calc((100vw - 7rem) / 4), calc((100vw - 5rem) / 3)" alt={translate('Poster for') + ' ' + item.title} className="aspect-[2/3] w-full rounded-xl border border-[var(--line)] object-cover shadow-lg transition group-hover:-translate-y-1" loading="lazy" /> : <div className={'catalogue-artwork home-artwork artwork-' + (index % 4)}><span className="rounded-full border border-white/25 bg-black/20 px-2 py-1 text-[8px] uppercase tracking-[0.16em] text-white">{{translate(item.kind === 'movie' ? 'Movie' : 'Series')}</span></div>}
+                <h3 className="mt-2 min-w-0 break-words font-serif text-xs leading-snug text-[var(--text)] group-hover:text-[var(--accent)] sm:text-sm lg:text-base"><LocalizedTitle title={item} /></h3>
               </a>
               <p className="mt-1 text-[10px] text-[var(--muted)]">{item.year} · {item.genre}</p>
               <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[var(--muted)]">{item.short_description}</p>
               {userId ? (
                 <button type="button" aria-pressed={favoriteIds.includes(item.id)} onClick={() => void toggleFavorite(item.id)} className="favorite-action mt-3 rounded-full border border-[var(--line)] px-3 py-2 text-xs font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:bg-[var(--surface)]">
-                  {favoriteIds.includes(item.id) ? '♥ Saved' : '♡ Add to favorites'}
+                  {translate(favoriteIds.includes(item.id) ? '♥ Saved' : '♡ Add to favorites')}
                 </button>
               ) : (
-                <a href="/register" className="favorite-action mt-3 inline-flex rounded-full border border-[var(--line)] px-3 py-2 text-xs font-medium text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]">Sign in to save</a>
+                <a href="/register" className="favorite-action mt-3 inline-flex rounded-full border border-[var(--line)] px-3 py-2 text-xs font-medium text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]">{translate('Sign in to save')}</a>
               )}
             </motion.article>
           ))}
         </div>
-        {favoriteError && <p role="status" className="mt-4 text-xs text-[var(--muted)]">Favorites could not be updated. Please try again.</p>}
-        {visible.length === 0 && <p className="mt-8 rounded-2xl border border-dashed border-[var(--line)] p-9 text-center text-sm text-[var(--muted)]">No titles in this category yet.</p>}
+        {favoriteError && <p role="status" className="mt-4 text-xs text-[var(--muted)]">{translate('Favorites could not be updated. Please try again.')}</p>}
+        {visible.length === 0 && <p className="mt-8 rounded-2xl border border-dashed border-[var(--line)] p-9 text-center text-sm text-[var(--muted)]">{translate('No titles in this category yet.')}</p>}
         <a href="/categories" className="mx-auto mt-10 flex w-fit rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:bg-[var(--surface)]">{copy.buttonText || 'Browse all categories'}</a>
       </div>
     </section>
