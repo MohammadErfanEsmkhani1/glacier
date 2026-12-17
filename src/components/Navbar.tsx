@@ -160,7 +160,7 @@ export default function Navbar({ mode, onToggleMode }: NavbarProps) {
           <span className={mode === 'light' ? 'theme-track is-on' : 'theme-track'} aria-hidden="true"><span /></span>
         </button>
       <motion.nav
-        aria-label="Primary navigation"
+        aria-label={translate("Primary navigation")}
         initial={{ opacity: 0, y: -14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: 'easeOut' }}
