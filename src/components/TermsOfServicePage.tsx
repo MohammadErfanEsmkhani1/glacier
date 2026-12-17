@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import LegalPageLayout from './LegalPageLayout'
+import { translate } from '../lib/i18n'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="font-serif text-2xl text-[var(--text)]">{title}</h2>
+      <h2 dir="auto" className="font-serif text-2xl text-[var(--text)]">{translate(title)}</h2>
       <div className="mt-3 space-y-3 text-sm leading-7 text-[var(--muted)]">{children}</div>
     </section>
   )
