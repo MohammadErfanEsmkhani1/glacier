@@ -7,7 +7,7 @@ import { applyPalette, defaultSeo, getPalette, readAllSeo } from './lib/siteStor
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { installScrollRestoration } from './lib/scrollRestoration'
 import { refreshPersonalLists } from './lib/personalLists'
-import { getLocaleFromPath, getRoutePath, localizePath } from './lib/i18n'
+import { getLocaleFromPath, getRoutePath, localizePath, translate } from './lib/i18n'
 import './index.css'
 
 const Navbar = lazy(() => import('./components/Navbar'))
@@ -74,7 +74,7 @@ function AdminRoute() {
 
   if (status === 'checking') return <main data-preloader-pending="true" className="flex min-h-screen items-center justify-center px-6 pt-32 text-sm text-[var(--muted)]">Checking administrator access…</main>
   if (status === 'unconfigured') return <main className="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center px-6 pt-32 text-center"><h1 className="font-serif text-4xl text-[var(--text)]">Backend not configured</h1><p className="mt-4 text-sm leading-6 text-[var(--muted)]">Supabase connection details are missing from this deployment. Add the Vercel environment variables and redeploy.</p></main>
-  if (status === 'denied') return <main className="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center px-6 pt-32 text-center"><h1 className="font-serif text-4xl text-[var(--text)]">Administrator access required</h1><p className="mt-4 text-sm leading-6 text-[var(--muted)]">This account does not have permission to access the admin panel.</p><a href="/login?returnTo=%2Fadmin" className="mt-6 rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">Go to sign in</a></main>
+  if (status === 'denied') return <main className="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center px-6 pt-32 text-center"><h1 className="font-serif text-4xl text-[var(--text)]">Administrator access required</h1><p className="mt-4 text-sm leading-6 text-[var(--muted)]">This account does not have permission to access the admin panel.</p><a href={localizePath("/login?returnTo=%2Fadmin")} className="mt-6 rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">Go to sign in</a></main>
   return <AdminPage />
 }
 
@@ -214,14 +214,14 @@ function App() {
         if (data) seo = { title: data.seo_title, description: data.seo_description }
       }
       if (!active) return
-      document.title = seo.title
+      document.title = translate(seo.title)
       let description = document.querySelector<HTMLMetaElement>('meta[name="description"]')
       if (!description) {
         description = document.createElement('meta')
         description.name = 'description'
         document.head.appendChild(description)
       }
-      description.content = seo.description
+      description.content = translate(seo.description)
     }
     void updateSeo()
     window.addEventListener('glacier:seo-updated', updateSeo)
