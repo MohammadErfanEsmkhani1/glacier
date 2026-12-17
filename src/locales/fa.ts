@@ -227,5 +227,13 @@ const fa: Record<string, string> = {
   "11. Applicable law and contact": "۱۱. قانون حاکم و راه ارتباطی",
   "This page explains what information Glacier handles when you browse the catalogue, create an account, save titles, or use the recently watched feature. It describes the current implementation, not features that may be added later.": "این صفحه توضیح می‌دهد گلیشر هنگام مرور مجموعه، ساخت حساب، ذخیره عنوان‌ها یا استفاده از بخش تماشای اخیر چه اطلاعاتی را پردازش می‌کند. توضیحات بر اساس پیاده‌سازی فعلی است، نه قابلیت‌هایی که ممکن است در آینده اضافه شوند.",
   "These terms explain the basic rules for using Glacier’s movie and series catalogue, account features, favourites, recently watched list, and links to external resources.": "این شرایط، قواعد اصلی استفاده از مجموعه فیلم و سریال گلیشر، قابلیت‌های حساب، علاقه‌مندی‌ها، فهرست تماشای اخیر و پیوندهای منابع خارجی را توضیح می‌دهد.",
+  "Subbed": "زیرنویس‌دار",
+  "Low": "پایین",
+  "Lighter on data": "مصرف اینترنت کمتر",
+  "Everyday viewing": "تماشای روزمره",
+  "Sharp HD picture": "تصویر واضح HD",
+  "Extra crisp detail": "جزئیات بسیار شفاف",
+  "of": "از",
+  "Quality level": "سطح کیفیت",
 }
 export default fa
