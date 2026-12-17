@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { useSiteBranding } from '../lib/siteStorage'
+import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
 
 type Props = { initialMode: 'login' | 'register' }
 
@@ -26,9 +27,15 @@ const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY
 
 function safeReturnPath() {
   const requestedPath = new URLSearchParams(window.location.search).get('returnTo')
-  return requestedPath && requestedPath.startsWith('/') && !requestedPath.startsWith('//')
-    ? requestedPath
-    : '/'
+  if (!requestedPath || !requestedPath.startsWith('/') || requestedPath.startsWith('//')) {
+    return localizePath('/', getCurrentLocale())
+  }
+  try {
+    const target = new URL(requestedPath, window.location.origin)
+    return localizePath(target.pathname, getCurrentLocale()) + target.search + target.hash
+  } catch {
+    return localizePath('/', getCurrentLocale())
+  }
 }
 
 export default function AuthPage({ initialMode }: Props) {
@@ -231,7 +238,7 @@ export default function AuthPage({ initialMode }: Props) {
         localStorage.setItem('glacier-auth-handoff-id', challengeId)
         localStorage.setItem('glacier-auth-handoff-secret', challengeSecret)
         localStorage.setItem('glacier-auth-pending-email', trimmedEmail)
-        const callback = new URL('/auth/confirm', window.location.origin)
+        const callback = new URL(localizePath('/auth/confirm'), window.location.origin)
         callback.searchParams.set('handoff_id', challengeId)
         callback.searchParams.set('handoff_secret', challengeSecret)
         const { data: signupData, error: signupError } = await supabase.auth.signUp({
@@ -329,11 +336,11 @@ export default function AuthPage({ initialMode }: Props) {
   return (
     <main className="flex min-h-screen items-center justify-center px-5 pb-16 pt-36">
       <section className="auth-card w-full max-w-md rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-7 shadow-2xl sm:p-9">
-        <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[var(--accent)]">Your {branding.name} account</p>
-        <h1 className="mt-4 font-serif text-4xl text-[var(--text)]">{mode === 'login' ? 'Welcome back.' : `Join ${branding.name}.`}</h1>
-        <p className="mt-3 text-sm leading-6 text-[var(--muted)]">{mode === 'login' ? 'Sign in to your account to continue.' : 'Create an account with your email address and a password.'}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[var(--accent)]">{translate('Your Glacier account').replace('Glacier', branding.name)}</p>
+        <h1 className="mt-4 font-serif text-4xl text-[var(--text)]">{mode === 'login' ? translate('Welcome back.') : translate('Join Glacier.').replace('Glacier', branding.name)}</h1>
+        <p className="mt-3 text-sm leading-6 text-[var(--muted)]">{translate(mode === 'login' ? 'Sign in to your account to continue.' : 'Create an account with your email address and a password.')}</p>
         <form noValidate onSubmit={submit} className="mt-8 space-y-4">
-          <label className="block text-xs font-medium text-[var(--muted)]">Email address
+          <label className="block text-xs font-medium text-[var(--muted)]">{translate('Email address')}
             <input
               required
               type="email"
@@ -343,12 +350,12 @@ export default function AuthPage({ initialMode }: Props) {
               aria-invalid={Boolean(fieldErrors.email)}
               aria-describedby={fieldErrors.email ? 'auth-email-error' : undefined}
               className="mt-2 w-full rounded-xl border border-[var(--line)] bg-[var(--page)] px-4 py-3.5 text-sm text-[var(--text)] outline-none focus:border-[var(--accent)]"
-              placeholder="you@example.com"
+              placeholder={translate('you@example.com')}
             />
-            {fieldErrors.email && <span id="auth-email-error" className="mt-2 block text-xs text-red-400" role="alert">{fieldErrors.email}</span>}
+            {fieldErrors.email && <span id="auth-email-error" className="mt-2 block text-xs text-red-400" role="alert">{translate(fieldErrors.email)}</span>}
           </label>
           <div>
-            <label htmlFor="auth-password" className="block text-xs font-medium text-[var(--muted)]">Password</label>
+            <label htmlFor="auth-password" className="block text-xs font-medium text-[var(--muted)]">{translate("Password")}</label>
             <div className="relative mt-2">
               <input
                 id="auth-password"
@@ -360,12 +367,12 @@ export default function AuthPage({ initialMode }: Props) {
                 aria-invalid={Boolean(fieldErrors.password)}
                 aria-describedby={fieldErrors.password ? 'auth-password-error' : undefined}
                 className="w-full rounded-xl border border-[var(--line)] bg-[var(--page)] px-4 py-3.5 pr-12 text-sm text-[var(--text)] outline-none focus:border-[var(--accent)]"
-                placeholder={mode === 'register' ? 'At least 8 characters' : 'Enter your password'}
+                placeholder={translate(mode === 'register' ? 'At least 8 characters' : 'Enter your password')}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((current) => !current)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-label={translate(showPassword ? 'Hide password' : 'Show password')}
                 aria-pressed={showPassword}
                 className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--muted)] transition-colors hover:bg-[#211923] hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--page)]"
               >
@@ -384,26 +391,26 @@ export default function AuthPage({ initialMode }: Props) {
                 )}
               </button>
             </div>
-            {fieldErrors.password && <p id="auth-password-error" className="mt-2 text-xs text-red-400" role="alert">{fieldErrors.password}</p>}
+            {fieldErrors.password && <p id="auth-password-error" className="mt-2 text-xs text-red-400" role="alert">{translate(fieldErrors.password)}</p>}
           </div>
 
           {TURNSTILE_SITE_KEY && (
             <div className="space-y-2">
               <div ref={captchaContainer} className="min-h-[65px]" />
-              {captchaStatus === 'loading' && <p className="text-xs text-[var(--muted)]">Loading a quick security check…</p>}
-              {captchaStatus === 'error' && <p className="text-xs text-red-400" role="alert">The security check could not load. Please refresh and try again.</p>}
+              {captchaStatus === 'loading' && <p className="text-xs text-[var(--muted)]" >{translate('Loading a quick security check…')}</p>}
+              {captchaStatus === 'error' && <p className="text-xs text-red-400" role="alert" >{translate('The security check could not load. Please refresh and try again.')}</p>}
             </div>
           )}
 
-          <button disabled={busy} type="submit" className="w-full rounded-full bg-[var(--accent)] px-5 py-3.5 text-sm font-semibold text-[#101628] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60">{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Continue to email verification'}</button>
+          <button disabled={busy} type="submit" className="w-full rounded-full bg-[var(--accent)] px-5 py-3.5 text-sm font-semibold text-[#101628] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60">{translate(busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Continue to email verification')}</button>
         </form>
         {error && <p role="alert" className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs leading-5 text-[var(--text)]">{error}</p>}
         {notice && <p role="status" className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--page)] p-3 text-xs leading-5 text-[var(--muted)]">{notice}</p>}
-        {mode === 'register' && <p className="mt-4 text-xs leading-5 text-[var(--muted)]">We’ll send a confirmation link before your new account is ready.</p>}
-        <p className="mt-7 text-center text-sm text-[var(--muted)]">{mode === 'login' ? "Don't have an account?" : 'Already have an account?'}{' '}
-          <button type="button" onClick={changeMode} className="font-semibold text-[var(--accent)] hover:underline">{mode === 'login' ? 'Create one' : 'Sign in'}</button>
+        {mode === 'register' && <p className="mt-4 text-xs leading-5 text-[var(--muted)]" >{translate('We’ll send a confirmation link before your new account is ready.')}</p>}
+        <p className="mt-7 text-center text-sm text-[var(--muted)]">{translate(mode === 'login' ? "Don't have an account?" : 'Already have an account?')}{' '}
+          <button type="button" onClick={changeMode} className="font-semibold text-[var(--accent)] hover:underline">{translate(mode === 'login' ? 'Create one' : 'Sign in')}</button>
         </p>
-        <a href="/" className="mt-6 block text-center text-xs text-[var(--muted)] hover:text-[var(--text)]">Back to {branding.name}</a>
+        <a href={localizePath("/")} className="mt-6 block text-center text-xs text-[var(--muted)] hover:text-[var(--text)]">{translate("Back to Glacier").replace("Glacier", branding.name)}</a>
       </section>
 
       {verificationOpen && (
@@ -422,7 +429,7 @@ export default function AuthPage({ initialMode }: Props) {
               </svg>
             </div>
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--accent)]">A little note from {branding.name}</p>
-            <h2 id="glacier-verification-title" className="mt-3 font-serif text-3xl text-[var(--text)]">Your place is almost ready.</h2>
+            <h2 id="glacier-verification-title" className="mt-3 font-serif text-3xl text-[var(--text)]">{translate('Your place is almost ready.')}</h2>
             <p className="mt-3 text-sm leading-6 text-[var(--muted)]">
               We’ve sent a confirmation link to <span className="font-semibold text-[var(--text)]">{pendingEmail}</span>. Open it whenever you’re ready. If you use another device to open it, this browser will still be the one that signs in.
             </p>
@@ -436,9 +443,9 @@ export default function AuthPage({ initialMode }: Props) {
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-xs">
               <button type="button" disabled={verificationBusy || resendCooldown > 0} onClick={resendLink} className="font-semibold text-[var(--accent)] transition hover:underline disabled:cursor-not-allowed disabled:opacity-50">
-                {resendCooldown > 0 ? `Send another email in ${resendCooldown}s` : 'Send another email'}
+                {resendCooldown > 0 ? translate('Send another email in {{seconds}}s').replace('{{seconds}}', String(resendCooldown)) : translate('Send another email')}
               </button>
-              <button type="button" onClick={closeVerification} className="text-[var(--muted)] transition hover:text-[var(--text)]">Use a different email</button>
+              <button type="button" onClick={closeVerification} className="text-[var(--muted)] transition hover:text-[var(--text)]">{translate('Use a different email')}</button>
             </div>
             <p className="mt-6 text-center text-xs leading-5 text-[var(--muted)]">If the email isn’t in your inbox, check your spam folder. If you didn’t ask for a {branding.name} account, you can simply close this window.</p>
           </section>
