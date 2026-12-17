@@ -213,6 +213,22 @@ function App() {
         const { data } = await supabase.from('site_pages').select('seo_title,seo_description').eq('slug', pageKey).maybeSingle()
         if (data) seo = { title: data.seo_title, description: data.seo_description }
       }
+      if (locale === 'fa' && !isHardCodedPage && isSupabaseConfigured && supabase) {
+        const { data: translation, error: translationError } = await supabase
+          .from('site_page_translations')
+          .select('seo_title,seo_description')
+          .eq('page_slug', pageKey)
+          .eq('language_code', 'fa')
+          .maybeSingle()
+        if (!translationError && translation) {
+          seo = {
+            title: translation.seo_title?.trim() ? translation.seo_title : seo.title,
+            description: translation.seo_description?.trim() ? translation.seo_description : seo.description,
+          }
+        } else if (translationError) {
+          console.info('Persian SEO metadata is not available yet:', translationError.message)
+        }
+      }
       if (!active) return
       document.title = translate(seo.title)
       let description = document.querySelector<HTMLMetaElement>('meta[name="description"]')
@@ -226,7 +242,7 @@ function App() {
     void updateSeo()
     window.addEventListener('glacier:seo-updated', updateSeo)
     return () => { active = false; window.removeEventListener('glacier:seo-updated', updateSeo) }
-  }, [path, routePath])
+  }, [path, routePath, locale])
 
   const onToggleMode = () => setMode((current) => current === 'dark' ? 'light' : 'dark')
   const titleMatch = routePath.match(/^\/title\/([^/]+)$/i)
