@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import LegalPageLayout from './LegalPageLayout'
-import { translate } from '../lib/i18n'
+import { localizePath, translate } from '../lib/i18n'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -28,7 +28,7 @@ export default function TermsOfServicePage() {
     >
       <Section title="1. About Glacier">
         <p>Glacier is a movie and series discovery website. It provides catalogue information, title pages, recommendations, optional accounts, favourites, and a recently watched list. Some title pages may also display links to external websites or file hosts.</p>
-        <p>Glacier is provided by the person or organisation operating the website. Their legal identity and contact information must be published in the operator notice above. These terms should be read together with the <a href="/privacy-policy" className="text-[var(--accent)] underline underline-offset-4">Privacy Policy</a>, which explains how personal information is handled.</p>
+        <p>Glacier is provided by the person or organisation operating the website. Their legal identity and contact information must be published in the operator notice above. These terms should be read together with the <a href={localizePath("/privacy-policy")} className="text-[var(--accent)] underline underline-offset-4">Privacy Policy</a>, which explains how personal information is handled.</p>
       </Section>
 
       <Section title="2. Using the website">
