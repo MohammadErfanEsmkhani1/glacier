@@ -235,5 +235,13 @@ const fa: Record<string, string> = {
   "Extra crisp detail": "جزئیات بسیار شفاف",
   "of": "از",
   "Quality level": "سطح کیفیت",
+  "Dark/Light mode": "حالت روشن/تیره",
+  "Sign in": "ورود",
+  "Create account": "ساخت حساب",
+  "A full description for this title will be added soon.": "توضیحات کامل این عنوان به‌زودی اضافه می‌شود.",
+  "Your favorites could not be updated. Please try again.": "به‌روزرسانی علاقه‌مندی‌های شما انجام نشد. دوباره تلاش کنید.",
+  "Loading a quick security check…": "در حال بارگذاری بررسی امنیتی کوتاه…",
+  "The security check could not load. Please refresh and try again.": "بررسی امنیتی بارگذاری نشد. صفحه را تازه‌سازی و دوباره تلاش کنید.",
+  "Back to Glacier": "بازگشت به گلیشر",
 }
 export default fa
