@@ -13,8 +13,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 const contactNotice = (
   <>
-    <p className="font-semibold text-amber-200">Operator details still need to be added.</p>
-    <p className="mt-2">Before this notice is relied on as Glacier’s complete privacy notice, the operator must publish their full legal name, a postal address, and a monitored privacy contact email. These details were not available during implementation, so no identity or contact information has been invented.</p>
+    <p className="font-semibold text-amber-200">{translate("Operator details still need to be added.")}</p>
+    <p className="mt-2">{translate("Before this notice is relied on as Glacier’s complete privacy notice, the operator must publish their full legal name, a postal address, and a monitored privacy contact email. These details were not available during implementation, so no identity or contact information has been invented.")}</p>
   </>
 )
 
