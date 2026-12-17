@@ -13,8 +13,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 const operatorNotice = (
   <>
-    <p className="font-semibold text-amber-200">Operator details still need to be added.</p>
-    <p className="mt-2">The person or organisation responsible for Glacier must publish their full legal name and contact details before relying on these terms as a formal agreement. Those details were not supplied, so none have been guessed.</p>
+    <p className="font-semibold text-amber-200">{translate("Operator details still need to be added.")}</p>
+    <p className="mt-2">{translate("The person or organisation responsible for Glacier must publish their full legal name and contact details before relying on these terms as a formal agreement. Those details were not supplied, so none have been guessed.")}</p>
   </>
 )
 
