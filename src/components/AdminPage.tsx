@@ -228,7 +228,7 @@ export default function AdminPage() {
       }
       setTitleTranslationsReady(!titleTranslationsResult.error)
       setTitleTranslationsError(titleTranslationsResult.error?.message ?? '')
-      const translationByTitle = new Map((titleTranslationsResult.data ?? []).map((row) => [row.title_id, row]))
+      const translationByTitle = new Map((titleTranslationsResult.data ?? []).map((row) => [row.title_id, row] as const))
       const loadedTitles = (catalogResult.data ?? []).map((item) => {
         const translation = translationByTitle.get(item.id)
         return { id: item.id, slug: item.slug, title: item.title, persianTitle: translation?.display_title ?? '', persianDisplayMode: (translation?.display_mode as 'persian_only' | 'original_and_persian' | undefined) ?? 'persian_only', persianShortDescription: translation?.short_description ?? '', persianFullDescription: translation?.full_description ?? '', kind: item.kind, year: item.release_year ?? 0, genre: item.genre, short_description: item.short_description ?? '', full_description: item.full_description ?? '', actors: item.actors ?? '', director: item.director ?? '', poster_url: item.poster_url, banner_url: item.banner_url ?? null, featured: item.featured, createdAt: item.created_at ?? undefined }
