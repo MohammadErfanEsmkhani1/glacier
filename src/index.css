@@ -873,7 +873,7 @@
   /* Use the single-element rounded-tab mask: the two inward curves
      at the top make this tab join the navbar instead of reading as a pill. */
   .glacier-homebar-utilities > .language-switch {
-    --tab-r:.72rem;
+    --tab-r:.675rem;
     position:absolute;
     top:calc(100% + .38rem - 1px);
     right:0;
