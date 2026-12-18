@@ -809,7 +809,7 @@
     position:absolute;
     left:50%;
     top:calc(.38rem + 1.225rem);
-    transform:translate(-50%,-50%);
+    translate:-50% -50%;
     grid-column:auto;
     grid-row:auto;
     justify-self:auto;
@@ -907,6 +907,7 @@
   .glacier-homebar-nav {
     max-width:calc(100% - 8.5rem);
     top:calc(.3rem + 1.15rem);
+    translate:-50% -50%;
   }
   .glacier-pagebar > .home-header-link-centered {
     top:calc(.3rem + 1.15rem);
