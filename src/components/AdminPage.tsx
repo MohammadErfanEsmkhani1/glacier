@@ -132,7 +132,18 @@ export default function AdminPage() {
   const [branding, setBranding] = useState<SiteBranding>(defaultBranding)
   const [seo, setSeo] = useState<Record<string, PageSeo>>(defaultSeo)
   const isPersianAdmin = getCurrentLocale() === 'fa'
-  const activeCopy = isPersianAdmin ? persianCopy : copy
+  const activeCopy: Record<string, SiteCopy> = isPersianAdmin
+    ? Object.fromEntries([...new Set([...Object.keys(defaultCopy), ...Object.keys(copy), ...Object.keys(persianCopy)])].map((key) => {
+        const value = persianCopy[key] ?? { title: '', description: '' }
+        const sharedDecorativeExtras = Object.fromEntries(
+          ['number', 'symbol', 'accent'].flatMap((field) => {
+            const extraValue = value.extras?.[field] ?? copy[key]?.extras?.[field]
+            return extraValue === undefined ? [] : [[field, extraValue]]
+          })
+        )
+        return [key, { ...value, extras: { ...(value.extras ?? {}), ...sharedDecorativeExtras } }]
+      }))
+    : copy
   const activeSeo = isPersianAdmin ? persianSeo : seo
   const [palette, setPalette] = useState<Palette>(getPalette())
   const [notice, setNotice] = useState('')
@@ -946,6 +957,7 @@ export default function AdminPage() {
           </div>}
         </section>}
         {tab === 'content' && <section dir={isPersianAdmin ? "rtl" : "ltr"} className="mt-7 space-y-7">
+          {isPersianAdmin && !siteTranslationsReady && <p className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm leading-6 text-[var(--muted)]">Persian section translations are not available yet. Apply the localization migration before saving Persian content.{siteTranslationsError ? ' Database: ' + siteTranslationsError : ''}</p>}
           <div className="admin-panel">
             <h2 className="font-serif text-2xl text-[var(--text)]">Home hero</h2>
             <p className="mt-2 text-sm text-[var(--muted)]">Edit the hero headline, description, button and closing line.</p>
@@ -1000,14 +1012,14 @@ export default function AdminPage() {
                 ['aboutCard2', 'Card 2'],
                 ['aboutCard3', 'Card 3'],
               ] as const).map(([key, label]) => <details key={key} className="rounded-xl border border-[var(--line)] p-4">
-                <summary className="cursor-pointer font-medium text-[var(--text)]">{label} — {copy[key]?.title ?? ''}<span className="ml-2 text-xs text-[var(--muted)]">Edit card</span></summary>
+                <summary className="cursor-pointer font-medium text-[var(--text)]">{label} — {activeCopy[key]?.title ?? ''}<span className="ml-2 text-xs text-[var(--muted)]">Edit card</span></summary>
                 <div className="mt-4 grid gap-4 md:grid-cols-2">
-                  <label className="admin-label">Card title<input value={copy[key]?.title ?? ''} onChange={(e) => updateCopyField(key, 'title', e.target.value)} className="admin-field" /></label>
-                  <label className="admin-label">Short description<input value={copy[key]?.description ?? ''} onChange={(e) => updateCopyField(key, 'description', e.target.value)} className="admin-field" /></label>
-                  <label className="admin-label md:col-span-2">Full card description<textarea rows={4} value={copy[key]?.extras?.detail ?? ''} onChange={(e) => updateCopyExtra(key, 'detail', e.target.value)} className="admin-field" /></label>
-                  <label className="admin-label">Card number<input value={copy[key]?.extras?.number ?? ''} onChange={(e) => updateCopyExtra(key, 'number', e.target.value)} className="admin-field" /></label>
-                  <label className="admin-label">Card icon / symbol<input value={copy[key]?.extras?.symbol ?? ''} onChange={(e) => updateCopyExtra(key, 'symbol', e.target.value)} className="admin-field" /></label>
-                  <label className="admin-label">Accent colour<input type="color" value={copy[key]?.extras?.accent ?? '#78d8ce'} onChange={(e) => updateCopyExtra(key, 'accent', e.target.value)} className="admin-field h-12 p-1" /></label>
+                  <label className="admin-label">Card title<input value={activeCopy[key]?.title ?? ''} onChange={(e) => updateCopyField(key, 'title', e.target.value)} className="admin-field" /></label>
+                  <label className="admin-label">Short description<input value={activeCopy[key]?.description ?? ''} onChange={(e) => updateCopyField(key, 'description', e.target.value)} className="admin-field" /></label>
+                  <label className="admin-label md:col-span-2">Full card description<textarea rows={4} value={activeCopy[key]?.extras?.detail ?? ''} onChange={(e) => updateCopyExtra(key, 'detail', e.target.value)} className="admin-field" /></label>
+                  <label className="admin-label">Card number<input value={activeCopy[key]?.extras?.number ?? ''} onChange={(e) => updateCopyExtra(key, 'number', e.target.value)} className="admin-field" /></label>
+                  <label className="admin-label">Card icon / symbol<input value={activeCopy[key]?.extras?.symbol ?? ''} onChange={(e) => updateCopyExtra(key, 'symbol', e.target.value)} className="admin-field" /></label>
+                  <label className="admin-label">Accent colour<input type="color" value={activeCopy[key]?.extras?.accent ?? '#78d8ce'} onChange={(e) => updateCopyExtra(key, 'accent', e.target.value)} className="admin-field h-12 p-1" /></label>
                 </div>
               </details>)}
             </div>
