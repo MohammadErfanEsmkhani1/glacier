@@ -125,6 +125,15 @@
   max-width:100%;
   white-space:nowrap;
 }
+.glacier-homebar-nav > button {
+  box-sizing:border-box;
+  width:60px;
+  min-width:60px;
+  max-width:60px;
+  height:40px;
+  min-height:40px;
+  flex:0 0 60px;
+}
 .glacier-homebar-utilities {
   grid-column:3;
   grid-row:1;
