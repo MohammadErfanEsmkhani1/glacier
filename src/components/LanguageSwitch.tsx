@@ -18,7 +18,7 @@ export default function LanguageSwitch({ variant = 'header' }: Props) {
       className={variant === 'footer' ? 'language-switch language-switch-footer' : 'language-switch'}
     >
       <span className="language-switch-full">{targetLocale === 'fa' ? 'فارسی' : 'English'}</span>
-      <span className="language-switch-compact" aria-hidden="true">{targetLocale === 'fa' ? 'FA' : 'EN'}</span>
+      <span className="language-switch-compact" aria-hidden="true">{targetLocale === 'fa' ? 'فا' : 'EN'}</span>
     </a>
   )
 }
