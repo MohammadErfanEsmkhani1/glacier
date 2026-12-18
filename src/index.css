@@ -865,10 +865,6 @@
     font-size:1.25rem;
     line-height:1;
   }
-  .glacier-pagebar > .theme-control {
-    grid-column:3;
-    grid-row:1;
-  }
 }
 
 @media (max-width:380px) {
@@ -1362,8 +1358,7 @@
 }
 
 @media (max-width:760px) {
-  /* Give the account and appearance controls their full width instead of shrinking them
-     to share equal side columns with the fixed-width center dock. */
+  /* Keep the account control and the combined utility group separate from the center dock. */
   .glacier-homebar {
     grid-template-columns:max-content minmax(0,1fr) max-content;
   }
@@ -1375,8 +1370,7 @@
 }
 
 
-/* Keep the phone theme control in a dedicated grid column so the centre dock
-   cannot overlap its tap target on narrow screens. */
+/* Reserve a dedicated right-side grid column for the language and appearance utilities. */
 @media (max-width:760px) {
   .glacier-homebar {
     grid-template-columns:2.45rem minmax(0,1fr) max-content;
@@ -1559,7 +1553,7 @@ html[lang="fa-IR"] .download-action-row { direction: rtl; }
   position:relative;
   z-index:1;
   display:inline-flex;
-  min-height:2rem;
+  min-height:2.4rem;
   min-width:0;
   flex:none;
   align-items:center;
