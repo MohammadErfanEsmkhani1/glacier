@@ -166,7 +166,7 @@ export default function Navbar({ mode, onToggleMode }: NavbarProps) {
                 <motion.span
                   layoutId="dock-active"
                   className="absolute inset-0 rounded-full border border-white/[0.08] bg-black/30 shadow-[inset_0_1px_0_rgba(255,255,255,.08)]"
-                  transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+                  transition={{ type: 'tween', duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
                 />
               )}
               <span className="relative z-10 flex"><Icon /></span>
