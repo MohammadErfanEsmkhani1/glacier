@@ -1593,3 +1593,20 @@ html[data-locale="fa"] .font-serif,
 html[data-locale="fa"] .download-panel .font-serif {
   font-family: var(--glacier-persian-font-serif, "Noto Naskh Arabic"), "Noto Naskh Arabic", "Vazirmatn", Georgia, serif !important;
 }
+
+
+/* Include components with legacy hard-coded font declarations in each language choice. */
+html[data-locale="en"] .download-panel,
+html[data-locale="en"] .download-panel *,
+html[data-locale="en"] .admin-dialog-title {
+  font-family: var(--glacier-english-font-sans, 'Inter'), 'Inter', ui-sans-serif, system-ui, sans-serif !important;
+}
+html[data-locale="en"] .title-people-heading {
+  font-family: var(--glacier-english-font-serif, 'Playfair Display'), 'Playfair Display', Georgia, serif !important;
+}
+html[data-locale="fa"] .admin-dialog-title {
+  font-family: var(--glacier-persian-font-sans, "Vazirmatn"), "Vazirmatn", "Inter", ui-sans-serif, system-ui, sans-serif !important;
+}
+html[data-locale="fa"] .title-people-heading {
+  font-family: var(--glacier-persian-font-serif, "Noto Naskh Arabic"), "Noto Naskh Arabic", "Vazirmatn", Georgia, serif !important;
+}
