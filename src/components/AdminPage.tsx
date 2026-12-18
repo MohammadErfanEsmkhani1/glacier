@@ -5,7 +5,7 @@ import PeoplePicker from './PeoplePicker'
 import { getPersonDisplayName, type Person, type PersonRole } from '../lib/people'
 import { normalizeSearchText, slugifyTitle, type CatalogKind, type CatalogTitle } from '../lib/catalog'
 import { getCurrentLocale } from '../lib/i18n'
-import { applyPalette, applySiteBranding, defaultBranding, defaultCopy, defaultSeo, getPalette, type BrandIcon, type PageSeo, type Palette, type SiteBranding, type SiteCopy } from '../lib/siteStorage'
+import { applyPalette, applySiteBranding, defaultBranding, defaultCopy, defaultSeo, getPalette, type BrandIcon, type LanguageCode, type LanguageFontFormat, type LanguageFontRecord, type LanguageFontSettings, type PageSeo, type Palette, type SiteBranding, type SiteCopy } from '../lib/siteStorage'
 
 type AdminTab = 'catalogue' | 'downloads' | 'people' | 'content' | 'seo' | 'appearance'
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
@@ -61,6 +61,18 @@ function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleT
 }
 
 const pageLabels: Record<string, string> = { home: 'Home', categories: 'Categories', login: 'Sign in', register: 'Registration' }
+const fontMimeTypes: Record<LanguageFontFormat, string> = {
+  woff2: 'font/woff2',
+  woff: 'font/woff',
+  ttf: 'font/ttf',
+  otf: 'font/otf',
+}
+function getFontFormat(file: File): LanguageFontFormat | null {
+  const extension = file.name.split('.').pop()?.toLowerCase()
+  return extension === 'woff2' || extension === 'woff' || extension === 'ttf' || extension === 'otf'
+    ? extension
+    : null
+}
 
 
 function AdminTabIcon({ tab }: { tab: AdminTab }) {
@@ -130,6 +142,10 @@ export default function AdminPage() {
   const [siteTranslationsReady, setSiteTranslationsReady] = useState(false)
   const [siteTranslationsError, setSiteTranslationsError] = useState('')
   const [branding, setBranding] = useState<SiteBranding>(defaultBranding)
+  const [languageFonts, setLanguageFonts] = useState<LanguageFontSettings>({ en: null, fa: null })
+  const [fontSettingsReady, setFontSettingsReady] = useState(false)
+  const [fontSettingsError, setFontSettingsError] = useState('')
+  const [fontUploading, setFontUploading] = useState<LanguageCode | null>(null)
   const [seo, setSeo] = useState<Record<string, PageSeo>>(defaultSeo)
   const isPersianAdmin = getCurrentLocale() === 'fa'
   const activeCopy: Record<string, SiteCopy> = isPersianAdmin
@@ -152,7 +168,7 @@ export default function AdminPage() {
   const closeAdminDialog = useCallback(() => setAdminDialog(null), [])
   const [busy, setBusy] = useState(false)
   const [savingDownloadLinks, setSavingDownloadLinks] = useState(false)
-  const isSaving = busy || savingDownloadLinks || savingPerson
+  const isSaving = busy || savingDownloadLinks || savingPerson || fontUploading !== null
   const [initialDataReady, setInitialDataReady] = useState(false)
   const sortedTitles = useMemo(() => [...titles].sort((a, b) => b.year - a.year || (Date.parse(b.createdAt ?? '') || 0) - (Date.parse(a.createdAt ?? '') || 0) || a.title.localeCompare(b.title)), [titles])
   const filteredEditTitles = useMemo(() => sortedTitles.filter((item) => matchesTitleSearch(item, editSearch)), [sortedTitles, editSearch])
@@ -230,7 +246,7 @@ export default function AdminPage() {
       return
     }
     try {
-      const [catalogResult, sectionResult, pageResult, settingsResult, downloadResult, peopleResult, titlePeopleResult, titleTranslationsResult, sectionTranslationsResult, pageTranslationsResult] = await Promise.all([
+      const [catalogResult, sectionResult, pageResult, settingsResult, downloadResult, peopleResult, titlePeopleResult, titleTranslationsResult, sectionTranslationsResult, pageTranslationsResult, fontsResult] = await Promise.all([
         supabase.from('titles').select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured,created_at').order('release_year', { ascending: false }).order('created_at', { ascending: false }),
         supabase.from('site_sections').select('section_key,title,description,eyebrow,button_text,supporting_text,extra_copy'),
         supabase.from('site_pages').select('slug,seo_title,seo_description'),
@@ -241,6 +257,7 @@ export default function AdminPage() {
         supabase.from('title_translations').select('title_id,language_code,display_title,display_mode,short_description,full_description').eq('language_code', 'fa'),
         supabase.from('site_section_translations').select('section_key,language_code,title,description,eyebrow,button_text,supporting_text,extra_copy').eq('language_code', 'fa'),
         supabase.from('site_page_translations').select('page_slug,language_code,seo_title,seo_description').eq('language_code', 'fa'),
+        supabase.from('site_language_fonts').select('language_code,font_url,font_name,storage_path,file_format'),
       ])
       const failure = catalogResult.error || sectionResult.error || pageResult.error || settingsResult.error || downloadResult.error
       if (failure) {
@@ -327,6 +344,13 @@ export default function AdminPage() {
       const nextPersianSeo: Record<string, PageSeo> = {}
       for (const item of pageTranslationsResult.data ?? []) nextPersianSeo[item.page_slug] = { title: item.seo_title ?? '', description: item.seo_description ?? '' }
       setPersianSeo(nextPersianSeo)
+      setFontSettingsReady(!fontsResult.error)
+      setFontSettingsError(fontsResult.error?.message ?? '')
+      const nextLanguageFonts: LanguageFontSettings = { en: null, fa: null }
+      for (const row of (fontsResult.data ?? []) as LanguageFontRecord[]) {
+        if (row.language_code === 'en' || row.language_code === 'fa') nextLanguageFonts[row.language_code] = row
+      }
+      setLanguageFonts(nextLanguageFonts)
       if (settingsResult.data?.palette) setPalette(settingsResult.data.palette as Palette)
       if (settingsResult.data) setBranding({ name: settingsResult.data.site_name || defaultBranding.name, icon: (settingsResult.data.brand_icon || defaultBranding.icon) as BrandIcon, tagline: settingsResult.data.brand_tagline ?? defaultBranding.tagline })
     } catch (error) {
@@ -738,6 +762,101 @@ export default function AdminPage() {
     else setSeo(update)
   }
 
+  const uploadLanguageFont = async (language: LanguageCode, file: File) => {
+    if (!supabase) return
+    if (!fontSettingsReady) {
+      setAdminDialog({ variant: 'error', title: 'Font storage needs setup', message: 'Apply the language-font migration in Supabase before uploading custom fonts. ' + fontSettingsError })
+      return
+    }
+    const format = getFontFormat(file)
+    if (!format) {
+      setAdminDialog({ variant: 'error', title: 'Unsupported font file', message: 'Choose a .woff2, .woff, .ttf, or .otf font file.' })
+      return
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setAdminDialog({ variant: 'error', title: 'Font file is too large', message: 'Font files must be 10 MB or smaller.' })
+      return
+    }
+
+    setFontUploading(language)
+    const previousFont = languageFonts[language]
+    const safeFileName = file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g, '-') || `font.${format}`
+    const storagePath = `${language}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeFileName}`
+    try {
+      const { error: uploadError } = await supabase.storage.from('glacier-fonts').upload(storagePath, file, {
+        cacheControl: '31536000',
+        upsert: false,
+        contentType: fontMimeTypes[format],
+      })
+      if (uploadError) throw uploadError
+
+      const { data: publicUrlData } = supabase.storage.from('glacier-fonts').getPublicUrl(storagePath)
+      const nextFont: LanguageFontRecord = {
+        language_code: language,
+        font_url: publicUrlData.publicUrl,
+        font_name: file.name,
+        storage_path: storagePath,
+        file_format: format,
+      }
+      const { error: saveError } = await supabase
+        .from('site_language_fonts')
+        .upsert(nextFont, { onConflict: 'language_code' })
+      if (saveError) {
+        await supabase.storage.from('glacier-fonts').remove([storagePath])
+        throw saveError
+      }
+
+      setLanguageFonts((current) => ({ ...current, [language]: nextFont }))
+      window.dispatchEvent(new Event('glacier:language-fonts-updated'))
+      if (previousFont?.storage_path) {
+        const { error: cleanupError } = await supabase.storage.from('glacier-fonts').remove([previousFont.storage_path])
+        if (cleanupError) console.warn('Previous custom font could not be removed:', cleanupError.message)
+      }
+      setAdminDialog({
+        variant: 'success',
+        title: 'Font uploaded',
+        message: language === 'en' ? 'The custom English font is now active.' : 'The custom Persian font is now active.',
+      })
+    } catch (error) {
+      setAdminDialog({
+        variant: 'error',
+        title: 'Font upload failed',
+        message: error instanceof Error ? error.message : 'Please try again.',
+      })
+    } finally {
+      setFontUploading(null)
+    }
+  }
+
+  const removeLanguageFont = async (language: LanguageCode) => {
+    if (!supabase || !fontSettingsReady || !languageFonts[language]) return
+    const currentFont = languageFonts[language]
+    setFontUploading(language)
+    try {
+      const { error } = await supabase.from('site_language_fonts').delete().eq('language_code', language)
+      if (error) throw error
+      setLanguageFonts((current) => ({ ...current, [language]: null }))
+      window.dispatchEvent(new Event('glacier:language-fonts-updated'))
+      if (currentFont.storage_path) {
+        const { error: cleanupError } = await supabase.storage.from('glacier-fonts').remove([currentFont.storage_path])
+        if (cleanupError) console.warn('Custom font file could not be removed:', cleanupError.message)
+      }
+      setAdminDialog({
+        variant: 'success',
+        title: 'Custom font removed',
+        message: language === 'en' ? 'The English site has returned to its built-in fonts.' : 'The Persian site has returned to its built-in fonts.',
+      })
+    } catch (error) {
+      setAdminDialog({
+        variant: 'error',
+        title: 'Could not remove font',
+        message: error instanceof Error ? error.message : 'Please try again.',
+      })
+    } finally {
+      setFontUploading(null)
+    }
+  }
+
   const saveBranding = async () => {
     if (!supabase) return
     setBusy(true)
@@ -1075,6 +1194,43 @@ export default function AdminPage() {
               </button>)}
             </div>
             <button disabled={busy || !branding.name.trim()} type="button" onClick={() => void saveBranding()} className="admin-primary mt-6">{busy ? 'Saving…' : 'Save website identity'}</button>
+          </section>
+          <section className="admin-panel">
+            <h2 className="font-serif text-2xl text-[var(--text)]">Language fonts</h2>
+            <p className="mt-2 text-sm text-[var(--muted)]">Upload a separate font for each language. The English font never changes Persian typography, and the Persian font never changes English typography. Uploaded fonts use swap loading and are requested only when their language is active.</p>
+            {!fontSettingsReady && <p className="mt-4 rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">Font storage is not set up yet. Apply the language-font migration in Supabase before uploading files.{fontSettingsError ? ' Database: ' + fontSettingsError : ''}</p>}
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              {(['en', 'fa'] as const).map((language) => {
+                const currentFont = languageFonts[language]
+                const isUploading = fontUploading === language
+                const label = language === 'en' ? 'English font' : 'Persian font'
+                return (
+                  <div key={language} dir={language === 'fa' ? 'rtl' : 'ltr'} className="rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-base font-semibold text-[var(--text)]">{label}</h3>
+                      <span className="rounded-full border border-[var(--line)] px-2.5 py-1 text-[10px] font-semibold text-[var(--muted)]">{language === 'en' ? 'EN · LTR' : 'FA · RTL'}</span>
+                    </div>
+                    <p className="mt-2 text-xs leading-5 text-[var(--muted)]">{currentFont ? `Active file: ${currentFont.font_name}` : 'Using the built-in font set.'}</p>
+                    <label className="admin-label mt-4">Choose font file
+                      <input
+                        type="file"
+                        accept=".woff2,.woff,.ttf,.otf"
+                        disabled={!fontSettingsReady || fontUploading !== null}
+                        onChange={(event) => {
+                          const file = event.currentTarget.files?.[0]
+                          event.currentTarget.value = ''
+                          if (file) void uploadLanguageFont(language, file)
+                        }}
+                        className="admin-field"
+                      />
+                    </label>
+                    <p className="mt-2 text-[11px] leading-5 text-[var(--muted)]">Supported: WOFF2, WOFF, TTF and OTF · Maximum 10 MB.</p>
+                    {currentFont && <button type="button" disabled={fontUploading !== null} onClick={() => void removeLanguageFont(language)} className="admin-secondary mt-4">{isUploading ? 'Updating…' : 'Remove custom font'}</button>}
+                    {isUploading && <p role="status" className="mt-3 text-xs text-[var(--accent)]">Uploading font…</p>}
+                  </div>
+                )
+              })}
+            </div>
           </section>
           <section className="admin-panel">
             <h2 className="font-serif text-2xl text-[var(--text)]">Website colour palette</h2><p className="mt-2 text-sm text-[var(--muted)]">Choose one of three palettes. The header switch separately controls light and dark appearance.</p><div className="mt-6 grid gap-4 md:grid-cols-3">{([{id:'glacier',name:'Glacier',base:'#0b1626',surface:'#142b3b',accent:'#a28dff',description:'Midnight navy and violet'},{id:'aurora',name:'Aurora',base:'#101d2a',surface:'#1b3b43',accent:'#78d8ce',description:'Deep teal and icy mint'},{id:'ember',name:'Ember',base:'#211923',surface:'#3b2936',accent:'#f1bf79',description:'Plum and warm gold'}] as const).map((item) => <button key={item.id} type="button" onClick={() => void selectPalette(item.id)} aria-pressed={palette === item.id} className={palette === item.id ? 'palette-card is-selected' : 'palette-card'}><div className="flex gap-2"><span className="palette-swatch h-9 flex-1 rounded-lg" style={{background:item.base}}/><span className="palette-swatch h-9 flex-1 rounded-lg" style={{background:item.surface}}/><span className="palette-swatch h-9 w-9 rounded-lg" style={{background:item.accent}}/></div><p className="mt-4 font-semibold text-[var(--text)]">{item.name}</p><p className="mt-1 text-xs text-[var(--muted)]">{item.description}</p>{palette === item.id && <p className="mt-3 text-xs font-semibold text-[var(--accent)]">Currently selected</p>}</button>)}</div>
