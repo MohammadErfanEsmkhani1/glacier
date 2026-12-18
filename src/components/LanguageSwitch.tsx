@@ -17,8 +17,8 @@ export default function LanguageSwitch({ variant = 'header' }: Props) {
       title={translate(locale === 'fa' ? 'Switch to English' : 'Switch to Persian')}
       className={variant === 'footer' ? 'language-switch language-switch-footer' : 'language-switch'}
     >
-      <span className="language-switch-full">{targetLocale === 'fa' ? 'فارسی' : 'English'}</span>
-      <span className="language-switch-compact" aria-hidden="true">{targetLocale === 'fa' ? 'فا' : 'EN'}</span>
+      <span className="language-switch-full" dir="ltr">{variant === 'footer' ? (targetLocale === 'fa' ? 'فارسی' : 'English') : 'EN/فا'}</span>
+      <span className="language-switch-compact" dir="ltr" aria-hidden="true">EN/فا</span>
     </a>
   )
 }
