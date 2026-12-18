@@ -814,18 +814,22 @@
     grid-row:auto;
     justify-self:auto;
     width:max-content;
+    height:2.45rem;
+    min-height:2.45rem;
     min-width:0;
     max-width:calc(100% - 9.5rem);
+    box-sizing:border-box;
     display:flex;
+    align-items:center;
     justify-content:center;
     gap:0;
-    padding:.16rem .2rem;
+    padding:0 .2rem;
   }
   .glacier-homebar-nav > button {
     width:clamp(34px,10.5vw,44px);
     min-width:clamp(34px,10.5vw,44px);
-    height:2.45rem;
-    min-height:2.45rem;
+    height:calc(2.45rem - 2px);
+    min-height:calc(2.45rem - 2px);
     flex:0 1 auto;
     padding:0;
   }
@@ -910,8 +914,11 @@
   }
   .glacier-homebar-nav {
     max-width:calc(100% - 8.5rem);
+    height:2.3rem;
+    min-height:2.3rem;
     top:calc(.3rem + 1.15rem);
     translate:-50% -50%;
+    padding:0 .2rem;
   }
   .glacier-pagebar > .home-header-link-centered {
     top:calc(.3rem + 1.15rem);
@@ -919,8 +926,8 @@
   .glacier-homebar-nav > button {
     width:clamp(32px,10vw,40px);
     min-width:clamp(32px,10vw,40px);
-    height:2.3rem;
-    min-height:2.3rem;
+    height:calc(2.3rem - 2px);
+    min-height:calc(2.3rem - 2px);
   }
   .glacier-homebar-utilities > .theme-control {
     width:3.75rem;
