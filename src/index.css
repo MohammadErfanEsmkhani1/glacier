@@ -898,21 +898,21 @@
     left:-1px;
     right:-1px;
     bottom:-1px;
-    z-index:2;
+    z-index:61;
     height:1px;
     background:
       linear-gradient(var(--glacier-glass-stroke) 0 0) left center /
-        calc(100% - .45rem - 1px - var(--glacier-tab-width) + .6rem) 1px no-repeat,
+        calc(100% - .45rem - 1px - var(--glacier-tab-width) + .2rem) 1px no-repeat,
       linear-gradient(var(--glacier-glass-stroke) 0 0) right center /
-        calc(.45rem + 1px + .6rem) 1px no-repeat;
+        calc(.45rem + 1px + .2rem) 1px no-repeat;
     pointer-events:none;
   }
   html[lang="fa-IR"] .glacier-homebar::after {
     background:
       linear-gradient(var(--glacier-glass-stroke) 0 0) left center /
-        calc(.45rem + 1px + .6rem) 1px no-repeat,
+        calc(.45rem + 1px + .2rem) 1px no-repeat,
       linear-gradient(var(--glacier-glass-stroke) 0 0) right center /
-        calc(100% - .45rem - 1px - var(--glacier-tab-width) + .6rem) 1px no-repeat;
+        calc(100% - .45rem - 1px - var(--glacier-tab-width) + .2rem) 1px no-repeat;
   }
   .glacier-homebar-utilities > .language-switch {
     --r:.6rem;
@@ -949,6 +949,33 @@
       radial-gradient(var(--r) at var(--r) 100%,#0000 98%,#000 101%)
         calc(-1 * var(--r)) 0 / 100% var(--r) repeat-x,
       conic-gradient(#000 0 0) padding-box;
+  }
+  /* Stroke the two inner curves so the tab outline meets the bar's bottom edge. */
+  .glacier-homebar-utilities > .language-switch::before {
+    content:"";
+    position:absolute;
+    inset:0;
+    z-index:1;
+    pointer-events:none;
+    background:
+      radial-gradient(
+        calc(var(--r) + .5px) at 0 var(--r),
+        transparent calc(100% - .5px),
+        var(--glacier-glass-stroke) 100%,
+        transparent calc(100% + .5px)
+      ) left top / calc(var(--r) + .5px) calc(var(--r) + .5px) no-repeat,
+      radial-gradient(
+        calc(var(--r) + .5px) at 100% var(--r),
+        transparent calc(100% - .5px),
+        var(--glacier-glass-stroke) 100%,
+        transparent calc(100% + .5px)
+      ) right top / calc(var(--r) + .5px) calc(var(--r) + .5px) no-repeat;
+    background-origin:border-box;
+    background-clip:border-box;
+  }
+  .glacier-homebar-utilities > .language-switch > span {
+    position:relative;
+    z-index:2;
   }
   .glacier-homebar-utilities > .language-switch:hover {
     transform:none;
@@ -1020,16 +1047,16 @@
   .glacier-homebar::after {
     background:
       linear-gradient(var(--glacier-glass-stroke) 0 0) left center /
-        calc(100% - .32rem - 1px - var(--glacier-tab-width) + .6rem) 1px no-repeat,
+        calc(100% - .32rem - 1px - var(--glacier-tab-width) + .2rem) 1px no-repeat,
       linear-gradient(var(--glacier-glass-stroke) 0 0) right center /
-        calc(.32rem + 1px + .6rem) 1px no-repeat;
+        calc(.32rem + 1px + .2rem) 1px no-repeat;
   }
   html[lang="fa-IR"] .glacier-homebar::after {
     background:
       linear-gradient(var(--glacier-glass-stroke) 0 0) left center /
-        calc(.32rem + 1px + .6rem) 1px no-repeat,
+        calc(.32rem + 1px + .2rem) 1px no-repeat,
       linear-gradient(var(--glacier-glass-stroke) 0 0) right center /
-        calc(100% - .32rem - 1px - var(--glacier-tab-width) + .6rem) 1px no-repeat;
+        calc(100% - .32rem - 1px - var(--glacier-tab-width) + .2rem) 1px no-repeat;
   }
   .glacier-homebar-utilities > .language-switch {
     top:calc(100% + .3rem - 1px);
