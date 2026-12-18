@@ -1131,6 +1131,7 @@ html[lang="fa-IR"] .glacier-pagebar { direction: rtl; }
 html[lang="fa-IR"] .title-page-banner { direction: ltr; }
 html[lang="fa-IR"] .title-people-scroll { direction: rtl; }
 html[lang="fa-IR"] .download-action-row { direction: rtl; }
+.language-tab { display:contents; }
 .language-switch {
   position:relative;
   z-index:1;
