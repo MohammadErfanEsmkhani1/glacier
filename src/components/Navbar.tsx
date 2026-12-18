@@ -135,7 +135,8 @@ export default function Navbar({ mode, onToggleMode }: NavbarProps) {
   }
 
   return (
-    <header data-preloader-pending={sessionReady ? undefined : 'true'} className="glacier-homebar">
+    <div className="glacier-homebar-shell">
+      <header data-preloader-pending={sessionReady ? undefined : 'true'} className="glacier-homebar">
         <a href={localizePath(signedIn ? '/account' : '/register')} aria-label={translate(signedIn ? 'Your account' : 'Sign in or create an account')} className="account-header-link">
           <span className="account-header-label">{translate(signedIn ? 'Your Account' : 'Sign in / Create account ↗')}</span>
           <svg className="account-header-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -193,6 +194,10 @@ export default function Navbar({ mode, onToggleMode }: NavbarProps) {
           <span className={mode === 'light' ? 'theme-track is-on' : 'theme-track'} aria-hidden="true"><span /></span>
         </button>
       </div>
-    </header>
+      </header>
+      <div className="glacier-homebar-language-tab">
+        <LanguageSwitch />
+      </div>
+    </div>
   )
 }
