@@ -295,7 +295,13 @@ export function useSectionCopy(key: string) {
               eyebrow: translation.eyebrow?.trim() ? translation.eyebrow : nextCopy.eyebrow,
               buttonText: translation.button_text?.trim() ? translation.button_text : nextCopy.buttonText,
               supportingText: translation.supporting_text?.trim() ? translation.supporting_text : nextCopy.supportingText,
-              extras: { ...(nextCopy.extras ?? {}), ...((translation.extra_copy ?? {}) as Record<string, string>) },
+              extras: {
+                ...(nextCopy.extras ?? {}),
+                ...Object.fromEntries(
+                  Object.entries((translation.extra_copy ?? {}) as Record<string, string>)
+                    .filter(([, value]) => typeof value !== 'string' || value.trim().length > 0)
+                ),
+              },
             }
           } else if (translationError) {
             console.info('Persian section copy is not available yet:', translationError.message)
