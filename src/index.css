@@ -870,10 +870,11 @@
   }
   .glacier-homebar .theme-track { width:1.65rem; flex:none; }
 
-  /* Use the single-element rounded-tab mask: the two inward curves
-     at the top make this tab join the navbar instead of reading as a pill. */
+  /* Rounded-tab technique by Temani Afif, mirrored vertically so
+     the tab hangs from the navbar. The mask and transparent inline border
+     create its inward-curved joins as one CSS shape. */
   .glacier-homebar-utilities > .language-switch {
-    --tab-r:.675rem;
+    --r:.72rem;
     position:absolute;
     top:calc(100% + .38rem - 1px);
     right:0;
@@ -881,24 +882,24 @@
     min-height:2.45rem;
     margin:0;
     padding:.2rem .55rem;
-    border:1px solid rgba(255,255,255,.14);
-    border-top:0;
-    border-radius:0 0 calc(2 * var(--tab-r)) calc(2 * var(--tab-r)) / var(--tab-r);
+    border:0;
+    border-inline:var(--r) solid transparent;
+    border-radius:0 0 calc(2 * var(--r)) calc(2 * var(--r)) / var(--r);
     background:rgba(255,255,255,.075);
     font-size:.68rem;
     font-weight:700;
     letter-spacing:.07em;
     z-index:60;
-    box-shadow:0 12px 44px rgba(0,0,0,.4);
+    box-shadow:0 12px 44px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.12);
     backdrop-filter:blur(22px);
     -webkit-backdrop-filter:blur(22px);
     -webkit-mask:
-      radial-gradient(var(--tab-r) at var(--tab-r) 100%,#0000 98%,#000 101%)
-        calc(-1 * var(--tab-r)) 0 / 100% var(--tab-r) repeat-x,
+      radial-gradient(var(--r) at var(--r) 100%,#0000 98%,#000 101%)
+        calc(-1 * var(--r)) 0 / 100% var(--r) repeat-x,
       conic-gradient(#000 0 0) padding-box;
     mask:
-      radial-gradient(var(--tab-r) at var(--tab-r) 100%,#0000 98%,#000 101%)
-        calc(-1 * var(--tab-r)) 0 / 100% var(--tab-r) repeat-x,
+      radial-gradient(var(--r) at var(--r) 100%,#0000 98%,#000 101%)
+        calc(-1 * var(--r)) 0 / 100% var(--r) repeat-x,
       conic-gradient(#000 0 0) padding-box;
   }
   .glacier-homebar-utilities > .language-switch:hover {
@@ -969,7 +970,7 @@
   }
   .glacier-homebar .theme-track { width:1.3rem; }
   .glacier-homebar-utilities > .language-switch {
-    --tab-r:.68rem;
+    --r:.68rem;
     top:calc(100% + .3rem - 1px);
     height:2.3rem;
     min-height:2.3rem;
