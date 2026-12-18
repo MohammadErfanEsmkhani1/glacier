@@ -14,9 +14,11 @@ export default function LanguageSwitch({ variant = 'header' }: Props) {
       lang={targetLocale === 'fa' ? 'fa' : 'en'}
       dir={targetLocale === 'fa' ? 'rtl' : 'ltr'}
       aria-label={translate(locale === 'fa' ? 'Switch to English' : 'Switch to Persian')}
+      title={translate(locale === 'fa' ? 'Switch to English' : 'Switch to Persian')}
       className={variant === 'footer' ? 'language-switch language-switch-footer' : 'language-switch'}
     >
-      {targetLocale === 'fa' ? 'فارسی' : 'English'}
+      <span className="language-switch-full">{targetLocale === 'fa' ? 'فارسی' : 'English'}</span>
+      <span className="language-switch-compact" aria-hidden="true">{targetLocale === 'fa' ? 'فا' : 'EN'}</span>
     </a>
   )
 }
