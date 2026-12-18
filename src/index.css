@@ -986,7 +986,7 @@
   .glacier-pagebar > .home-header-link-centered {
     position:absolute;
     left:50%;
-    top:50%;
+    top:calc(.38rem + 1.225rem);
     grid-column:auto;
     grid-row:auto;
     justify-self:auto;
@@ -994,6 +994,11 @@
   }
   .glacier-pagebar > .home-header-link-centered:hover {
     transform:translate(-50%,-50%);
+  }
+}
+@media (max-width:380px) {
+  .glacier-pagebar > .home-header-link-centered {
+    top:calc(.3rem + 1.15rem);
   }
 }
 
