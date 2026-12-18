@@ -22,7 +22,6 @@ export default function SiteHeader({ mode, onToggleMode }: Props) {
 
   return (
     <header data-preloader-pending={sessionReady ? undefined : 'true'} className="glacier-homebar glacier-pagebar">
-      <LanguageSwitch />
       <a href={localizePath(signedIn ? '/account' : '/register')} aria-label={translate(signedIn ? 'Your account' : 'Sign in or create an account')} className="account-header-link">
         <span className="account-header-label">{translate(signedIn ? 'Your Account' : 'Sign in / Create account ↗')}</span>
         <svg className="account-header-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -30,7 +29,9 @@ export default function SiteHeader({ mode, onToggleMode }: Props) {
         </svg>
       </a>
       <a href={localizePath('/')} aria-label={translate('Home')} className="home-header-link home-header-link-centered"><span aria-hidden="true">⌂</span><span className="home-header-label">{translate("Home")}</span></a>
-      <button type="button" onClick={onToggleMode} aria-pressed={mode === 'light'} className="theme-control" aria-label={translate(mode === 'dark' ? 'Switch to light appearance' : 'Switch to dark appearance')} title={translate(mode === 'dark' ? 'Switch to light appearance' : 'Switch to dark appearance')}>
+      <div className="glacier-homebar-utilities">
+        <LanguageSwitch />
+        <button type="button" onClick={onToggleMode} aria-pressed={mode === 'light'} className="theme-control" aria-label={translate(mode === 'dark' ? 'Switch to light appearance' : 'Switch to dark appearance')} title={translate(mode === 'dark' ? 'Switch to light appearance' : 'Switch to dark appearance')}>
         <span className="theme-control-icon" aria-hidden="true">
           {mode === 'dark' ? (
             <svg className="theme-control-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -46,6 +47,7 @@ export default function SiteHeader({ mode, onToggleMode }: Props) {
         <span className="theme-control-label text-xs font-medium">{translate('Dark/Light mode')}</span>
         <span className={mode === 'light' ? 'theme-track is-on' : 'theme-track'} aria-hidden="true"><span /></span>
       </button>
+      </div>
     </header>
   )
 }
