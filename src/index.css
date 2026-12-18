@@ -72,7 +72,7 @@
 @media(max-width:520px) { .site-header > div { flex-wrap:wrap; justify-content:space-between; } .site-header nav { order:3; width:100%; justify-content:center; } .site-nav-link { padding:.5rem .6rem; } }
 
 /* Shared single-row glass navigation bar for homepage and inner pages. */
-.glacier-homebar-shell {
+.glacier-homebar {
   --glacier-glass-fill:rgba(255,255,255,.075);
   --glacier-glass-stroke:rgba(255,255,255,.14);
   --glacier-glass-highlight:rgba(255,255,255,.12);
@@ -86,13 +86,6 @@
   width:calc(100% - 2rem);
   max-width:76rem;
   margin-inline:auto;
-  pointer-events:none;
-}
-.glacier-homebar {
-  position:relative;
-  z-index:1;
-  width:100%;
-  margin:0;
   display:grid;
   grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
   align-items:center;
@@ -100,13 +93,22 @@
   padding:.55rem .8rem;
   border:1px solid var(--glacier-glass-stroke);
   border-radius:1.35rem;
+  background:transparent;
+  box-shadow:none;
+  isolation:isolate;
+}
+.glacier-homebar::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  border-radius:inherit;
   background:var(--glacier-glass-fill);
   box-shadow:var(--glacier-glass-shadow),inset 0 1px 0 var(--glacier-glass-highlight);
   backdrop-filter:blur(var(--glacier-glass-blur));
   -webkit-backdrop-filter:blur(var(--glacier-glass-blur));
-  pointer-events:auto;
+  pointer-events:none;
 }
-.glacier-homebar-language-tab { display:none; }
 .glacier-homebar > .account-header-link {
   grid-column:1;
   grid-row:1;
@@ -884,14 +886,11 @@
   }
   .glacier-homebar .theme-track { width:1.65rem; flex:none; }
 
-  /* The tab is a sibling of the glass header, not its filtered descendant.
-     The header sits above its top edge, so the open edge joins cleanly. */
-  .glacier-homebar-shell {
-    --glacier-tab-width:4.2rem;
-    --glacier-tab-r:.6rem;
-    --glacier-tab-right:calc(.45rem + 1px);
-  }
+  /* Preserve the original tab position under the appearance control.
+     Its blur samples the page independently of the inner navigation capsule. */
   .glacier-homebar {
+    --glacier-tab-width:4.5rem;
+    --glacier-tab-right:calc(.45rem + 1px);
     border-bottom-color:transparent;
   }
   .glacier-homebar::after {
@@ -902,29 +901,18 @@
     bottom:-1px;
     z-index:2;
     height:1px;
-    border-radius:0 0 1.35rem 1.35rem;
     background:
       linear-gradient(var(--glacier-glass-stroke) 0 0) left center /
-        calc(100% - var(--glacier-tab-right) - var(--glacier-tab-width)) 1px no-repeat,
+        calc(100% - var(--glacier-tab-right) - var(--glacier-tab-width) + .6rem) 1px no-repeat,
       linear-gradient(var(--glacier-glass-stroke) 0 0) right center /
-        var(--glacier-tab-right) 1px no-repeat;
+        calc(var(--glacier-tab-right) + .6rem) 1px no-repeat;
     pointer-events:none;
   }
   .glacier-homebar-utilities > .language-switch {
-    display:none;
-  }
-  .glacier-homebar-language-tab {
+    --r:.6rem;
     position:absolute;
-    top:calc(100% - 1px);
-    right:var(--glacier-tab-right);
-    z-index:0;
-    display:block;
-    pointer-events:auto;
-  }
-  .glacier-homebar-language-tab > .language-switch {
-    --r:var(--glacier-tab-r);
-    position:relative;
-    z-index:auto;
+    top:calc(100% + .38rem - 1px);
+    right:0;
     display:inline-flex;
     width:var(--glacier-tab-width);
     min-width:var(--glacier-tab-width);
@@ -939,6 +927,7 @@
     font-size:.68rem;
     font-weight:700;
     letter-spacing:.07em;
+    z-index:60;
     box-shadow:
       var(--glacier-glass-shadow),
       inset 1px 0 0 var(--glacier-glass-stroke),
@@ -955,11 +944,11 @@
         calc(-1 * var(--r)) 0 / 100% var(--r) repeat-x,
       conic-gradient(#000 0 0) padding-box;
   }
-  .glacier-homebar-language-tab > .language-switch:hover {
+  .glacier-homebar-utilities > .language-switch:hover {
     transform:none;
   }
-  .glacier-homebar-language-tab .language-switch-full { display:none; }
-  .glacier-homebar-language-tab .language-switch-compact { display:inline; }
+  .glacier-homebar-utilities .language-switch-full { display:none; }
+  .glacier-homebar-utilities .language-switch-compact { display:inline; }
 
   .glacier-pagebar > .home-header-link-centered {
     grid-column:1;
@@ -1022,7 +1011,7 @@
     height:1.2rem;
   }
   .glacier-homebar .theme-track { width:1.3rem; }
-  .glacier-homebar-shell {
+  .glacier-homebar {
     --glacier-tab-right:calc(.32rem + 1px);
   }
 }
@@ -1036,8 +1025,8 @@
 /* Restore the homepage's original translucent glass navigation in both modes. */
 :root[data-mode="light"] .site-home .glacier-homebar {
   border-color:rgba(255,255,255,.14);
-  background:rgba(255,255,255,.075);
-  box-shadow:0 12px 44px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.12);
+  background:transparent;
+  box-shadow:none;
 }
 @media (max-width:820px) {
   :root[data-mode="light"] .site-home .glacier-homebar {
