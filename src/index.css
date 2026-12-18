@@ -1518,6 +1518,11 @@ html[lang="fa-IR"] .download-panel .font-serif {
   font-family: "Noto Naskh Arabic", "Vazirmatn", Georgia, serif;
   letter-spacing: normal;
 }
+
+/* Give Persian hero copy enough separation from the heading above it. */
+html[lang="fa-IR"] .hero-description {
+  margin-top: clamp(2.5rem, 5vh, 3rem);
+}
 html[lang="fa-IR"] [class*="tracking-"] { letter-spacing: normal !important; }
 html[lang="fa-IR"] .text-left { text-align: right; }
 html[lang="fa-IR"] .text-right { text-align: left; }
