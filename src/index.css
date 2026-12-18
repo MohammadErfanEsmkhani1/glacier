@@ -73,6 +73,11 @@
 
 /* Shared single-row glass navigation bar for homepage and inner pages. */
 .glacier-homebar {
+  --glacier-glass-fill:rgba(255,255,255,.075);
+  --glacier-glass-stroke:rgba(255,255,255,.14);
+  --glacier-glass-highlight:rgba(255,255,255,.12);
+  --glacier-glass-shadow:0 12px 44px rgba(0,0,0,.4);
+  --glacier-glass-blur:22px;
   position:fixed;
   z-index:50;
   top:1.25rem;
@@ -86,12 +91,12 @@
   align-items:center;
   gap:clamp(.4rem,1.2vw,1rem);
   padding:.55rem .8rem;
-  border:1px solid rgba(255,255,255,.14);
+  border:1px solid var(--glacier-glass-stroke);
   border-radius:1.35rem;
-  background:rgba(255,255,255,.075);
-  box-shadow:0 12px 44px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.12);
-  backdrop-filter:blur(22px);
-  -webkit-backdrop-filter:blur(22px);
+  background:var(--glacier-glass-fill);
+  box-shadow:var(--glacier-glass-shadow),inset 0 1px 0 var(--glacier-glass-highlight);
+  backdrop-filter:blur(var(--glacier-glass-blur));
+  -webkit-backdrop-filter:blur(var(--glacier-glass-blur));
 }
 .glacier-homebar > .account-header-link {
   grid-column:1;
@@ -870,9 +875,9 @@
   }
   .glacier-homebar .theme-track { width:1.65rem; flex:none; }
 
-  /* Rounded-tab technique by Temani Afif, mirrored vertically so
-     the tab hangs from the navbar. The mask and transparent inline border
-     create its inward-curved joins as one CSS shape. */
+  /* The button is only the content layer. Its masked ::before carries the
+     same glass material as the navbar, so the curved silhouette gets its
+     own correctly traced edge and shadow without filtering the label. */
   .glacier-homebar-utilities > .language-switch {
     --r:.72rem;
     position:absolute;
@@ -885,14 +890,29 @@
     border:0;
     border-inline:var(--r) solid transparent;
     border-radius:0 0 calc(2 * var(--r)) calc(2 * var(--r)) / var(--r);
-    background:rgba(255,255,255,.075);
+    background:transparent;
     font-size:.68rem;
     font-weight:700;
     letter-spacing:.07em;
     z-index:60;
-    box-shadow:0 12px 44px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.14),inset 0 1px 0 rgba(255,255,255,.12);
-    backdrop-filter:blur(22px);
-    -webkit-backdrop-filter:blur(22px);
+    isolation:isolate;
+    box-shadow:none;
+    backdrop-filter:none;
+    -webkit-backdrop-filter:none;
+    -webkit-mask:none;
+    mask:none;
+  }
+  .glacier-homebar-utilities > .language-switch::before {
+    content:"";
+    position:absolute;
+    inset:0;
+    z-index:-1;
+    border-inline:var(--r) solid transparent;
+    border-radius:inherit;
+    background:var(--glacier-glass-fill);
+    box-shadow:inset 0 1px 0 var(--glacier-glass-highlight);
+    backdrop-filter:blur(var(--glacier-glass-blur));
+    -webkit-backdrop-filter:blur(var(--glacier-glass-blur));
     -webkit-mask:
       radial-gradient(var(--r) at var(--r) 100%,#0000 98%,#000 101%)
         calc(-1 * var(--r)) 0 / 100% var(--r) repeat-x,
@@ -901,6 +921,10 @@
       radial-gradient(var(--r) at var(--r) 100%,#0000 98%,#000 101%)
         calc(-1 * var(--r)) 0 / 100% var(--r) repeat-x,
       conic-gradient(#000 0 0) padding-box;
+    filter:
+      drop-shadow(0 0 .75px var(--glacier-glass-stroke))
+      drop-shadow(0 12px 44px rgba(0,0,0,.4));
+    pointer-events:none;
   }
   .glacier-homebar-utilities > .language-switch:hover {
     transform:none;
