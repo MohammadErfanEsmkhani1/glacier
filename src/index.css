@@ -890,7 +890,6 @@
      Its blur samples the page independently of the inner navigation capsule. */
   .glacier-homebar {
     --glacier-tab-width:4.5rem;
-    --glacier-tab-right:calc(.45rem + 1px);
     border-bottom-color:transparent;
   }
   .glacier-homebar::after {
@@ -903,9 +902,9 @@
     height:1px;
     background:
       linear-gradient(var(--glacier-glass-stroke) 0 0) left center /
-        calc(100% - var(--glacier-tab-right) - var(--glacier-tab-width) + .6rem) 1px no-repeat,
+        calc(100% - .45rem - 1px - var(--glacier-tab-width) + .6rem) 1px no-repeat,
       linear-gradient(var(--glacier-glass-stroke) 0 0) right center /
-        calc(var(--glacier-tab-right) + .6rem) 1px no-repeat;
+        calc(.45rem + 1px + .6rem) 1px no-repeat;
     pointer-events:none;
   }
   .glacier-homebar-utilities > .language-switch {
@@ -923,7 +922,7 @@
     border:0;
     border-inline:var(--r) solid transparent;
     border-radius:0 0 calc(2 * var(--r)) calc(2 * var(--r)) / var(--r);
-    background:var(--glacier-glass-fill);
+    background:rgba(255,255,255,.075);
     font-size:.68rem;
     font-weight:700;
     letter-spacing:.07em;
@@ -1011,8 +1010,12 @@
     height:1.2rem;
   }
   .glacier-homebar .theme-track { width:1.3rem; }
-  .glacier-homebar {
-    --glacier-tab-right:calc(.32rem + 1px);
+  .glacier-homebar::after {
+    background:
+      linear-gradient(var(--glacier-glass-stroke) 0 0) left center /
+        calc(100% - .32rem - 1px - var(--glacier-tab-width) + .6rem) 1px no-repeat,
+      linear-gradient(var(--glacier-glass-stroke) 0 0) right center /
+        calc(.32rem + 1px + .6rem) 1px no-repeat;
   }
   .glacier-homebar-utilities > .language-switch {
     top:calc(100% + .3rem - 1px);
