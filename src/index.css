@@ -875,9 +875,8 @@
   }
   .glacier-homebar .theme-track { width:1.65rem; flex:none; }
 
-  /* The button is only the content layer. Its masked ::before carries the
-     same glass material as the navbar, so the curved silhouette gets its
-     own correctly traced edge and shadow without filtering the label. */
+  /* Keep the original rounded-tab element and mask; only its glass skin
+     is synchronized with the navbar's shared material values. */
   .glacier-homebar-utilities > .language-switch {
     --r:.72rem;
     position:absolute;
@@ -890,27 +889,14 @@
     border:0;
     border-inline:var(--r) solid transparent;
     border-radius:0 0 calc(2 * var(--r)) calc(2 * var(--r)) / var(--r);
-    background:transparent;
+    outline:1px solid var(--glacier-glass-stroke);
+    outline-offset:-1px;
+    background:var(--glacier-glass-fill);
     font-size:.68rem;
     font-weight:700;
     letter-spacing:.07em;
     z-index:60;
-    isolation:isolate;
-    box-shadow:none;
-    backdrop-filter:none;
-    -webkit-backdrop-filter:none;
-    -webkit-mask:none;
-    mask:none;
-  }
-  .glacier-homebar-utilities > .language-switch::before {
-    content:"";
-    position:absolute;
-    inset:0;
-    z-index:-1;
-    border-inline:var(--r) solid transparent;
-    border-radius:inherit;
-    background:var(--glacier-glass-fill);
-    box-shadow:inset 0 1px 0 var(--glacier-glass-highlight);
+    box-shadow:var(--glacier-glass-shadow),inset 0 1px 0 var(--glacier-glass-highlight);
     backdrop-filter:blur(var(--glacier-glass-blur));
     -webkit-backdrop-filter:blur(var(--glacier-glass-blur));
     -webkit-mask:
@@ -921,10 +907,6 @@
       radial-gradient(var(--r) at var(--r) 100%,#0000 98%,#000 101%)
         calc(-1 * var(--r)) 0 / 100% var(--r) repeat-x,
       conic-gradient(#000 0 0) padding-box;
-    filter:
-      drop-shadow(0 0 .75px var(--glacier-glass-stroke))
-      drop-shadow(0 12px 44px rgba(0,0,0,.4));
-    pointer-events:none;
   }
   .glacier-homebar-utilities > .language-switch:hover {
     transform:none;
