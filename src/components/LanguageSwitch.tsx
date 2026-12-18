@@ -8,17 +8,22 @@ export default function LanguageSwitch({ variant = 'header' }: Props) {
   const routeWithState = getRoutePath() + window.location.search + window.location.hash
   const targetPath = localizePath(routeWithState, targetLocale)
 
-  return (
+  const control = (
     <a
       href={targetPath}
       lang={targetLocale === 'fa' ? 'fa' : 'en'}
       dir={targetLocale === 'fa' ? 'rtl' : 'ltr'}
       aria-label={translate(locale === 'fa' ? 'Switch to English' : 'Switch to Persian')}
       title={translate(locale === 'fa' ? 'Switch to English' : 'Switch to Persian')}
-      className={variant === 'footer' ? 'language-switch language-switch-footer' : 'language-switch'}
+      className={variant === 'footer'
+        ? 'language-switch language-switch-footer'
+        : 'language-switch language-switch-header-button'}
     >
-      <span className="language-switch-full" dir="ltr">{variant === 'footer' ? (targetLocale === 'fa' ? 'فارسی' : 'English') : 'EN/فا'}</span>
-      <span className="language-switch-compact" dir="ltr" aria-hidden="true">EN/فا</span>
+      <span className="language-switch-label" dir="ltr">
+        {variant === 'footer' ? (targetLocale === 'fa' ? 'فارسی' : 'English') : 'EN/فا'}
+      </span>
     </a>
   )
+
+  return variant === 'footer' ? control : <div className="language-tab">{control}</div>
 }
