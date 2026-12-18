@@ -1014,6 +1014,11 @@
   .glacier-homebar {
     --glacier-tab-right:calc(.32rem + 1px);
   }
+  .glacier-homebar-utilities > .language-switch {
+    top:calc(100% + .3rem - 1px);
+    height:2.3rem;
+    min-height:2.3rem;
+  }
 }
 
 /* A restrained lift makes primary save/add actions clearer on pale surfaces. */
