@@ -1116,7 +1116,6 @@ html[lang="fa-IR"] .download-action-row { direction: rtl; }
   font-weight:650;
   line-height:1;
   box-shadow:0 4px 14px rgba(0,0,0,.12);
-  backdrop-filter:blur(16px);
   transition:border-color .2s ease,transform .2s ease;
 }
 .language-switch:hover { border-color:var(--accent); transform:translateY(-1px); }
