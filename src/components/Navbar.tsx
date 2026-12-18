@@ -136,29 +136,12 @@ export default function Navbar({ mode, onToggleMode }: NavbarProps) {
 
   return (
     <header data-preloader-pending={sessionReady ? undefined : 'true'} className="glacier-homebar">
-        <LanguageSwitch />
         <a href={localizePath(signedIn ? '/account' : '/register')} aria-label={translate(signedIn ? 'Your account' : 'Sign in or create an account')} className="account-header-link">
           <span className="account-header-label">{translate(signedIn ? 'Your Account' : 'Sign in / Create account ↗')}</span>
           <svg className="account-header-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="12" cy="8" r="3.5" /><path d="M5 20c.7-3.4 3.2-5.2 7-5.2s6.3 1.8 7 5.2" />
           </svg>
         </a>
-        <button type="button" onClick={onToggleMode} aria-pressed={mode === 'light'} className="theme-control" aria-label={translate(mode === 'dark' ? 'Switch to light appearance' : 'Switch to dark appearance')} title={translate(mode === 'dark' ? 'Switch to light appearance' : 'Switch to dark appearance')}>
-          <span className="theme-control-icon" aria-hidden="true">
-            {mode === 'dark' ? (
-              <svg className="theme-control-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-                <circle cx="12" cy="12" r="3.5" />
-                <path d="M12 2.5v2.2m0 14.6v2.2M4.7 4.7l1.6 1.6m11.4 11.4 1.6 1.6M2.5 12h2.2m14.6 0h2.2M4.7 19.3l1.6-1.6m11.4-11.4 1.6-1.6" />
-              </svg>
-            ) : (
-              <svg className="theme-control-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20.2 15.1A8.8 8.8 0 0 1 8.9 3.8 8.9 8.9 0 1 0 20.2 15.1Z" />
-              </svg>
-            )}
-          </span>
-          <span className="theme-control-label text-xs font-medium">{translate('Dark/Light mode')}</span>
-          <span className={mode === 'light' ? 'theme-track is-on' : 'theme-track'} aria-hidden="true"><span /></span>
-        </button>
       <motion.nav
         aria-label={translate("Primary navigation")}
         initial={{ opacity: 0, y: -14 }}
@@ -191,6 +174,25 @@ export default function Navbar({ mode, onToggleMode }: NavbarProps) {
           )
         })}
       </motion.nav>
+      <div className="glacier-homebar-utilities">
+        <LanguageSwitch />
+        <button type="button" onClick={onToggleMode} aria-pressed={mode === 'light'} className="theme-control" aria-label={translate(mode === 'dark' ? 'Switch to light appearance' : 'Switch to dark appearance')} title={translate(mode === 'dark' ? 'Switch to light appearance' : 'Switch to dark appearance')}>
+          <span className="theme-control-icon" aria-hidden="true">
+            {mode === 'dark' ? (
+              <svg className="theme-control-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <circle cx="12" cy="12" r="3.5" />
+                <path d="M12 2.5v2.2m0 14.6v2.2M4.7 4.7l1.6 1.6m11.4 11.4 1.6 1.6M2.5 12h2.2m14.6 0h2.2M4.7 19.3l1.6-1.6m11.4-11.4 1.6-1.6" />
+              </svg>
+            ) : (
+              <svg className="theme-control-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20.2 15.1A8.8 8.8 0 0 1 8.9 3.8 8.9 8.9 0 1 0 20.2 15.1Z" />
+              </svg>
+            )}
+          </span>
+          <span className="theme-control-label text-xs font-medium">{translate('Dark/Light mode')}</span>
+          <span className={mode === 'light' ? 'theme-track is-on' : 'theme-track'} aria-hidden="true"><span /></span>
+        </button>
+      </div>
     </header>
   )
 }
