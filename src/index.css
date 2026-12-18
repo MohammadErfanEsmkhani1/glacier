@@ -886,24 +886,27 @@
   }
   .glacier-homebar .theme-track { width:1.65rem; flex:none; }
 
-  /* Rounded-tab technique by Temani Afif, mirrored vertically so
-     the tab hangs from the navbar. Preserve the approved original mask. */
-  .glacier-homebar-utilities > .language-switch {
+  /* The rounded tab is the transparent outer surface; the language link
+     is a separate button inside it, like the appearance/account controls. */
+  .glacier-homebar-utilities > .language-tab {
     --r:.6rem;
     position:absolute;
     top:calc(100% + .38rem - 1px);
     right:0;
+    display:flex;
+    width:100%;
+    min-width:0;
     height:2.45rem;
     min-height:2.45rem;
+    box-sizing:border-box;
+    align-items:center;
+    justify-content:center;
     margin:0;
-    padding:.2rem .55rem;
+    padding:.18rem .2rem .24rem;
     border:0;
     border-inline:var(--r) solid transparent;
     border-radius:0 0 calc(2 * var(--r)) calc(2 * var(--r)) / var(--r);
     background:rgba(255,255,255,.075);
-    font-size:.68rem;
-    font-weight:700;
-    letter-spacing:.07em;
     z-index:60;
     box-shadow:0 12px 44px rgba(0,0,0,.4);
     backdrop-filter:none;
@@ -917,11 +920,35 @@
         calc(-1 * var(--r)) 0 / 100% var(--r) repeat-x,
       conic-gradient(#000 0 0) padding-box;
   }
-  .glacier-homebar-utilities > .language-switch:hover {
+  .glacier-homebar-utilities .language-switch-header-button {
+    display:inline-flex;
+    width:calc(100% - .35rem);
+    max-width:100%;
+    min-width:0;
+    height:calc(100% - .62rem);
+    min-height:1.72rem;
+    box-sizing:border-box;
+    align-items:center;
+    justify-content:center;
+    padding:.18rem clamp(.18rem,1.2vw,.42rem);
+    border:1px solid var(--line);
+    border-radius:.85rem;
+    background:var(--surface);
+    color:var(--text);
+    font-size:clamp(.52rem,2.15vw,.66rem);
+    font-weight:600;
+    letter-spacing:clamp(0em,.12vw,.025em);
+    line-height:1;
+    white-space:nowrap;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.1);
+  }
+  .glacier-homebar-utilities .language-switch-header-button:hover {
+    border-color:var(--accent);
     transform:none;
   }
-  .glacier-homebar-utilities .language-switch-full { display:none; }
-  .glacier-homebar-utilities .language-switch-compact { display:inline; }
+  .glacier-homebar-utilities .language-switch-header-button:focus-visible {
+    outline-offset:-2px;
+  }
 
   .glacier-pagebar > .home-header-link-centered {
     grid-column:1;
@@ -985,11 +1012,17 @@
   }
   .glacier-homebar .theme-track { width:1.3rem; }
 
-  .glacier-homebar-utilities > .language-switch {
-    --r:.6rem;
+  .glacier-homebar-utilities > .language-tab {
     top:calc(100% + .3rem - 1px);
     height:2.3rem;
     min-height:2.3rem;
+    padding:.16rem .17rem .2rem;
+  }
+  .glacier-homebar-utilities .language-switch-header-button {
+    height:calc(100% - .58rem);
+    min-height:1.62rem;
+    font-size:clamp(.5rem,2.35vw,.62rem);
+    padding:.16rem clamp(.14rem,1vw,.32rem);
   }
 }
 
@@ -1120,7 +1153,17 @@ html[lang="fa-IR"] .download-action-row { direction: rtl; }
 }
 .language-switch:hover { border-color:var(--accent); transform:translateY(-1px); }
 .language-switch:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
-.language-switch-compact { display:none; }
+.language-switch-header-button {
+  min-height:2.05rem;
+  border:1px solid var(--line);
+  border-radius:.85rem;
+  background:var(--surface);
+  color:var(--text);
+  padding:.38rem .68rem;
+  font-size:.68rem;
+  font-weight:600;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1);
+}
 .language-switch-footer {
   position: static;
   top: auto;
