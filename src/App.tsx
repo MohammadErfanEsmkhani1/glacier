@@ -3,7 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import SiteFooter from './components/SiteFooter'
 import SiteHeader from './components/SiteHeader'
 import ViewportPreloader from './components/ViewportPreloader'
-import { applyPalette, defaultSeo, getPalette, readAllSeo } from './lib/siteStorage'
+import { applyLanguageFontSettings, applyPalette, defaultSeo, getPalette, loadLanguageFontSettings, readAllSeo } from './lib/siteStorage'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { installScrollRestoration } from './lib/scrollRestoration'
 import { refreshPersonalLists } from './lib/personalLists'
@@ -173,6 +173,21 @@ function App() {
       link.href = href
     }
   }, [locale, routePath])
+
+  useEffect(() => {
+    let active = true
+    const loadFonts = async () => {
+      const fonts = await loadLanguageFontSettings()
+      if (active) applyLanguageFontSettings(fonts)
+    }
+    const refreshFonts = () => { void loadFonts() }
+    void loadFonts()
+    window.addEventListener('glacier:language-fonts-updated', refreshFonts)
+    return () => {
+      active = false
+      window.removeEventListener('glacier:language-fonts-updated', refreshFonts)
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
