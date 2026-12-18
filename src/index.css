@@ -824,7 +824,8 @@
   .glacier-homebar-nav > button {
     width:clamp(34px,10.5vw,44px);
     min-width:clamp(34px,10.5vw,44px);
-    height:2.3rem;
+    height:2.45rem;
+    min-height:2.45rem;
     flex:0 1 auto;
     padding:0;
   }
@@ -918,7 +919,8 @@
   .glacier-homebar-nav > button {
     width:clamp(32px,10vw,40px);
     min-width:clamp(32px,10vw,40px);
-    height:2.2rem;
+    height:2.3rem;
+    min-height:2.3rem;
   }
   .glacier-homebar-utilities > .theme-control {
     width:3.75rem;
