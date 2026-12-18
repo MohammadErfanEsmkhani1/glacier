@@ -826,11 +826,12 @@
     padding:0 .2rem;
   }
   .glacier-homebar-nav > button {
-    width:clamp(34px,10.5vw,44px);
-    min-width:clamp(34px,10.5vw,44px);
-    height:calc(2.45rem - 2px);
-    min-height:calc(2.45rem - 2px);
-    flex:0 1 auto;
+    width:auto;
+    min-width:0;
+    height:2.35rem;
+    min-height:2.35rem;
+    flex:1 1 0;
+    max-width:48px;
     padding:0;
   }
 
@@ -838,12 +839,12 @@
     grid-column:2;
     grid-row:1;
     justify-self:end;
-    position:static;
+    position:relative;
     display:flex;
-    flex-direction:column-reverse;
-    align-items:flex-end;
-    justify-content:center;
-    gap:.28rem;
+    flex-direction:row;
+    align-items:center;
+    justify-content:flex-end;
+    gap:0;
     min-width:0;
   }
   .glacier-homebar-utilities > .theme-control {
@@ -869,9 +870,9 @@
   .glacier-homebar .theme-track { width:1.65rem; flex:none; }
 
   .glacier-homebar-utilities > .language-switch {
-    position:relative;
-    top:auto;
-    right:auto;
+    position:absolute;
+    top:calc(100% + .35rem);
+    right:0;
     height:2.45rem;
     min-height:2.45rem;
     margin:0;
@@ -879,7 +880,7 @@
     font-size:.68rem;
     font-weight:700;
     letter-spacing:.07em;
-    z-index:1;
+    z-index:60;
     box-shadow:0 3px 10px rgba(0,0,0,.18);
   }
   .glacier-homebar-utilities .language-switch-full { display:none; }
@@ -913,21 +914,23 @@
     padding:.28rem;
   }
   .glacier-homebar-nav {
-    max-width:calc(100% - 8.5rem);
+    max-width:calc(100% - 6.5rem);
     height:2.3rem;
     min-height:2.3rem;
     top:50%;
     translate:-50% -50%;
-    padding:0 .2rem;
+    padding:.12rem .12rem;
   }
   .glacier-pagebar > .home-header-link-centered {
     top:50%;
   }
   .glacier-homebar-nav > button {
-    width:clamp(32px,10vw,40px);
-    min-width:clamp(32px,10vw,40px);
-    height:calc(2.3rem - 2px);
-    min-height:calc(2.3rem - 2px);
+    width:auto;
+    min-width:0;
+    height:2.2rem;
+    min-height:2.2rem;
+    flex:1 1 0;
+    max-width:42px;
   }
   .glacier-homebar-utilities > .theme-control {
     width:3.75rem;
@@ -943,8 +946,8 @@
   }
   .glacier-homebar .theme-track { width:1.3rem; }
   .glacier-homebar-utilities > .language-switch {
-    top:auto;
-    right:auto;
+    top:calc(100% + .35rem);
+    right:0;
     height:2.3rem;
     min-height:2.3rem;
     padding:.18rem .5rem;
