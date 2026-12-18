@@ -867,10 +867,13 @@
     position:relative;
     top:auto;
     right:auto;
-    min-height:1.55rem;
+    height:2.45rem;
+    min-height:2.45rem;
     margin:0;
-    padding:.2rem .42rem;
-    font-size:.62rem;
+    padding:.2rem .55rem;
+    font-size:.68rem;
+    font-weight:700;
+    letter-spacing:.07em;
     z-index:1;
     box-shadow:0 3px 10px rgba(0,0,0,.18);
   }
@@ -933,8 +936,9 @@
   .glacier-homebar-utilities > .language-switch {
     top:auto;
     right:auto;
-    min-height:1.45rem;
-    padding:.18rem .36rem;
+    height:2.3rem;
+    min-height:2.3rem;
+    padding:.18rem .5rem;
   }
 }
 
