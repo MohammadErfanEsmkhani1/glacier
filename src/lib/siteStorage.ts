@@ -49,20 +49,27 @@ export async function loadLanguageFontSettings(): Promise<LanguageFontSettings> 
 }
 
 export function applyLanguageFontSettings(settings: LanguageFontSettings) {
-  const root = document.documentElement
   const formatForCss: Record<LanguageFontFormat, string> = {
     woff2: 'woff2',
     woff: 'woff',
     ttf: 'truetype',
     otf: 'opentype',
   }
+
+  // The font face family is shared, but each uploaded file is matched only
+  // to the Unicode range for its writing system. This lets mixed-script
+  // content switch fonts character-by-character, regardless of page locale.
+  const latinUnicodeRange = 'U+0000-024F,U+1E00-1EFF,U+2000-206F,U+20A0-20CF,U+2100-214F,U+2C60-2C7F,U+A720-A7FF,U+AB30-AB6F,U+FB00-FB06'
+  const persianUnicodeRange = 'U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200D'
   const faces: string[] = []
+
   if (settings.en?.font_url && /^https?:\/\//i.test(settings.en.font_url)) {
-    faces.push(`@font-face{font-family:"GlacierEnglishCustom";src:url(${JSON.stringify(settings.en.font_url)}) format("${formatForCss[settings.en.file_format]}");font-style:normal;font-weight:400;font-display:swap;}`)
+    faces.push(`@font-face{font-family:"GlacierScriptAware";src:url(${JSON.stringify(settings.en.font_url)}) format("${formatForCss[settings.en.file_format]}");unicode-range:${latinUnicodeRange};font-style:normal;font-weight:100 900;font-display:swap;}`)
   }
   if (settings.fa?.font_url && /^https?:\/\//i.test(settings.fa.font_url)) {
-    faces.push(`@font-face{font-family:"GlacierPersianCustom";src:url(${JSON.stringify(settings.fa.font_url)}) format("${formatForCss[settings.fa.file_format]}");font-style:normal;font-weight:400;font-display:swap;}`)
+    faces.push(`@font-face{font-family:"GlacierScriptAware";src:url(${JSON.stringify(settings.fa.font_url)}) format("${formatForCss[settings.fa.file_format]}");unicode-range:${persianUnicodeRange};font-style:normal;font-weight:100 900;font-display:swap;}`)
   }
+
   let style = document.getElementById('glacier-language-font-faces') as HTMLStyleElement | null
   if (!style) {
     style = document.createElement('style')
@@ -70,13 +77,6 @@ export function applyLanguageFontSettings(settings: LanguageFontSettings) {
     document.head.appendChild(style)
   }
   style.textContent = faces.join('\n')
-
-  const englishFamily = settings.en?.font_url ? 'GlacierEnglishCustom' : "'Inter'"
-  const persianFamily = settings.fa?.font_url ? 'GlacierPersianCustom' : '"Vazirmatn"'
-  root.style.setProperty('--glacier-english-font-sans', englishFamily)
-  root.style.setProperty('--glacier-english-font-serif', settings.en?.font_url ? englishFamily : "'Playfair Display'")
-  root.style.setProperty('--glacier-persian-font-sans', persianFamily)
-  root.style.setProperty('--glacier-persian-font-serif', settings.fa?.font_url ? persianFamily : '"Noto Naskh Arabic"')
 }
 
 export const defaultBranding: SiteBranding = {
