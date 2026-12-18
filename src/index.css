@@ -872,7 +872,8 @@
 
   .glacier-homebar-utilities > .language-switch {
     position:absolute;
-    top:calc(100% + .35rem);
+    /* Align to the navbar's outer edge and overlap its bottom border by 1px. */
+    top:calc(100% + .38rem - 1px);
     right:0;
     height:2.45rem;
     min-height:2.45rem;
@@ -958,7 +959,7 @@
   }
   .glacier-homebar .theme-track { width:1.3rem; }
   .glacier-homebar-utilities > .language-switch {
-    top:calc(100% + .35rem);
+    top:calc(100% + .3rem - 1px);
     right:0;
     height:2.3rem;
     min-height:2.3rem;
