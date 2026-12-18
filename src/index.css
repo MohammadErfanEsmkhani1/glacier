@@ -907,6 +907,13 @@
         calc(.45rem + 1px + .6rem) 1px no-repeat;
     pointer-events:none;
   }
+  html[lang="fa-IR"] .glacier-homebar::after {
+    background:
+      linear-gradient(var(--glacier-glass-stroke) 0 0) left center /
+        calc(.45rem + 1px + .6rem) 1px no-repeat,
+      linear-gradient(var(--glacier-glass-stroke) 0 0) right center /
+        calc(100% - .45rem - 1px - var(--glacier-tab-width) + .6rem) 1px no-repeat;
+  }
   .glacier-homebar-utilities > .language-switch {
     --r:.6rem;
     position:absolute;
@@ -932,8 +939,8 @@
       inset 1px 0 0 var(--glacier-glass-stroke),
       inset -1px 0 0 var(--glacier-glass-stroke),
       inset 0 -1px 0 var(--glacier-glass-stroke);
-    backdrop-filter:blur(var(--glacier-glass-blur));
-    -webkit-backdrop-filter:blur(var(--glacier-glass-blur));
+    backdrop-filter:none;
+    -webkit-backdrop-filter:none;
     -webkit-mask:
       radial-gradient(var(--r) at var(--r) 100%,#0000 98%,#000 101%)
         calc(-1 * var(--r)) 0 / 100% var(--r) repeat-x,
@@ -1016,6 +1023,13 @@
         calc(100% - .32rem - 1px - var(--glacier-tab-width) + .6rem) 1px no-repeat,
       linear-gradient(var(--glacier-glass-stroke) 0 0) right center /
         calc(.32rem + 1px + .6rem) 1px no-repeat;
+  }
+  html[lang="fa-IR"] .glacier-homebar::after {
+    background:
+      linear-gradient(var(--glacier-glass-stroke) 0 0) left center /
+        calc(.32rem + 1px + .6rem) 1px no-repeat,
+      linear-gradient(var(--glacier-glass-stroke) 0 0) right center /
+        calc(100% - .32rem - 1px - var(--glacier-tab-width) + .6rem) 1px no-repeat;
   }
   .glacier-homebar-utilities > .language-switch {
     top:calc(100% + .3rem - 1px);
