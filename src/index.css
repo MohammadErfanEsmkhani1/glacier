@@ -870,26 +870,44 @@
   }
   .glacier-homebar .theme-track { width:1.65rem; flex:none; }
 
-  .glacier-homebar-utilities > .language-switch {
+  /* The utilities surface itself grows into the language tab.
+     The link is only a label/click target; it has no separate button chrome. */
+  .glacier-homebar-utilities::after {
+    content:"";
     position:absolute;
-    /* Align to the navbar's outer edge and overlap its bottom border by 1px. */
+    z-index:10;
     top:calc(100% + .38rem - 1px);
     right:0;
+    width:100%;
+    height:2.45rem;
+    border:1px solid rgba(255,255,255,.14);
+    border-top:0;
+    border-radius:0 0 1.35rem 1.35rem;
+    background:rgba(255,255,255,.075);
+    box-shadow:0 12px 44px rgba(0,0,0,.4);
+    backdrop-filter:blur(22px);
+    -webkit-backdrop-filter:blur(22px);
+    pointer-events:none;
+  }
+  .glacier-homebar-utilities > .language-switch {
+    position:absolute;
+    top:calc(100% + .38rem - 1px);
+    right:0;
+    width:100%;
     height:2.45rem;
     min-height:2.45rem;
     margin:0;
-    padding:.2rem .55rem;
-    border:1px solid rgba(255,255,255,.14);
-    border-top:0;
-    border-radius:0 0 .9rem .9rem;
-    background:rgba(255,255,255,.075);
+    padding:0;
+    border:0;
+    border-radius:0;
+    background:transparent;
     font-size:.68rem;
     font-weight:700;
     letter-spacing:.07em;
     z-index:60;
-    box-shadow:0 12px 30px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.08);
-    backdrop-filter:blur(22px);
-    -webkit-backdrop-filter:blur(22px);
+    box-shadow:none;
+    backdrop-filter:none;
+    -webkit-backdrop-filter:none;
   }
   .glacier-homebar-utilities > .language-switch:hover {
     transform:none;
@@ -958,12 +976,14 @@
     height:1.2rem;
   }
   .glacier-homebar .theme-track { width:1.3rem; }
+  .glacier-homebar-utilities::after {
+    top:calc(100% + .3rem - 1px);
+    height:2.3rem;
+  }
   .glacier-homebar-utilities > .language-switch {
     top:calc(100% + .3rem - 1px);
-    right:0;
     height:2.3rem;
     min-height:2.3rem;
-    padding:.18rem .5rem;
   }
 }
 
