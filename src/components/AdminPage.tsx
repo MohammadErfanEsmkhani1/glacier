@@ -829,8 +829,8 @@ export default function AdminPage() {
   }
 
   const removeLanguageFont = async (language: LanguageCode) => {
-    if (!supabase || !fontSettingsReady || !languageFonts[language]) return
     const currentFont = languageFonts[language]
+    if (!supabase || !fontSettingsReady || !currentFont) return
     setFontUploading(language)
     try {
       const { error } = await supabase.from('site_language_fonts').delete().eq('language_code', language)
