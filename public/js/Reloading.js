@@ -15,11 +15,25 @@ window.addEventListener("pageshow", function (event) {
   }
 
   var historyTraversal = event.persisted || navigationType === "back_forward";
+  if (!historyTraversal) return;
 
-  if (historyTraversal && (window.location.pathname === "/" || window.location.pathname === "/fa" || window.location.pathname === "/fa/")) {
-    // React listens for this signal and remounts only the Visit section.
+  // Normalize the optional Persian route prefix so both locales follow the
+  // same history-restoration path.
+  var routePath = window.location.pathname
+    .replace(/^\/fa(?=\/|$)/, "")
+    .replace(/\/+$/, "") || "/";
+
+  if (routePath === "/") {
+    // React waits for the homepage preloader, then remounts only the Visit section.
     // No document reload is performed here.
     window.__glacierVisitReloadPending = true;
     window.dispatchEvent(new Event("glacier:history-refresh"));
+  }
+
+  if (routePath === "/categories") {
+    // The category page can be restored from bfcache with stale favourite state.
+    // Ask React to refresh the shared personal-list snapshot without a full reload.
+    window.__glacierCategoryReloadPending = true;
+    window.dispatchEvent(new Event("glacier:category-history-refresh"));
   }
 });
