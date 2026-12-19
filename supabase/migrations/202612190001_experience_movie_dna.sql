@@ -24,12 +24,28 @@ create table if not exists public.title_dna (
   character_tags text[] not null default '{}',
   scene_clues_en text[] not null default '{}',
   scene_clues_fa text[] not null default '{}',
+  source_summary_en text not null default '',
+  source_page_title text,
+  source_url text,
+  source_provider text,
+  source_retrieved_at timestamptz,
+  source_attempted_at timestamptz,
+  source_error text,
   status text not null default 'draft' check (status in ('draft', 'approved')),
   generated_at timestamptz not null default now(),
   reviewed_at timestamptz,
   reviewed_by uuid references auth.users(id) on delete set null,
   updated_at timestamptz not null default now()
 );
+
+alter table public.title_dna
+  add column if not exists source_summary_en text not null default '',
+  add column if not exists source_page_title text,
+  add column if not exists source_url text,
+  add column if not exists source_provider text,
+  add column if not exists source_retrieved_at timestamptz,
+  add column if not exists source_attempted_at timestamptz,
+  add column if not exists source_error text;
 
 -- Remove columns from the earlier model-backed design if that version was
 -- partially or fully applied. Curated profile content and review status remain.
@@ -154,6 +170,8 @@ grant execute on function public.consume_experience_detective_search() to authen
 -- Search and rank only approved Glacier catalogue profiles. PostgreSQL's
 -- built-in "simple" text search handles English and Persian tokens without
 -- sending descriptions to an outside service.
+drop function if exists public.match_title_dna_text(text, integer);
+
 create or replace function public.match_title_dna_text(
   p_query_text text,
   p_match_count integer default 8
@@ -178,13 +196,16 @@ returns table (
   character_tags text[],
   scene_clues_en text[],
   scene_clues_fa text[],
+  source_summary_en text,
+  source_page_title text,
+  source_url text,
   similarity real
 )
 language sql
 stable
 security definer
 set search_path = ''
-as $$
+as $
   with query_terms as (
     select websearch_to_tsquery(
       'simple',
@@ -217,6 +238,9 @@ as $$
       d.character_tags,
       d.scene_clues_en,
       d.scene_clues_fa,
+      d.source_summary_en,
+      d.source_page_title,
+      d.source_url,
       to_tsvector('simple', concat_ws(' ',
         t.title,
         t.kind,
@@ -226,6 +250,7 @@ as $$
         t.full_description,
         t.actors,
         t.director,
+        d.source_summary_en,
         d.identity_summary_en,
         d.identity_summary_fa,
         array_to_string(d.mood_tags, ' '),
@@ -272,6 +297,9 @@ as $$
     ranked.character_tags,
     ranked.scene_clues_en,
     ranked.scene_clues_fa,
+    ranked.source_summary_en,
+    ranked.source_page_title,
+    ranked.source_url,
     case
       when max(ranked.raw_score) over () > 0
         then (ranked.raw_score / max(ranked.raw_score) over ())::real
@@ -289,3 +317,8 @@ comment on table public.title_dna is
   'Bilingual, curator-reviewed cinematic identity profiles for Glacier catalogue titles. Drafts remain private until approved.';
 comment on table public.experience_detective_usage is
   'Rolling 24-hour per-account usage guard for database-only Detective search; query text is not retained.';
+
+comment on column public.title_dna.source_summary_en is
+  'Short English text extract imported from the linked Wikipedia article and used as searchable catalogue context.';
+comment on column public.title_dna.source_url is
+  'Attribution URL for the Wikipedia page used for this title.';
