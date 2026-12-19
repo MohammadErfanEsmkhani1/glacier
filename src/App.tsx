@@ -84,6 +84,7 @@ function App() {
   const routePath = getRoutePath(path)
   const [paletteReady, setPaletteReady] = useState(false)
   const [visitReloadKey, setVisitReloadKey] = useState(0)
+  const [categoryReloadKey, setCategoryReloadKey] = useState(0)
   const [preloaderComplete, setPreloaderComplete] = useState(false)
   const [historyRefreshRequested, setHistoryRefreshRequested] = useState(false)
   const handlePreloaderComplete = useCallback(() => setPreloaderComplete(true), [])
@@ -93,62 +94,55 @@ function App() {
 
   useEffect(() => {
     type HistoryReloadWindow = Window & {
-      __glacierVisitReloadPending?: boolean
-      __glacierCategoryReloadPending?: boolean
+      __glacierHistoryReloadPending?: boolean
     }
     const browserWindow = window as HistoryReloadWindow
 
-    const requestVisitRefresh = () => {
-      if (getRoutePath(window.location.pathname) !== '/') {
-        browserWindow.__glacierVisitReloadPending = false
+    const requestHistoryRefresh = () => {
+      const currentRoute = getRoutePath(window.location.pathname)
+      if (currentRoute !== '/' && currentRoute !== '/categories') {
+        browserWindow.__glacierHistoryReloadPending = false
         return
       }
-      // Remember the request until the page preloader has fully finished.
+
+      // Use the same preloader-aware refresh request for Home and Categories.
       setHistoryRefreshRequested(true)
     }
 
-    const requestCategoryRefresh = () => {
-      if (getRoutePath(window.location.pathname) !== '/categories') {
-        browserWindow.__glacierCategoryReloadPending = false
-        return
-      }
+    window.addEventListener('glacier:history-refresh', requestHistoryRefresh)
 
-      // The Category page can be restored from the browser's back-forward
-      // cache with its old React snapshot. Reconcile favourites before paint.
-      browserWindow.__glacierCategoryReloadPending = false
-      void refreshPersonalLists()
-    }
-
-    window.addEventListener('glacier:history-refresh', requestVisitRefresh)
-    window.addEventListener('glacier:category-history-refresh', requestCategoryRefresh)
-
-    // Reloading.js can detect Back/Forward before React mounts.
-    if (browserWindow.__glacierVisitReloadPending) {
-      requestVisitRefresh()
-    }
-    if (browserWindow.__glacierCategoryReloadPending) {
-      requestCategoryRefresh()
+    // Reloading.js may detect Back/Forward before React mounts.
+    if (browserWindow.__glacierHistoryReloadPending) {
+      requestHistoryRefresh()
     }
 
     return () => {
-      window.removeEventListener('glacier:history-refresh', requestVisitRefresh)
-      window.removeEventListener('glacier:category-history-refresh', requestCategoryRefresh)
+      window.removeEventListener('glacier:history-refresh', requestHistoryRefresh)
     }
   }, [])
 
   useEffect(() => {
-    if (!historyRefreshRequested || !preloaderComplete || routePath !== '/') return
+    if (
+      !historyRefreshRequested
+      || !preloaderComplete
+      || (routePath !== '/' && routePath !== '/categories')
+    ) return
 
-    // Give the browser another second after the preloader disappears before
-    // refreshing the two personal lists and remounting only the Visit section.
+    // Use the exact homepage sequence: wait one second after the preloader,
+    // refresh the shared personal lists, then remount the route's content.
     const refreshTimer = window.setTimeout(() => {
       const browserWindow = window as Window & {
-        __glacierVisitReloadPending?: boolean
+        __glacierHistoryReloadPending?: boolean
       }
-      browserWindow.__glacierVisitReloadPending = false
+      browserWindow.__glacierHistoryReloadPending = false
       setHistoryRefreshRequested(false)
       void refreshPersonalLists()
-      setVisitReloadKey((current) => current + 1)
+
+      if (routePath === '/') {
+        setVisitReloadKey((current) => current + 1)
+      } else {
+        setCategoryReloadKey((current) => current + 1)
+      }
     }, 1000)
 
     return () => window.clearTimeout(refreshTimer)
@@ -291,7 +285,7 @@ function App() {
     <div data-preloader-pending={paletteReady ? undefined : 'true'} className={isSpecialPage ? 'app-shell min-h-screen' : 'site-home min-h-screen'}>
       {routePath === '/' && <Suspense fallback={<RouteLoadingFallback />}><Navbar mode={mode} onToggleMode={onToggleMode} /></Suspense>}
       {routePath !== '/' && <SiteHeader mode={mode} onToggleMode={onToggleMode} />}
-      {routePath === '/categories' && <Suspense fallback={<RouteLoadingFallback />}><CategoryPage /></Suspense>}
+      {routePath === '/categories' && <Suspense fallback={<RouteLoadingFallback />}><CategoryPage key={categoryReloadKey} /></Suspense>}
       {(routePath === '/login' || routePath === '/register') && <Suspense fallback={<RouteLoadingFallback />}><AuthPage key={routePath} initialMode={routePath === '/register' ? 'register' : 'login'} /></Suspense>}
       {routePath === '/auth/confirm' && <Suspense fallback={<RouteLoadingFallback />}><AuthConfirmPage /></Suspense>}
       {routePath === '/account' && <Suspense fallback={<RouteLoadingFallback />}><AccountPage /></Suspense>}
