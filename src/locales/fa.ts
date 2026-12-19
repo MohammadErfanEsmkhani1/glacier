@@ -244,6 +244,8 @@ const fa: Record<string, string> = {
   "The security check could not load. Please refresh and try again.": "بررسی امنیتی بارگذاری نشد. صفحه را تازه‌سازی و دوباره تلاش کنید.",
   "Back to Glacier": "بازگشت به گلیشر",
   "Experience": "تجربه",
+  "Experience — Glacier": "تجربه — گلیشر",
+  "Discover your cinematic taste with Movie DNA and AI Detective.": "سلیقه سینمایی خود را با DNA فیلم و کارآگاه هوشمند کشف کنید.",
   "Discover the stories that feel like yours.": "داستان‌هایی را کشف کنید که با سلیقه شما هماهنگ‌اند.",
   "Your taste, your next discovery": "سلیقه شما، کشف بعدی شما",
   "YOUR CINEMATIC IDENTITY": "هویت سینمایی شما",
