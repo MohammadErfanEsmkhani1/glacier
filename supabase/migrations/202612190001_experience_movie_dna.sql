@@ -205,7 +205,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   with query_terms as (
     select websearch_to_tsquery(
       'simple',
