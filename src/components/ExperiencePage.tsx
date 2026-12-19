@@ -117,16 +117,6 @@ export default function ExperiencePage() {
   )
 
   const personalDNA = useMemo(() => {
-    const counts = new Map<string, number>()
-    const addTitle = (titleId: string, weight: number) => {
-      const profile = profileByTitleId.get(titleId)
-      if (!profile) return
-      for (const tag of tagsFor(profile)) counts.set(tag, (counts.get(tag) ?? 0) + weight)
-    }
-
-    favoriteIds.forEach((id) => addTitle(id, 3))
-    recentIds.forEach((id) => addTitle(id, 1))
-
     return profileFields.map((field) => {
       const values = new Map<string, number>()
       for (const titleId of favoriteIds) {
@@ -159,26 +149,24 @@ export default function ExperiencePage() {
 
     favoriteIds.forEach((id) => addWeighted(profileByTitleId.get(id), 1))
     recentIds.forEach((id) => addWeighted(profileByTitleId.get(id), 0.34))
-
     if (!weightedTags.size) return []
 
-    return profiles
-      .filter((profile) => !ownedIds.has(profile.title_id))
-      .map((profile) => {
-        const sharedTags = tagsFor(profile)
-          .filter((tag, index, list) => list.indexOf(tag) === index && weightedTags.has(tag))
-          .sort((a, b) => (weightedTags.get(b) ?? 0) - (weightedTags.get(a) ?? 0))
-        const score = sharedTags.reduce((total, tag) => total + (weightedTags.get(tag) ?? 0), 0)
-        return { profile, sharedTags: sharedTags.slice(0, 3), score }
-      })
-      .filter((entry) => entry.sharedTags.length > 0)
+    return profiles.flatMap((profile) => {
+      if (ownedIds.has(profile.title_id)) return []
+      const title = titles.find((item) => item.id === profile.title_id)
+      if (!title) return []
+
+      const sharedTags = tagsFor(profile)
+        .filter((tag, index, list) => list.indexOf(tag) === index && weightedTags.has(tag))
+        .sort((a, b) => (weightedTags.get(b) ?? 0) - (weightedTags.get(a) ?? 0))
+        .slice(0, 3)
+      if (!sharedTags.length) return []
+
+      const score = sharedTags.reduce((total, tag) => total + (weightedTags.get(tag) ?? 0), 0)
+      return [{ profile, sharedTags, score, title }]
+    })
       .sort((a, b) => b.score - a.score)
       .slice(0, 6)
-      .map((entry) => ({
-        ...entry,
-        title: titles.find((item) => item.id === entry.profile.title_id),
-      }))
-      .filter((entry): entry is typeof entry & { title: CatalogTitle } => Boolean(entry.title))
   }, [favoriteIds, recentIds, profiles, profileByTitleId, ownedIds, titles])
 
   const handleDetectiveSearch = async () => {
