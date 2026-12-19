@@ -21,8 +21,8 @@ function getCategoryReturnPath() {
   const fallback = localizePath('/')
   try {
     const previousPage = new URL(document.referrer)
-    const previousPath = previousPage.pathname.replace(/^\\/fa(?=\\/|$)/, '').replace(/\\/+$/, '') || '/'
-    const currentPath = window.location.pathname.replace(/^\\/fa(?=\\/|$)/, '').replace(/\\/+$/, '') || '/'
+    const previousPath = previousPage.pathname.replace(/^\/fa(?=\/|$)/, '').replace(/\/+$/, '') || '/'
+    const currentPath = window.location.pathname.replace(/^\/fa(?=\/|$)/, '').replace(/\/+$/, '') || '/'
 
     if (previousPage.origin !== window.location.origin || previousPath === '/categories' || previousPath === currentPath) {
       return fallback
@@ -39,8 +39,8 @@ function handleCategoryBack(event: MouseEvent<HTMLAnchorElement>) {
 
   try {
     const previousPage = new URL(document.referrer)
-    const previousPath = previousPage.pathname.replace(/^\\/fa(?=\\/|$)/, '').replace(/\\/+$/, '') || '/'
-    const currentPath = window.location.pathname.replace(/^\\/fa(?=\\/|$)/, '').replace(/\\/+$/, '') || '/'
+    const previousPath = previousPage.pathname.replace(/^\/fa(?=\/|$)/, '').replace(/\/+$/, '') || '/'
+    const currentPath = window.location.pathname.replace(/^\/fa(?=\/|$)/, '').replace(/\/+$/, '') || '/'
     const canReturnToPreviousPage = previousPage.origin === window.location.origin
       && previousPath !== '/categories'
       && previousPath !== currentPath
