@@ -40,7 +40,7 @@ alter table public.title_dna enable row level security;
 drop policy if exists "Public can read approved Movie DNA" on public.title_dna;
 create policy "Public can read approved Movie DNA"
   on public.title_dna for select to anon, authenticated
-  using (status = 'approved' or public.is_glacier_admin());
+  using (status = 'approved');
 
 drop policy if exists "Only Glacier admins can manage Movie DNA" on public.title_dna;
 create policy "Only Glacier admins can manage Movie DNA"
@@ -51,6 +51,24 @@ create policy "Only Glacier admins can manage Movie DNA"
 grant usage on schema extensions to anon, authenticated, service_role;
 grant select on public.title_dna to anon, authenticated;
 grant insert, update, delete on public.title_dna to authenticated;
+
+-- Register the new page in the existing English and Persian SEO records.
+insert into public.site_pages (slug, seo_title, seo_description)
+values (
+  'experience',
+  'Experience — Glacier',
+  'Discover your cinematic taste with Movie DNA and AI Detective.'
+)
+on conflict (slug) do nothing;
+
+insert into public.site_page_translations (page_slug, language_code, seo_title, seo_description)
+values (
+  'experience',
+  'fa',
+  'تجربه — گلیشر',
+  'سلیقه سینمایی خود را با DNA فیلم و کارآگاه هوشمند کشف کنید.'
+)
+on conflict (page_slug, language_code) do nothing;
 
 create or replace function public.set_title_dna_updated_at()
 returns trigger
