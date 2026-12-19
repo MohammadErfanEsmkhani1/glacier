@@ -16,12 +16,13 @@ type DnaRecord = {
   scene_clues_en: string[]
   scene_clues_fa: string[]
   status: 'draft' | 'approved'
-  source_fingerprint: string
   generated_at: string
   reviewed_at: string | null
 }
 
-const profileFields: Array<{ key: keyof Pick<DnaRecord, 'mood_tags' | 'theme_tags' | 'emotional_tags' | 'story_tags' | 'visual_tags' | 'setting_tags' | 'character_tags' | 'scene_clues_en' | 'scene_clues_fa'>; label: string }> = [
+type TagField = 'mood_tags' | 'theme_tags' | 'emotional_tags' | 'story_tags' | 'visual_tags' | 'setting_tags' | 'character_tags' | 'scene_clues_en' | 'scene_clues_fa'
+
+const profileFields: Array<{ key: TagField; label: string }> = [
   { key: 'mood_tags', label: 'Moods' },
   { key: 'theme_tags', label: 'Themes' },
   { key: 'emotional_tags', label: 'Emotional impact' },
@@ -33,9 +34,7 @@ const profileFields: Array<{ key: keyof Pick<DnaRecord, 'mood_tags' | 'theme_tag
   { key: 'scene_clues_fa', label: 'Remembered scene clues (Persian)' },
 ]
 
-type TagField = 'mood_tags' | 'theme_tags' | 'emotional_tags' | 'story_tags' | 'visual_tags' | 'setting_tags' | 'character_tags' | 'scene_clues_en' | 'scene_clues_fa'
-
-const profileSelection = 'title_id,identity_summary_en,identity_summary_fa,mood_tags,theme_tags,emotional_tags,story_tags,visual_tags,setting_tags,character_tags,scene_clues_en,scene_clues_fa,status,source_fingerprint,generated_at,reviewed_at'
+const profileSelection = 'title_id,identity_summary_en,identity_summary_fa,mood_tags,theme_tags,emotional_tags,story_tags,visual_tags,setting_tags,character_tags,scene_clues_en,scene_clues_fa,status,generated_at,reviewed_at'
 
 export default function ExperienceDnaAdmin() {
   const [titles, setTitles] = useState<TitleOption[]>([])
@@ -45,7 +44,6 @@ export default function ExperienceDnaAdmin() {
   const [working, setWorking] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
-  const [remaining, setRemaining] = useState<number | null>(null)
 
   const loadData = async () => {
     if (!supabase) {
@@ -67,7 +65,7 @@ export default function ExperienceDnaAdmin() {
 
     setTitles((titleResult.data ?? []) as TitleOption[])
     setRecords((dnaResult.data ?? []) as DnaRecord[])
-    setSelectedId((current) => current || dnaResult.data?.[0]?.title_id || '')
+    setSelectedId((current) => current || dnaResult.data?.[0]?.title_id || titleResult.data?.[0]?.id || '')
     setError('')
     setLoading(false)
   }
@@ -80,28 +78,18 @@ export default function ExperienceDnaAdmin() {
   const draftCount = records.filter((record) => record.status === 'draft').length
   const approvedCount = records.filter((record) => record.status === 'approved').length
 
-  const generateNextBatch = async () => {
-    if (!supabase || working) return
+  const createDraft = async () => {
+    if (!supabase || !selectedTitle || selectedRecord || working) return
     setWorking(true)
     setNotice('')
     setError('')
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke('experience-engine', {
-        body: { action: 'generate', limit: 4 },
-      })
-      if (invokeError) {
-        const message = typeof data?.error === 'string' ? data.error : invokeError.message
-        throw new Error(message || 'The DNA generation request failed.')
-      }
-      if (typeof data?.error === 'string') throw new Error(data.error)
-      setRemaining(Number(data?.remaining ?? 0))
-      setNotice(`Generated ${Number(data?.generated ?? 0)} draft profile(s). These profiles remain private until reviewed and approved.`)
-      if (Array.isArray(data?.failures) && data.failures.length) {
-        setError(data.failures.map((entry: { title: string; error: string }) => entry.title + ': ' + entry.error).join(' · '))
-      }
+      const { error: insertError } = await supabase.from('title_dna').insert({ title_id: selectedId })
+      if (insertError) throw insertError
+      setNotice('Created a private draft. Add accurate bilingual summaries, tags, and remembered-scene clues before approval.')
       await loadData()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'The DNA generation request failed.')
+      setError(reason instanceof Error ? reason.message : 'The Movie DNA draft could not be created.')
     } finally {
       setWorking(false)
     }
@@ -159,10 +147,10 @@ export default function ExperienceDnaAdmin() {
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">Experience · Movie DNA</p>
             <h2 className="mt-2 font-serif text-2xl text-[var(--text)]">DNA library</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">Generate a profile from the information already stored in the Glacier catalogue. AI-created profiles start as drafts; only profiles you approve become searchable by visitors.</p>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">Create and curate profiles using information already stored in the Glacier catalogue. This database-only feature does not send anything to an external AI service; only profiles you approve become searchable by visitors.</p>
           </div>
-          <button type="button" disabled={working || loading || titles.length === 0} onClick={() => void generateNextBatch()} className="admin-primary shrink-0">
-            {working ? 'Working…' : 'Generate / refresh next 4'}
+          <button type="button" disabled={working || loading || !selectedTitle || Boolean(selectedRecord)} onClick={() => void createDraft()} className="admin-primary shrink-0">
+            {working ? 'Working…' : selectedRecord ? 'Profile already exists' : 'Create draft for selected title'}
           </button>
         </div>
 
@@ -181,7 +169,6 @@ export default function ExperienceDnaAdmin() {
           </div>
         </div>
 
-        {remaining !== null && <p className="mt-4 text-xs text-[var(--muted)]">{remaining} profile(s) remain to be generated for the current catalogue snapshot.</p>}
         {notice && <p role="status" className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-sm text-[var(--muted)]">{notice}</p>}
         {error && <p role="alert" className="mt-4 rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-6 text-[var(--muted)]">{error}</p>}
       </div>
@@ -190,14 +177,14 @@ export default function ExperienceDnaAdmin() {
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <h2 className="font-serif text-2xl text-[var(--text)]">Review a title's DNA</h2>
-            <p className="mt-2 text-sm text-[var(--muted)]">Check the generated summaries and clues. Edit anything inaccurate before approval.</p>
+            <p className="mt-2 text-sm text-[var(--muted)]">Write and check the summaries, tags, and scene clues. Only approve a profile when its details are supported by the catalogue entry.</p>
           </div>
           <label className="admin-label w-full sm:max-w-sm">Choose a title
             <select value={selectedId} onChange={(event) => setSelectedId(event.target.value)} className="admin-field mt-2">
               <option value="">Select a title</option>
               {titles.map((title) => {
                 const record = recordsById.get(title.id)
-                return <option key={title.id} value={title.id}>{title.title} · {record?.status ?? 'not generated'}</option>
+                return <option key={title.id} value={title.id}>{title.title} · {record?.status ?? 'no profile yet'}</option>
               })}
             </select>
           </label>
@@ -229,7 +216,7 @@ export default function ExperienceDnaAdmin() {
             <div className="grid gap-4 md:grid-cols-2">
               {profileFields.map(({ key, label }) => (
                 <label key={key} className="admin-label">{label}
-                  <textarea rows={3} value={(selectedRecord[key] as string[]).join('\n')} onChange={(event) => updateTags(key, event.target.value)} className="admin-field mt-2" />
+                  <textarea rows={3} value={selectedRecord[key].join('\n')} onChange={(event) => updateTags(key, event.target.value)} className="admin-field mt-2" />
                   <span className="mt-1 block text-[10px] font-normal text-[var(--muted)]">One tag or clue per line.</span>
                 </label>
               ))}
@@ -240,20 +227,24 @@ export default function ExperienceDnaAdmin() {
               <button type="button" disabled={working || !selectedRecord.identity_summary_en.trim() || !selectedRecord.identity_summary_fa.trim()} onClick={() => void saveReview(true)} className="admin-primary">{working ? 'Saving…' : selectedRecord.status === 'approved' ? 'Save approved DNA' : 'Approve and publish'}</button>
             </div>
           </div>
+        ) : selectedTitle ? (
+          <div className="mt-6 rounded-xl border border-dashed border-[var(--line)] p-6">
+            <p className="font-serif text-lg text-[var(--text)]">{selectedTitle.title}</p>
+            <p className="mt-2 text-sm leading-6 text-[var(--muted)]">This title has no Movie DNA profile yet. Create a private draft, then add bilingual summaries, tags, and any remembered scenes that are explicitly supported by the catalogue information.</p>
+            <button type="button" disabled={working} onClick={() => void createDraft()} className="admin-primary mt-4">{working ? 'Creating…' : 'Create private draft'}</button>
+          </div>
         ) : (
-          <p className="mt-6 rounded-xl border border-dashed border-[var(--line)] p-6 text-sm leading-6 text-[var(--muted)]">
-            {selectedTitle ? 'No profile has been generated for this title yet. Generate the next batch above.' : 'Choose a title with a generated draft to review its Movie DNA.'}
-          </p>
+          <p className="mt-6 rounded-xl border border-dashed border-[var(--line)] p-6 text-sm leading-6 text-[var(--muted)]">Choose a title to create or review its Movie DNA profile.</p>
         )}
       </div>
 
       <div className="admin-panel">
-        <h2 className="font-serif text-xl text-[var(--text)]">AI setup checklist</h2>
+        <h2 className="font-serif text-xl text-[var(--text)]">Free database setup</h2>
         <ol className="mt-4 list-decimal space-y-2 pl-5 text-xs leading-6 text-[var(--muted)]">
           <li>Apply <code>supabase/migrations/202612190001_experience_movie_dna.sql</code> in the Supabase SQL Editor.</li>
-          <li>Add <code>OPENAI_API_KEY</code> under Supabase Project Settings → Edge Functions → Secrets. Optionally set <code>OPENAI_DNA_MODEL</code>; the default is <code>gpt-6.2-sol</code>.</li>
-          <li>Deploy the <code>experience-engine</code> Edge Function. The existing GitHub workflow will deploy it on the next branch push when the Supabase repository secrets are available.</li>
-          <li>Generate profiles in batches, review them here, and approve only the profiles that accurately describe the catalogue entry.</li>
+          <li>Keep the project on its existing Supabase Free plan. No OpenAI key, external AI account, or separate AI billing is used.</li>
+          <li>The updated <code>experience-engine</code> Edge Function deploys through Glacier's existing GitHub workflow after this branch is pushed.</li>
+          <li>Create and review profiles here. Only approved profiles appear in the visitor search.</li>
         </ol>
       </div>
     </section>
