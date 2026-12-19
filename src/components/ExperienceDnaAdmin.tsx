@@ -79,7 +79,6 @@ export default function ExperienceDnaAdmin() {
   const selectedRecord = recordsById.get(selectedId)
   const draftCount = records.filter((record) => record.status === 'draft').length
   const approvedCount = records.filter((record) => record.status === 'approved').length
-  const missingCount = Math.max(0, titles.length - records.length)
 
   const generateNextBatch = async () => {
     if (!supabase || working) return
