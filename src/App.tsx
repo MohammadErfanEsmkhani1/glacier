@@ -84,7 +84,6 @@ function App() {
   const routePath = getRoutePath(path)
   const [paletteReady, setPaletteReady] = useState(false)
   const [visitReloadKey, setVisitReloadKey] = useState(0)
-  const [categoryReloadKey, setCategoryReloadKey] = useState(0)
   const [preloaderComplete, setPreloaderComplete] = useState(false)
   const [historyRefreshRequested, setHistoryRefreshRequested] = useState(false)
   const handlePreloaderComplete = useCallback(() => setPreloaderComplete(true), [])
@@ -128,8 +127,9 @@ function App() {
       || (routePath !== '/' && routePath !== '/categories')
     ) return
 
-    // Use the exact homepage sequence: wait one second after the preloader,
-    // refresh the shared personal lists, then remount the route's content.
+    // Keep the homepage sequence: wait one second after the preloader,
+    // then refresh the shared personal-list state. Home remounts only Visit;
+    // Categories updates its subscribed favorite controls in place.
     const refreshTimer = window.setTimeout(() => {
       const browserWindow = window as Window & {
         __glacierHistoryReloadPending?: boolean
@@ -140,8 +140,6 @@ function App() {
 
       if (routePath === '/') {
         setVisitReloadKey((current) => current + 1)
-      } else {
-        setCategoryReloadKey((current) => current + 1)
       }
     }, 1000)
 
@@ -285,7 +283,7 @@ function App() {
     <div data-preloader-pending={paletteReady ? undefined : 'true'} className={isSpecialPage ? 'app-shell min-h-screen' : 'site-home min-h-screen'}>
       {routePath === '/' && <Suspense fallback={<RouteLoadingFallback />}><Navbar mode={mode} onToggleMode={onToggleMode} /></Suspense>}
       {routePath !== '/' && <SiteHeader mode={mode} onToggleMode={onToggleMode} />}
-      {routePath === '/categories' && <Suspense fallback={<RouteLoadingFallback />}><CategoryPage key={categoryReloadKey} /></Suspense>}
+      {routePath === '/categories' && <Suspense fallback={<RouteLoadingFallback />}><CategoryPage /></Suspense>}
       {(routePath === '/login' || routePath === '/register') && <Suspense fallback={<RouteLoadingFallback />}><AuthPage key={routePath} initialMode={routePath === '/register' ? 'register' : 'login'} /></Suspense>}
       {routePath === '/auth/confirm' && <Suspense fallback={<RouteLoadingFallback />}><AuthConfirmPage /></Suspense>}
       {routePath === '/account' && <Suspense fallback={<RouteLoadingFallback />}><AccountPage /></Suspense>}
