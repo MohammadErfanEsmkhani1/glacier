@@ -16,6 +16,13 @@ type DnaRecord = {
   scene_clues_en: string[]
   scene_clues_fa: string[]
   status: 'draft' | 'approved'
+  source_summary_en: string
+  source_page_title: string | null
+  source_url: string | null
+  source_provider: string | null
+  source_retrieved_at: string | null
+  source_attempted_at: string | null
+  source_error: string | null
   generated_at: string
   reviewed_at: string | null
 }
@@ -34,7 +41,7 @@ const profileFields: Array<{ key: TagField; label: string }> = [
   { key: 'scene_clues_fa', label: 'Remembered scene clues (Persian)' },
 ]
 
-const profileSelection = 'title_id,identity_summary_en,identity_summary_fa,mood_tags,theme_tags,emotional_tags,story_tags,visual_tags,setting_tags,character_tags,scene_clues_en,scene_clues_fa,status,generated_at,reviewed_at'
+const profileSelection = 'title_id,identity_summary_en,identity_summary_fa,mood_tags,theme_tags,emotional_tags,story_tags,visual_tags,setting_tags,character_tags,scene_clues_en,scene_clues_fa,source_summary_en,source_page_title,source_url,source_provider,source_retrieved_at,source_attempted_at,source_error,status,generated_at,reviewed_at'
 
 export default function ExperienceDnaAdmin() {
   const [titles, setTitles] = useState<TitleOption[]>([])
@@ -44,6 +51,7 @@ export default function ExperienceDnaAdmin() {
   const [working, setWorking] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+  const [importRemaining, setImportRemaining] = useState<number | null>(null)
 
   const loadData = async () => {
     if (!supabase) {
@@ -90,6 +98,58 @@ export default function ExperienceDnaAdmin() {
       await loadData()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'The Movie DNA draft could not be created.')
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  const importFromWikipedia = async () => {
+    if (!supabase || working) return
+    setWorking(true)
+    setNotice('')
+    setError('')
+    let checked = 0
+    let imported = 0
+    let autoApproved = 0
+    let needsReview = 0
+    let notFound = 0
+    let remaining = 0
+    try {
+      // Each server request checks four catalogue titles in series. Repeat up
+      // to ten small batches from this single admin action, respecting the
+      // public source's rate limits while avoiding per-title manual work.
+      for (let batch = 0; batch < 10; batch += 1) {
+        const { data, error: invokeError } = await supabase.functions.invoke('experience-engine', {
+          body: { action: 'import-wikipedia', limit: 4 },
+        })
+        if (invokeError) {
+          const message = typeof data?.error === 'string' ? data.error : invokeError.message
+          throw new Error(message || 'The Wikipedia import could not be completed.')
+        }
+        if (typeof data?.error === 'string') throw new Error(data.error)
+        checked += Number(data?.checked ?? 0)
+        imported += Number(data?.imported ?? 0)
+        autoApproved += Number(data?.autoApproved ?? 0)
+        needsReview += Number(data?.needsReview ?? 0)
+        notFound += Number(data?.notFound ?? 0)
+        remaining = Number(data?.remaining ?? 0)
+        setImportRemaining(remaining)
+        setNotice('Checked ' + checked + ' titles so far. Imported ' + imported + ' source summaries; ' + remaining + ' titles remain.')
+        if (Array.isArray(data?.failures) && data.failures.length) {
+          setError(data.failures.map((entry: { title: string; error: string }) => entry.title + ': ' + entry.error).join(' · '))
+          break
+        }
+        if (remaining === 0 || Number(data?.checked ?? 0) === 0) break
+        if (batch < 9) await new Promise((resolve) => setTimeout(resolve, 2200))
+      }
+      setNotice(
+        'Wikipedia import checked ' + checked + ' titles: ' + imported + ' summaries imported, '
+        + autoApproved + ' automatically approved, ' + needsReview + ' awaiting year review, '
+        + notFound + ' exact articles not found. ' + remaining + ' titles remain.'
+      )
+      await loadData()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'The Wikipedia import could not be completed.')
     } finally {
       setWorking(false)
     }
@@ -147,11 +207,16 @@ export default function ExperienceDnaAdmin() {
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">Experience · Movie DNA</p>
             <h2 className="mt-2 font-serif text-2xl text-[var(--text)]">DNA library</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">Create and curate profiles using information already stored in the Glacier catalogue. This database-only feature does not send anything to an external AI service; only profiles you approve become searchable by visitors.</p>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">Import matching title summaries from Wikipedia into Glacier automatically, then curate any details you want to add. No external AI service is used; imported sources are linked and only high-confidence title/year matches are published automatically.</p>
           </div>
-          <button type="button" disabled={working || loading || !selectedTitle || Boolean(selectedRecord)} onClick={() => void createDraft()} className="admin-primary shrink-0">
-            {working ? 'Working…' : selectedRecord ? 'Profile already exists' : 'Create draft for selected title'}
-          </button>
+          <div className="flex flex-col gap-2 sm:items-end">
+            <button type="button" disabled={working || loading || titles.length === 0} onClick={() => void importFromWikipedia()} className="admin-primary shrink-0">
+              {working ? 'Importing catalogue…' : 'Import catalogue from Wikipedia'}
+            </button>
+            <button type="button" disabled={working || loading || !selectedTitle || Boolean(selectedRecord)} onClick={() => void createDraft()} className="admin-secondary shrink-0">
+              {working ? 'Working…' : selectedRecord ? 'Profile already exists' : 'Create draft for selected title'}
+            </button>
+          </div>
         </div>
 
         <div className="mt-6 grid grid-cols-3 gap-3">
@@ -169,6 +234,7 @@ export default function ExperienceDnaAdmin() {
           </div>
         </div>
 
+        {importRemaining !== null && <p className="mt-4 text-xs text-[var(--muted)]">{importRemaining} catalogue titles remain without a Wikipedia source attempt or match.</p>}
         {notice && <p role="status" className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-sm text-[var(--muted)]">{notice}</p>}
         {error && <p role="alert" className="mt-4 rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-6 text-[var(--muted)]">{error}</p>}
       </div>
@@ -204,6 +270,15 @@ export default function ExperienceDnaAdmin() {
               </span>
             </div>
 
+            {selectedRecord.source_summary_en && (
+              <div className="rounded-2xl border border-[var(--line)] bg-[var(--page)]/60 p-4">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--accent)]">Imported source synopsis · {selectedRecord.source_provider ?? 'External source'}</p>
+                <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{selectedRecord.source_summary_en}</p>
+                {selectedRecord.source_url && <a href={selectedRecord.source_url} target="_blank" rel="noreferrer" className="mt-3 inline-flex text-xs font-medium text-[var(--accent)] underline">{selectedRecord.source_page_title ?? 'Open source article'}</a>}
+                {selectedRecord.source_error && <p className="mt-2 text-xs text-amber-500">{selectedRecord.source_error}</p>}
+              </div>
+            )}
+            {selectedRecord.source_error && !selectedRecord.source_summary_en && <p className="rounded-xl border border-dashed border-[var(--line)] p-3 text-xs text-[var(--muted)]">Source lookup note: {selectedRecord.source_error}</p>}
             <div className="grid gap-4 md:grid-cols-2">
               <label className="admin-label">Identity summary · English
                 <textarea rows={4} value={selectedRecord.identity_summary_en} onChange={(event) => updateSummary('identity_summary_en', event.target.value)} className="admin-field mt-2" />
@@ -244,7 +319,7 @@ export default function ExperienceDnaAdmin() {
           <li>Apply <code>supabase/migrations/202612190001_experience_movie_dna.sql</code> in the Supabase SQL Editor.</li>
           <li>Keep the project on its existing Supabase Free plan. No OpenAI key, external AI account, or separate AI billing is used.</li>
           <li>The updated <code>experience-engine</code> Edge Function deploys through Glacier's existing GitHub workflow after this branch is pushed.</li>
-          <li>Create and review profiles here. Only approved profiles appear in the visitor search.</li>
+          <li>Use “Import catalogue from Wikipedia” to fill the library in batches; you do not need to create profiles one by one. Exact title/year matches become searchable automatically. Uncertain matches stay private for review.</li>
         </ol>
       </div>
     </section>
