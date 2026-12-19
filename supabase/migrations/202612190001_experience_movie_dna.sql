@@ -193,12 +193,12 @@ as $$
     d.character_tags,
     d.scene_clues_en,
     d.scene_clues_fa,
-    greatest(0, least(1, 1 - (d.embedding <=> p_query_embedding)))::real
+    greatest(0, least(1, 1 - (d.embedding OPERATOR(extensions.<=>) p_query_embedding)))::real
   from public.title_dna d
   join public.titles t on t.id = d.title_id
   where d.status = 'approved'
     and d.embedding is not null
-  order by d.embedding <=> p_query_embedding
+  order by d.embedding OPERATOR(extensions.<=>) p_query_embedding
   limit greatest(1, least(coalesce(p_match_count, 8), 12));
 $$;
 
