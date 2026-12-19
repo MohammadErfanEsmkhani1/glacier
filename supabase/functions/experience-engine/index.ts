@@ -99,7 +99,6 @@ async function findWikipediaSynopsis(title: CatalogueTitle) {
   const exactHits = hits.filter((hit: { title?: string }) =>
     typeof hit.title === "string"
     && normalizeWikiTitle(hit.title) === normalizedTitle
-    && wikipediaTypeMatches(title.kind, hit.title)
   );
 
   if (!exactHits.length) {
@@ -209,6 +208,7 @@ async function importWikipediaBatch(adminClient: ReturnType<typeof createClient>
   let autoApproved = 0;
   let needsReview = 0;
   let notFound = 0;
+  let processed = 0;
   const failures: Array<{ title: string; error: string }> = [];
 
   for (const title of batch) {
@@ -234,6 +234,7 @@ async function importWikipediaBatch(adminClient: ReturnType<typeof createClient>
           .from("title_dna")
           .upsert(payload, { onConflict: "title_id" });
         if (saveError) throw saveError;
+        processed += 1;
         imported += 1;
         if (source.yearVerified) autoApproved += 1;
         else needsReview += 1;
@@ -246,6 +247,7 @@ async function importWikipediaBatch(adminClient: ReturnType<typeof createClient>
             source_error: source.reason,
           }, { onConflict: "title_id" });
         if (saveError) throw saveError;
+        processed += 1;
         notFound += 1;
       }
     } catch (error) {
@@ -256,12 +258,12 @@ async function importWikipediaBatch(adminClient: ReturnType<typeof createClient>
   }
 
   return {
-    checked: batch.length,
+    checked: processed,
     imported,
     autoApproved,
     needsReview,
     notFound,
-    remaining: Math.max(0, candidates.length - batch.length),
+    remaining: Math.max(0, candidates.length - processed),
     failures,
   };
 }
