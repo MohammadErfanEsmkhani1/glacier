@@ -13,6 +13,7 @@ import './index.css'
 const Navbar = lazy(() => import('./components/Navbar'))
 const HomePage = lazy(() => import('./components/HomePage'))
 const CategoryPage = lazy(() => import('./components/CategoryPage'))
+const ExperiencePage = lazy(() => import('./components/ExperiencePage'))
 const AuthPage = lazy(() => import('./components/AuthPage'))
 const AuthConfirmPage = lazy(() => import('./components/AuthConfirmPage'))
 const AccountPage = lazy(() => import('./components/AccountPage'))
@@ -26,7 +27,7 @@ function RouteLoadingFallback() {
 }
 
 type Mode = 'dark' | 'light'
-const specialPaths = ['/categories', '/login', '/register', '/admin', '/account', '/auth/confirm', '/privacy-policy', '/terms-of-service']
+const specialPaths = ['/categories', '/experience', '/login', '/register', '/admin', '/account', '/auth/confirm', '/privacy-policy', '/terms-of-service']
 
 function AdminRoute() {
   const [status, setStatus] = useState<'checking' | 'allowed' | 'denied' | 'unconfigured'>('checking')
@@ -284,6 +285,7 @@ function App() {
       {routePath === '/' && <Suspense fallback={<RouteLoadingFallback />}><Navbar mode={mode} onToggleMode={onToggleMode} /></Suspense>}
       {routePath !== '/' && <SiteHeader mode={mode} onToggleMode={onToggleMode} />}
       {routePath === '/categories' && <Suspense fallback={<RouteLoadingFallback />}><CategoryPage /></Suspense>}
+      {routePath === '/experience' && <Suspense fallback={<RouteLoadingFallback />}><ExperiencePage /></Suspense>}
       {(routePath === '/login' || routePath === '/register') && <Suspense fallback={<RouteLoadingFallback />}><AuthPage key={routePath} initialMode={routePath === '/register' ? 'register' : 'login'} /></Suspense>}
       {routePath === '/auth/confirm' && <Suspense fallback={<RouteLoadingFallback />}><AuthConfirmPage /></Suspense>}
       {routePath === '/account' && <Suspense fallback={<RouteLoadingFallback />}><AccountPage /></Suspense>}
