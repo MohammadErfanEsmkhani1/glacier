@@ -33,6 +33,8 @@ const profileFields: Array<{ key: keyof Pick<DnaRecord, 'mood_tags' | 'theme_tag
   { key: 'scene_clues_fa', label: 'Remembered scene clues (Persian)' },
 ]
 
+type TagField = 'mood_tags' | 'theme_tags' | 'emotional_tags' | 'story_tags' | 'visual_tags' | 'setting_tags' | 'character_tags' | 'scene_clues_en' | 'scene_clues_fa'
+
 const profileSelection = 'title_id,identity_summary_en,identity_summary_fa,mood_tags,theme_tags,emotional_tags,story_tags,visual_tags,setting_tags,character_tags,scene_clues_en,scene_clues_fa,status,source_fingerprint,generated_at,reviewed_at'
 
 export default function ExperienceDnaAdmin() {
@@ -110,7 +112,7 @@ export default function ExperienceDnaAdmin() {
     setRecords((current) => current.map((record) => record.title_id === selectedId ? { ...record, [key]: value } : record))
   }
 
-  const updateTags = (key: DnaRecord[keyof DnaRecord] extends string[] ? keyof DnaRecord : never, value: string) => {
+  const updateTags = (key: TagField, value: string) => {
     const tags = value.split('\n').map((entry) => entry.trim()).filter(Boolean).slice(0, 12)
     setRecords((current) => current.map((record) => record.title_id === selectedId ? { ...record, [key]: tags } : record))
   }
