@@ -65,13 +65,18 @@ async function wikipediaRequest(url: URL) {
   return payload;
 }
 
-function wikipediaTypeMatches(kind: string, pageTitle: string) {
+function wikipediaTypeMatches(kind: string, pageTitle: string, extract: string) {
   const descriptor = pageTitle.match(/\(([^()]*)\)\s*$/)?.[1]?.toLowerCase() ?? ""
-  if (!descriptor) return true
   const isSeries = /series|television|tv|miniseries/.test(kind.toLowerCase())
+  if (descriptor) {
+    return isSeries
+      ? /series|television|tv|miniseries/.test(descriptor)
+      : /film|movie/.test(descriptor)
+  }
+  const opening = extract.slice(0, 900).toLowerCase()
   return isSeries
-    ? /series|television|tv|miniseries/.test(descriptor)
-    : /film|movie/.test(descriptor)
+    ? /television series|tv series|miniseries|web series/.test(opening)
+    : /\bfilm\b|\bmovie\b/.test(opening)
 }
 
 async function findWikipediaSynopsis(title: CatalogueTitle) {
@@ -128,12 +133,14 @@ async function findWikipediaSynopsis(title: CatalogueTitle) {
       && normalizeWikiTitle(page.title) === normalizedTitle
       && typeof page.extract === "string"
       && page.extract.trim().length >= 80
+      && wikipediaTypeMatches(title.kind, page.title, page.extract)
     )
     .map((page: { title: string; extract: string; pageid: number }) => {
       const prefix = page.extract.slice(0, 1200);
-      const yearVerified = title.release_year !== null
+      const yearPattern = title.release_year === null ? null : new RegExp("\\b" + title.release_year + "\\b");
+      const yearVerified = yearPattern !== null
         && (page.title.includes(String(title.release_year))
-          || prefix.includes(String(title.release_year)));
+          || yearPattern.test(prefix));
       return {
         pageTitle: page.title,
         pageId: page.pageid,
