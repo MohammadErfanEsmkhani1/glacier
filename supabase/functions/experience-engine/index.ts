@@ -65,6 +65,15 @@ async function wikipediaRequest(url: URL) {
   return payload;
 }
 
+function wikipediaTypeMatches(kind: string, pageTitle: string) {
+  const descriptor = pageTitle.match(/\(([^()]*)\)\s*$/)?.[1]?.toLowerCase() ?? ""
+  if (!descriptor) return true
+  const isSeries = /series|television|tv|miniseries/.test(kind.toLowerCase())
+  return isSeries
+    ? /series|television|tv|miniseries/.test(descriptor)
+    : /film|movie/.test(descriptor)
+}
+
 async function findWikipediaSynopsis(title: CatalogueTitle) {
   const normalizedTitle = normalizeWikiTitle(title.title);
   if (!normalizedTitle) return { found: false as const, reason: "The catalogue title is empty." };
@@ -83,7 +92,9 @@ async function findWikipediaSynopsis(title: CatalogueTitle) {
   const searchPayload = await wikipediaRequest(searchUrl);
   const hits = Array.isArray(searchPayload?.query?.search) ? searchPayload.query.search : [];
   const exactHits = hits.filter((hit: { title?: string }) =>
-    typeof hit.title === "string" && normalizeWikiTitle(hit.title) === normalizedTitle
+    typeof hit.title === "string"
+    && normalizeWikiTitle(hit.title) === normalizedTitle
+    && wikipediaTypeMatches(title.kind, hit.title)
   );
 
   if (!exactHits.length) {
@@ -120,9 +131,9 @@ async function findWikipediaSynopsis(title: CatalogueTitle) {
     )
     .map((page: { title: string; extract: string; pageid: number }) => {
       const prefix = page.extract.slice(0, 1200);
-      const yearVerified = title.release_year === null
-        || page.title.includes(String(title.release_year))
-        || prefix.includes(String(title.release_year));
+      const yearVerified = title.release_year !== null
+        && (page.title.includes(String(title.release_year))
+          || prefix.includes(String(title.release_year)));
       return {
         pageTitle: page.title,
         pageId: page.pageid,
@@ -202,7 +213,7 @@ async function importWikipediaBatch(adminClient: ReturnType<typeof createClient>
           source_summary_en: source.summary,
           source_page_title: source.pageTitle,
           source_url: source.pageUrl,
-          source_provider: "Wikipedia",
+          source_provider: "Wikipedia (CC BY-SA)",
           source_retrieved_at: importedAt,
           source_attempted_at: importedAt,
           source_error: source.yearVerified ? null : "Exact title matched, but the catalogue release year could not be verified. Please review before publishing.",
