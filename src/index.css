@@ -269,17 +269,25 @@
 
 /* Glacier hero typography and subtle background treatment. */
 .hero-copy-stack {
-  display:flex;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  justify-items:center;
+  align-items:start;
   width:100%;
+  max-width:64rem;
+  min-width:0;
   flex:0 0 auto;
-  flex-direction:column;
-  align-items:center;
-  gap:clamp(1.75rem,4vh,3rem);
+  margin-inline:auto;
+  row-gap:clamp(2.5rem,5vh,4rem);
 }
 .hero-title {
-  max-width:100%;
-  flex:0 0 auto;
-  line-height:1.16;
+  display:block;
+  width:100%;
+  max-width:64rem;
+  min-width:0;
+  margin:0;
+  padding-block:.06em .14em;
+  line-height:1.24;
   text-wrap:balance;
   overflow-wrap:break-word;
   background-image: linear-gradient(90deg,var(--hero-gradient-from),var(--hero-gradient-mid),var(--hero-gradient-to));
@@ -288,10 +296,13 @@
   color: transparent;
 }
 .hero-description {
+  display:block;
   width:100%;
-  flex:0 0 auto;
-  margin-top:0 !important;
-  line-height:1.65;
+  max-width:42rem;
+  min-width:0;
+  margin:0;
+  padding-block:.08em;
+  line-height:1.75;
   text-wrap:pretty;
 }
 .hero-primary-cta {
