@@ -171,7 +171,7 @@ export default function ExperiencePage() {
 
   const handleDetectiveSearch = async () => {
     if (!userId) {
-      setDetectiveError('Sign in to use AI Detective and keep your searches connected to your account.')
+      setDetectiveError('Sign in to use Movie Detective and keep your searches connected to your account.')
       return
     }
     if (!supabase) {
@@ -307,8 +307,8 @@ export default function ExperiencePage() {
                 </div>
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--accent)]">{translate('THE MOVIE YOU CANNOT REMEMBER')}</p>
-                  <h2 className="mt-2 font-serif text-3xl text-[var(--text)]">{translate('AI Detective')}</h2>
-                  <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{translate('Describe a scene, a feeling, or a fragment of the story. The Detective searches only Glacier’s approved Movie DNA library.')}</p>
+                  <h2 className="mt-2 font-serif text-3xl text-[var(--text)]">{translate('Movie Detective')}</h2>
+                  <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{translate('Describe a scene, a feeling, or part of the story. The Detective searches only Glacier’s approved Movie DNA library and ranks titles by overlapping words across profile summaries, tags, scene clues, and catalogue descriptions. No outside movie search is used.')}</p>
                 </div>
               </div>
 
@@ -337,7 +337,7 @@ export default function ExperiencePage() {
                 {detecting ? translate('Searching the Movie DNA library…') : translate('Investigate this memory')}
                 {detecting ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" /> : <span aria-hidden="true">⌕</span>}
               </button>
-              {!signedIn && <p className="mt-3 text-xs leading-5 text-[var(--muted)]">{translate('Sign in to use AI Detective.')}</p>}
+              {!signedIn && <p className="mt-3 text-xs leading-5 text-[var(--muted)]">{translate('Sign in to use Movie Detective.')}</p>}
               {detectiveError && <p role="status" className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-3 text-xs leading-6 text-[var(--muted)]">{translate(detectiveError)}</p>}
             </div>
           </section>
@@ -409,7 +409,8 @@ export default function ExperiencePage() {
                       <div className="min-w-0 flex-1">
                         <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--accent)]">{translate('DETECTIVE MATCH')} {index + 1}</p>
                         <h3 className="mt-1 font-serif text-base leading-snug text-[var(--text)]">{titleName}</h3>
-                        <p className="mt-2 text-[10px] text-[var(--muted)]">{translate('Similarity signal')}: {Math.round(match.similarity * 100)}%</p>
+                        <p className="mt-2 text-[10px] text-[var(--muted)]">{translate('Relative match')}: {Math.round(match.similarity * 100)}%</p>
+                        <p className="mt-1 text-[9px] leading-4 text-[var(--muted)]">{translate('Percentages compare results within this search; they are not probabilities.')}</p>
                       </div>
                     </a>
                     {summary && <p className="px-3 pb-2 text-xs leading-5 text-[var(--muted)]">{summary}</p>}
