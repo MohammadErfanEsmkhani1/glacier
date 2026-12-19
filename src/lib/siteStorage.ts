@@ -195,7 +195,7 @@ export const defaultCopy: Record<string, SiteCopy> = {
 export const defaultSeo: Record<string, PageSeo> = {
   home: { title: 'Glacier — Movies, Series & Discovery', description: 'Discover remarkable movies and series with Glacier.' },
   categories: { title: 'Movies & Series — Glacier', description: 'Browse and search the Glacier collection.' },
-  experience: { title: 'Experience — Glacier', description: 'Discover your cinematic taste with Movie DNA and AI Detective.' },
+  experience: { title: 'Experience — Glacier', description: 'Find matches in Glacier’s curated Movie DNA catalogue with the database-only Movie Detective.' },
   login: { title: 'Sign in — Glacier', description: 'Sign in to your Glacier account.' },
   register: { title: 'Create an account — Glacier', description: 'Create your Glacier account.' },
   admin: { title: 'Admin — Glacier', description: 'Manage the Glacier website.' },
