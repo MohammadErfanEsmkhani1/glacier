@@ -151,18 +151,18 @@
   min-width:0;
 }
 
-/* The Home action is a real center-column item, not viewport-relative absolute positioning. */
-.glacier-pagebar > .home-header-link-centered {
-  position:static;
-  inset:auto;
+/* Home and Experience share the page header's center column. */
+.glacier-pagebar > .page-header-center {
   grid-column:2;
   grid-row:1;
   justify-self:center;
-  transform:none;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:clamp(.35rem,1vw,.7rem);
+  min-width:0;
 }
-.glacier-pagebar > .home-header-link-centered:hover {
-  transform:none;
-}
+.glacier-pagebar .experience-header-link svg { flex:none; }
 
 /* Keep the appearance control independent of the centered glass dock. */
 .appearance-header { top: 1.25rem; right: 1rem; pointer-events:none; }
@@ -858,7 +858,9 @@
   }
   .glacier-homebar .account-header-label,
   .glacier-homebar .theme-control-label,
-  .glacier-pagebar .home-header-label { display:none !important; }
+  .glacier-pagebar .home-header-label,
+  .glacier-pagebar .experience-header-label { display:none !important; }
+  .glacier-pagebar > .page-header-center { gap:.3rem; }
   .glacier-homebar > .account-header-link .account-header-icon { width:18px; height:18px; }
 
   .glacier-homebar-nav {
