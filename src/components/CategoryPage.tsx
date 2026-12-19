@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react'
+import { memo, useMemo, useState, type MouseEvent } from 'react'
 import { motion } from 'framer-motion'
 import { getTitleUrl, normalizeSearchText, useCatalog, useCatalogReady, type CatalogKind, type CatalogTitle } from '../lib/catalog'
 import LocalizedTitle from './LocalizedTitle'
@@ -15,6 +15,43 @@ type CategoryTitleCardProps = {
   isFavorite: boolean
   isSignedIn: boolean
   toggleFavorite: (titleId: string) => Promise<boolean>
+}
+
+function getCategoryReturnPath() {
+  const fallback = localizePath('/')
+  try {
+    const previousPage = new URL(document.referrer)
+    const previousPath = previousPage.pathname.replace(/^\\/fa(?=\\/|$)/, '').replace(/\\/+$/, '') || '/'
+    const currentPath = window.location.pathname.replace(/^\\/fa(?=\\/|$)/, '').replace(/\\/+$/, '') || '/'
+
+    if (previousPage.origin !== window.location.origin || previousPath === '/categories' || previousPath === currentPath) {
+      return fallback
+    }
+
+    return previousPage.pathname + previousPage.search + previousPage.hash
+  } catch {
+    return fallback
+  }
+}
+
+function handleCategoryBack(event: MouseEvent<HTMLAnchorElement>) {
+  if (window.history.length < 2 || !document.referrer) return
+
+  try {
+    const previousPage = new URL(document.referrer)
+    const previousPath = previousPage.pathname.replace(/^\\/fa(?=\\/|$)/, '').replace(/\\/+$/, '') || '/'
+    const currentPath = window.location.pathname.replace(/^\\/fa(?=\\/|$)/, '').replace(/\\/+$/, '') || '/'
+    const canReturnToPreviousPage = previousPage.origin === window.location.origin
+      && previousPath !== '/categories'
+      && previousPath !== currentPath
+
+    if (canReturnToPreviousPage) {
+      event.preventDefault()
+      window.history.back()
+    }
+  } catch {
+    // Keep the Home fallback when the referrer cannot be validated.
+  }
 }
 
 const CategoryTitleCard = memo(function CategoryTitleCard({
@@ -91,17 +128,19 @@ export default function CategoryPage() {
     })
     .sort((a, b) => b.year - a.year || (Date.parse(b.createdAt ?? '') || 0) - (Date.parse(a.createdAt ?? '') || 0) || a.title.localeCompare(b.title)), [titles, kind, query])
   const heading = translate(kind === 'all' ? 'Everything' : kind === 'movie' ? 'Movies' : 'Series')
+  const returnPath = getCategoryReturnPath()
 
   return (
     <main data-preloader-pending={catalogReady && copyReady && !favoritesLoading ? undefined : 'true'} className="min-h-screen px-5 pb-24 pt-36 sm:px-8">
       <div className="mx-auto max-w-6xl">
         <a
-          href={localizePath("/")}
-          aria-label={translate("Back to Home")}
+          href={returnPath}
+          onClick={handleCategoryBack}
+          aria-label={translate("Back")}
           className="mb-7 inline-flex items-center gap-2 rounded-full border border-[var(--line)] px-4 py-2 text-sm text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]"
         >
           <span aria-hidden="true">←</span>
-          {translate("Back to Home")}
+          {translate("Back")}
         </a>
         <motion.header initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{copy.eyebrow || translate('Glacier catalogue · made for curious minds')}</p>
