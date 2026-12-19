@@ -23,6 +23,9 @@ type DnaProfile = {
 }
 
 type DetectiveMatch = DnaProfile & {
+  source_summary_en: string
+  source_page_title: string | null
+  source_url: string | null
   title: string
   slug: string
   kind: string
@@ -308,7 +311,7 @@ export default function ExperiencePage() {
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--accent)]">{translate('THE MOVIE YOU CANNOT REMEMBER')}</p>
                   <h2 className="mt-2 font-serif text-3xl text-[var(--text)]">{translate('Movie Detective')}</h2>
-                  <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{translate('Describe a scene, a feeling, or part of the story. The Detective searches only Glacier’s approved Movie DNA library and ranks titles by overlapping words across profile summaries, tags, scene clues, and catalogue descriptions. No outside movie search is used.')}</p>
+                  <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{translate('Describe a scene, a feeling, or part of the story. The Detective searches Glacier’s approved database, including source-linked summaries imported from Wikipedia, and ranks titles by matching words in the catalogue. It does not search the internet during your Detective search.')}</p>
                 </div>
               </div>
 
@@ -398,7 +401,7 @@ export default function ExperiencePage() {
                 const titleName = title
                   ? <LocalizedTitle title={title} />
                   : match.title
-                const summary = getCurrentLocale() === 'fa' ? match.identity_summary_fa : match.identity_summary_en
+                const summary = getCurrentLocale() === 'fa' ? (match.identity_summary_fa || match.source_summary_en) : (match.identity_summary_en || match.source_summary_en || match.short_description)
                 const clueList = getCurrentLocale() === 'fa' ? match.scene_clues_fa : match.scene_clues_en
                 return (
                   <article key={match.title_id} className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--page)]/60">
@@ -415,6 +418,7 @@ export default function ExperiencePage() {
                     </a>
                     {summary && <p className="px-3 pb-2 text-xs leading-5 text-[var(--muted)]">{summary}</p>}
                     {clueList.length > 0 && <p className="px-3 pb-3 text-[10px] leading-5 text-[var(--muted)]">{clueList.slice(0, 2).join(' · ')}</p>}
+                    {match.source_url && <p className="px-3 pb-3 text-[10px] text-[var(--muted)]">{translate('Source')}: <a href={match.source_url} target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">{match.source_page_title ?? 'Wikipedia'}</a></p>}
                     <div className="flex flex-wrap gap-1 px-3 pb-3">
                       {[...match.theme_tags, ...match.mood_tags].slice(0, 3).map((tag) => <span key={tag} className="rounded-full border border-[var(--line)] px-2 py-1 text-[9px] text-[var(--muted)]">{translate(tag)}</span>)}
                     </div>
