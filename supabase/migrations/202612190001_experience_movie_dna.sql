@@ -66,7 +66,10 @@ values (
   'Experience — Glacier',
   'Discover your cinematic taste with Movie DNA and the database-only Movie Detective.'
 )
-on conflict (slug) do nothing;
+on conflict (slug) do update
+set seo_title = excluded.seo_title,
+    seo_description = excluded.seo_description
+where public.site_pages.seo_description ilike '%AI Detective%';
 
 insert into public.site_page_translations (page_slug, language_code, seo_title, seo_description)
 values (
@@ -75,7 +78,10 @@ values (
   'تجربه — گلیشر',
   'سلیقه سینمایی خود را با DNA فیلم و کارآگاه فیلم کشف کنید.'
 )
-on conflict (page_slug, language_code) do nothing;
+on conflict (page_slug, language_code) do update
+set seo_title = excluded.seo_title,
+    seo_description = excluded.seo_description
+where public.site_page_translations.seo_description like '%کارآگاه هوشمند%';
 
 create or replace function public.set_title_dna_updated_at()
 returns trigger
