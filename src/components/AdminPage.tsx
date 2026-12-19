@@ -61,7 +61,7 @@ function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleT
   </>
 }
 
-const pageLabels: Record<string, string> = { home: 'Home', categories: 'Categories', login: 'Sign in', register: 'Registration' }
+const pageLabels: Record<string, string> = { home: 'Home', categories: 'Categories', experience: 'Experience', login: 'Sign in', register: 'Registration' }
 const fontMimeTypes: Record<LanguageFontFormat, string> = {
   woff2: 'font/woff2',
   woff: 'font/woff',
