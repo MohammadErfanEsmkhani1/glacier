@@ -162,8 +162,8 @@ export default function ExperienceDnaAdmin() {
             <h2 className="mt-2 font-serif text-2xl text-[var(--text)]">DNA library</h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">Generate a profile from the information already stored in the Glacier catalogue. AI-created profiles start as drafts; only profiles you approve become searchable by visitors.</p>
           </div>
-          <button type="button" disabled={working || loading || missingCount === 0} onClick={() => void generateNextBatch()} className="admin-primary shrink-0">
-            {working ? 'Working…' : 'Generate next 4'}
+          <button type="button" disabled={working || loading || titles.length === 0} onClick={() => void generateNextBatch()} className="admin-primary shrink-0">
+            {working ? 'Working…' : 'Generate / refresh next 4'}
           </button>
         </div>
 
