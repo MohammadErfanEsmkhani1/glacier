@@ -268,11 +268,31 @@
 }
 
 /* Glacier hero typography and subtle background treatment. */
+.hero-copy-stack {
+  display:flex;
+  width:100%;
+  flex:0 0 auto;
+  flex-direction:column;
+  align-items:center;
+  gap:clamp(1.75rem,4vh,3rem);
+}
 .hero-title {
+  max-width:100%;
+  flex:0 0 auto;
+  line-height:1.16;
+  text-wrap:balance;
+  overflow-wrap:break-word;
   background-image: linear-gradient(90deg,var(--hero-gradient-from),var(--hero-gradient-mid),var(--hero-gradient-to));
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
+}
+.hero-description {
+  width:100%;
+  flex:0 0 auto;
+  margin-top:0 !important;
+  line-height:1.65;
+  text-wrap:pretty;
 }
 .hero-primary-cta {
   background: var(--accent);
@@ -1120,10 +1140,6 @@ html[lang="fa-IR"] .download-panel .font-serif {
   letter-spacing: normal;
 }
 
-/* Give Persian hero copy enough separation from the heading above it. */
-html[lang="fa-IR"] .hero-description {
-  margin-top: clamp(2.5rem, 5vh, 3rem);
-}
 html[lang="fa-IR"] [class*="tracking-"] { letter-spacing: normal !important; }
 html[lang="fa-IR"] .text-left { text-align: right; }
 html[lang="fa-IR"] .text-right { text-align: left; }
