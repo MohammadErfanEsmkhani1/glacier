@@ -299,7 +299,7 @@ export default function ExperienceDnaAdmin() {
 
             <div className="flex flex-wrap gap-3">
               <button type="button" disabled={working} onClick={() => void saveReview(false)} className="admin-secondary">{working ? 'Saving…' : 'Save as private draft'}</button>
-              <button type="button" disabled={working || !selectedRecord.identity_summary_en.trim() || !selectedRecord.identity_summary_fa.trim()} onClick={() => void saveReview(true)} className="admin-primary">{working ? 'Saving…' : selectedRecord.status === 'approved' ? 'Save approved DNA' : 'Approve and publish'}</button>
+              <button type="button" disabled={working || (!selectedRecord.identity_summary_en.trim() && !selectedRecord.source_summary_en.trim())} onClick={() => void saveReview(true)} className="admin-primary">{working ? 'Saving…' : selectedRecord.status === 'approved' ? 'Save approved DNA' : 'Approve and publish'}</button>
             </div>
           </div>
         ) : selectedTitle ? (
