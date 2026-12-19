@@ -331,7 +331,7 @@ Deno.serve(async (req) => {
 
       return Response.json({
         generated: generated.length,
-        remaining: Math.max(0, candidates.length - generated.length - failures.length),
+        remaining: Math.max(0, candidates.length - generated.length),
         generatedTitleIds: generated,
         failures,
       }, { headers });
