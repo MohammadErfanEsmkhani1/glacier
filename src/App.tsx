@@ -94,6 +94,7 @@ function App() {
   useEffect(() => {
     type HistoryReloadWindow = Window & {
       __glacierVisitReloadPending?: boolean
+      __glacierCategoryReloadPending?: boolean
     }
     const browserWindow = window as HistoryReloadWindow
 
@@ -106,15 +107,32 @@ function App() {
       setHistoryRefreshRequested(true)
     }
 
+    const requestCategoryRefresh = () => {
+      if (getRoutePath(window.location.pathname) !== '/categories') {
+        browserWindow.__glacierCategoryReloadPending = false
+        return
+      }
+
+      // The Category page can be restored from the browser's back-forward
+      // cache with its old React snapshot. Reconcile favourites before paint.
+      browserWindow.__glacierCategoryReloadPending = false
+      void refreshPersonalLists()
+    }
+
     window.addEventListener('glacier:history-refresh', requestVisitRefresh)
+    window.addEventListener('glacier:category-history-refresh', requestCategoryRefresh)
 
     // Reloading.js can detect Back/Forward before React mounts.
     if (browserWindow.__glacierVisitReloadPending) {
       requestVisitRefresh()
     }
+    if (browserWindow.__glacierCategoryReloadPending) {
+      requestCategoryRefresh()
+    }
 
     return () => {
       window.removeEventListener('glacier:history-refresh', requestVisitRefresh)
+      window.removeEventListener('glacier:category-history-refresh', requestCategoryRefresh)
     }
   }, [])
 
