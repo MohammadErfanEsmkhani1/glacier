@@ -241,7 +241,7 @@ function queryVariants(description: string) {
     queries.add('(' + allTerms.slice(0, 18).map((term) => '"' + term + '"').join(' OR ') + ') AND (film OR movie OR series OR adaptation)')
     queries.add(allTerms.slice(0, 10).join(' OR '))
   }
-  return [...queries].slice(0, 4)
+  return [...queries].slice(0, 3)
 }
 
 function containsTerm(text: string, term: string) {
