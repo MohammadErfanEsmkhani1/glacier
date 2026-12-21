@@ -145,7 +145,8 @@ export default function ExperienceDnaAdmin() {
     let remaining = 0
     let pausedForRateLimit = false
     const failures: string[] = []
-    const attemptedAgainAfter = Date.now() - 7 * 24 * 60 * 60 * 1000
+    const attemptedAgainAfter = Date.now() - 24 * 60 * 60 * 1000
+    const retryUncertainAfter = Date.now() - 6 * 60 * 60 * 1000
     const temporaryRetryAfter = Date.now() - 15 * 60 * 1000
 
     try {
@@ -160,6 +161,10 @@ export default function ExperienceDnaAdmin() {
         if (!prior?.source_attempted_at) return true
         if (prior.source_error?.startsWith('lookup-retry:')) {
           return Date.parse(prior.source_attempted_at) < temporaryRetryAfter
+        }
+        // Re-check imported-but-unverified source drafts sooner than total misses.
+        if (prior.source_url && prior.status === 'draft') {
+          return Date.parse(prior.source_attempted_at) < retryUncertainAfter
         }
         return Date.parse(prior.source_attempted_at) < attemptedAgainAfter
       })
@@ -600,7 +605,7 @@ export default function ExperienceDnaAdmin() {
       <div className="admin-panel">
         <h2 className="font-serif text-xl text-[var(--text)]">Free database setup</h2>
         <ol className="mt-4 list-decimal space-y-2 pl-5 text-xs leading-6 text-[var(--muted)]">
-          <li>Apply <code>supabase/migrations/202612190001_experience_movie_dna.sql</code> in the Supabase SQL Editor.</li>
+          <li>Apply <code>supabase/migrations/202612190001_experience_movie_dna.sql</code> and <code>supabase/migrations/202612210001_experience_detective_search_all_catalogue_titles.sql</code> in the Supabase SQL Editor. The second migration makes Detective search every catalogue title, including titles without an existing DNA profile.</li>
           <li>Keep the project on its existing Supabase Free plan. No OpenAI key, external AI account, or separate AI billing is used.</li>
           <li>The Detective now searches Wikipedia directly from the page, and the admin importer uses the public Wikipedia API from this panel. Neither Wikipedia path depends on a separate Edge Function deployment.</li>
           <li>Opening this admin page starts the catalogue sync automatically. Exact title/type matches with no conflicting known year are approved and searchable without creating or approving individual profiles.</li>
