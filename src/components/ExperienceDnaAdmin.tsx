@@ -70,6 +70,7 @@ export default function ExperienceDnaAdmin() {
         .from('titles')
         .select('id,title,release_year,kind,genre')
         .order('title', { ascending: true })
+        .order('id', { ascending: true })
         .range(offset, offset + 999)
       if (error) {
         setError('The Experience catalogue could not be loaded. ' + error.message)
@@ -143,6 +144,7 @@ export default function ExperienceDnaAdmin() {
     let remaining = 0
     const failures: string[] = []
     const attemptedAgainAfter = Date.now() - 30 * 24 * 60 * 60 * 1000
+    const temporaryRetryAfter = Date.now() - 15 * 60 * 1000
 
     try {
       // This importer runs directly from the signed-in admin page. It uses
@@ -152,6 +154,9 @@ export default function ExperienceDnaAdmin() {
         const prior = recordsById.get(title.id)
         if (prior?.source_url) return false
         if (!prior?.source_attempted_at) return true
+        if (prior.source_error?.startsWith('lookup-retry:')) {
+          return Date.parse(prior.source_attempted_at) < temporaryRetryAfter
+        }
         if (prior.source_error && !prior.source_error.startsWith('lookup-v3:')) return true
         return Date.parse(prior.source_attempted_at) < attemptedAgainAfter
       })
@@ -217,11 +222,32 @@ export default function ExperienceDnaAdmin() {
           checked += 1
         } catch (reason) {
           const message = reason instanceof Error ? reason.message : 'The Wikipedia lookup failed.'
+          const temporarilyBlocked = /rate-limit|HTTP 429|HTTP 503/i.test(message)
           failures.push(title.title + ': ' + message)
+          const failureFields = {
+            source_attempted_at: attemptedAt,
+            source_error: (temporarilyBlocked ? 'lookup-retry: ' : 'lookup-v3: ') + message,
+          }
+          try {
+            if (recordsById.has(title.id)) {
+              const { error: saveError } = await supabase
+                .from('title_dna')
+                .update(failureFields)
+                .eq('title_id', title.id)
+              if (saveError) throw saveError
+            } else {
+              const { error: saveError } = await supabase
+                .from('title_dna')
+                .insert({ title_id: title.id, ...failureFields })
+              if (saveError) throw saveError
+            }
+          } catch (saveReason) {
+            failures.push(title.title + ': could not record the failed attempt (' + (saveReason instanceof Error ? saveReason.message : 'database write failed') + ')')
+          }
           checked += 1
           remaining = Math.max(0, candidates.length - checked)
           setImportRemaining(remaining)
-          if (/rate-limit|HTTP 429|HTTP 503/i.test(message)) break
+          if (temporarilyBlocked) break
         }
 
         remaining = Math.max(0, candidates.length - checked)
