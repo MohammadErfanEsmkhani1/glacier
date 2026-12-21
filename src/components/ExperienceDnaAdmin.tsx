@@ -309,9 +309,44 @@ export default function ExperienceDnaAdmin() {
         const titleName = cleanWikipediaTitle(article.pageTitle)
         const normalized = normalizeAdminTitle(titleName)
         if (!normalized) continue
-        const existing = titles.find((item) => normalizeAdminTitle(item.title) === normalized)
+        // Treat same-name titles with different known years as distinct.
+        // If either year is unknown, prefer the existing catalogue record
+        // rather than risk creating a duplicate.
+        const existing = titles.find((item) =>
+          normalizeAdminTitle(item.title) === normalized
+          && (item.release_year === null || article.releaseYear === null || item.release_year === article.releaseYear)
+        )
+        const now = new Date().toISOString()
+        const sourceFields = {
+          source_summary_en: article.summary,
+          source_page_title: article.pageTitle,
+          source_url: article.pageUrl,
+          source_provider: 'Wikipedia (CC BY-SA)',
+          source_retrieved_at: now,
+          source_attempted_at: now,
+          source_error: 'wiki-discovery-v2: Discovered from a clue search. Verify the title, type, and year before approving its Movie DNA profile.',
+          status: 'draft' as const,
+        }
+
         if (existing) {
           alreadyInCatalogue += 1
+          const existingRecord = recordsById.get(existing.id)
+          // Recover an earlier partial import (catalogue row created but its
+          // title_dna write failed) instead of silently skipping it forever.
+          if (!existingRecord?.source_url) {
+            const { error: saveError } = await supabase
+              .from('title_dna')
+              .upsert({
+                title_id: existing.id,
+                ...sourceFields,
+                status: existingRecord?.status ?? 'draft',
+              }, { onConflict: 'title_id' })
+            if (saveError) {
+              problems.push(titleName + ': found in the catalogue, but its Wikipedia source could not be synchronized (' + saveError.message + ').')
+            } else {
+              profilesSaved += 1
+            }
+          }
           continue
         }
 
@@ -336,20 +371,12 @@ export default function ExperienceDnaAdmin() {
           continue
         }
 
-        const now = new Date().toISOString()
         const { error: dnaError } = await supabase.from('title_dna').insert({
           title_id: insertedTitle.id,
-          source_summary_en: article.summary,
-          source_page_title: article.pageTitle,
-          source_url: article.pageUrl,
-          source_provider: 'Wikipedia',
-          source_retrieved_at: now,
-          source_attempted_at: now,
-          source_error: 'wiki-discovery-v1: Added from a clue search. Verify the title, type, and year before approving its Movie DNA profile.',
-          status: 'draft',
+          ...sourceFields,
         })
         if (dnaError) {
-          problems.push(titleName + ': catalogue title added, but its source record could not be saved (' + dnaError.message + ').')
+          problems.push(titleName + ': catalogue title added, but its source record could not be saved (' + dnaError.message + '). Run discovery again to retry the source synchronization.')
         } else {
           profilesSaved += 1
         }
