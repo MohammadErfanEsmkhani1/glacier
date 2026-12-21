@@ -300,84 +300,229 @@ export async function searchWikipediaFromDescription(description: string): Promi
     .sort((a, b) => b.relevance - a.relevance)
     .slice(0, 8)
 }
-export async function findWikipediaSynopsisForTitle(title: WikipediaCatalogueTitle) {
-  const endpoint = 'https://en.wikipedia.org/w/api.php'
-  const pagesById = new Map<number, SearchPage>()
-  const failures: string[] = []
-
-  try {
-    const direct = await wikipediaApi<{ query?: { pages?: SearchPage[] } }>(endpoint, {
-      action: 'query',
-      titles: title.title,
-      redirects: '1',
-      prop: 'info|extracts|pageprops',
-      inprop: 'url',
-      exintro: '1',
-      explaintext: '1',
-      exchars: '11000',
-      exsectionformat: 'plain',
+type WikipediaSynopsisLookup =
+  | { found: false; reason: string }
+  | ( { found: true } & Omit<WikipediaArticle, 'titleExact' | 'yearVerified' | 'relevance'> & {
+      titleExact: boolean
+      yearVerified: boolean
+      relevance: number
     })
-    for (const page of direct.query?.pages ?? []) {
-      if (typeof page.pageid === 'number' && page.pageid > 0) pagesById.set(page.pageid, page)
-    }
-  } catch (error) {
-    failures.push(error instanceof Error ? error.message : 'The direct Wikipedia lookup failed.')
-  }
 
+function synopsisFromPage(
+  title: WikipediaCatalogueTitle,
+  page: SearchPage,
+  endpoint: string,
+  redirectedFrom: string[] = [],
+): WikipediaSynopsisLookup | null {
+  if (page.pageprops?.disambiguation !== undefined || !page.extract || page.extract.length < 80) return null
+
+  const isSeries = /series|television|tv|miniseries/.test(title.kind.toLowerCase())
+  const type = articleKind(page.title, page.extract, '')
+  if (!type || (isSeries ? type !== 'TV series' : type !== 'Movie')) return null
+
+  const expected = normalizeTitle(title.title)
+  const actual = normalizeTitle(page.title)
+  const titleExact = actual === expected
+    || redirectedFrom.some((candidate) => normalizeTitle(candidate) === expected)
+  const relevance = titleScore(title.title, page.title)
+  if (relevance < 0.55) return null
+
+  // A missing catalogue year is not a mismatch. When the catalogue has a
+  // year, require that year to appear in the article lead or page title.
+  const yearPattern = title.release_year === null
+    ? null
+    : new RegExp('\\b' + title.release_year + '\\b')
+  const yearVerified = title.release_year === null || Boolean(
+    yearPattern && (yearPattern.test(page.title) || yearPattern.test(page.extract.slice(0, 5000)))
+  )
+
+  return {
+    found: true,
+    pageId: page.pageid,
+    pageTitle: page.title,
+    summary: page.extract.trim().slice(0, 6000),
+    pageUrl: page.fullurl || endpoint.replace('/w/api.php', '/?curid=') + page.pageid,
+    kind: type,
+    releaseYear: releaseYear(page.title, page.extract),
+    titleExact,
+    yearVerified,
+    relevance,
+  }
+}
+
+export async function findWikipediaSynopsisForTitle(title: WikipediaCatalogueTitle): Promise<WikipediaSynopsisLookup> {
+  const preferredEndpoint = apiFor(title.title)
+  const endpoints = preferredEndpoint === 'https://en.wikipedia.org/w/api.php'
+    ? [preferredEndpoint]
+    : [preferredEndpoint, 'https://en.wikipedia.org/w/api.php']
+  const pagesById = new Map<number, { page: SearchPage; endpoint: string }>()
+  const failures: string[] = []
   const cleanTitle = title.title.replace(/"/g, '').trim()
   const isSeries = /series|television|tv|miniseries/.test(title.kind.toLowerCase())
   const searchVariants = [
     '"' + cleanTitle + '"',
-    '"' + cleanTitle + '" ' + (isSeries ? 'television series' : 'film'),
-    cleanTitle + ' ' + (isSeries ? 'TV series' : 'movie'),
-    ...(title.release_year ? [cleanTitle + ' ' + title.release_year + ' ' + (isSeries ? 'series' : 'film')] : []),
+    cleanTitle + ' ' + (isSeries ? 'television series' : 'film'),
+    ...(title.release_year ? [cleanTitle + ' ' + title.release_year] : []),
   ]
-  for (const query of searchVariants) {
+
+  for (const endpoint of endpoints) {
     try {
-      const searched = await searchPagesWithExtracts(endpoint, query, 20)
-      for (const page of searched) {
+      const direct = await wikipediaApi<{ query?: { pages?: SearchPage[] } }>(endpoint, {
+        action: 'query',
+        titles: cleanTitle,
+        redirects: '1',
+        prop: 'info|extracts|pageprops',
+        inprop: 'url',
+        exintro: '1',
+        explaintext: '1',
+        exchars: '7000',
+        exsectionformat: 'plain',
+      })
+      for (const page of direct.query?.pages ?? []) {
         if (typeof page.pageid === 'number' && page.pageid > 0) {
-          const previous = pagesById.get(page.pageid)
-          if (!previous || (page.extract?.length ?? 0) > (previous.extract?.length ?? 0)) {
-            pagesById.set(page.pageid, page)
-          }
+          pagesById.set(page.pageid, { page, endpoint })
         }
       }
     } catch (error) {
-      failures.push(error instanceof Error ? error.message : 'A Wikipedia search variant failed.')
+      failures.push(error instanceof Error ? error.message : 'The direct Wikipedia lookup failed.')
     }
-    await new Promise((resolve) => setTimeout(resolve, 250))
+
+    for (const query of searchVariants) {
+      try {
+        const searched = await searchPagesWithExtracts(endpoint, query, 12)
+        for (const page of searched) {
+          if (typeof page.pageid === 'number' && page.pageid > 0) {
+            const previous = pagesById.get(page.pageid)
+            if (!previous || (page.extract?.length ?? 0) > (previous.page.extract?.length ?? 0)) {
+              pagesById.set(page.pageid, { page, endpoint })
+            }
+          }
+        }
+      } catch (error) {
+        failures.push(error instanceof Error ? error.message : 'A Wikipedia search variant failed.')
+      }
+      await new Promise((resolve) => setTimeout(resolve, 180))
+    }
   }
 
-  const pages = [...pagesById.values()]
-  const candidates = pages.flatMap((page) => {
-    if (page.pageprops?.disambiguation !== undefined || !page.extract || page.extract.length < 80) return []
-    const type = articleKind(page.title, page.extract, '')
-    if (!type || (isSeries ? type !== 'TV series' : type !== 'Movie')) return []
-    const score = titleScore(title.title, page.title)
-    if (score < 0.55) return []
-    const yearPattern = title.release_year === null ? null : new RegExp('\\b' + title.release_year + '\\b')
-    const yearVerified = yearPattern !== null && (
-      yearPattern.test(page.title) || yearPattern.test(page.extract.slice(0, 5000))
-    )
-    return [{
-      pageId: page.pageid,
-      pageTitle: page.title,
-      summary: page.extract.trim().slice(0, 6000),
-      pageUrl: page.fullurl || endpoint.replace('/w/api.php', '/?curid=') + page.pageid,
-      kind: type,
-      releaseYear: releaseYear(page.title, page.extract),
-      titleExact: normalizeTitle(page.title) === normalizeTitle(title.title),
-      yearVerified,
-      relevance: score,
-    }]
+  const candidates = [...pagesById.values()].flatMap(({ page, endpoint }) => {
+    const candidate = synopsisFromPage(title, page, endpoint)
+    return candidate?.found ? [candidate] : []
   }).sort((a, b) =>
     Number(b.titleExact && b.yearVerified) - Number(a.titleExact && a.yearVerified)
     || Number(b.titleExact) - Number(a.titleExact)
     || Number(b.yearVerified) - Number(a.yearVerified)
     || b.relevance - a.relevance
   )
-  const best = candidates[0]
-  if (!best) return { found: false as const, reason: 'Wikipedia did not return a reliable article matching this catalogue title.' }
-  return { found: true as const, ...best }
+
+  if (candidates[0]) return candidates[0]
+  if (failures.some((message) => /rate-limit|HTTP 429|HTTP 503/i.test(message))) {
+    return { found: false, reason: 'Wikipedia is temporarily rate-limiting this lookup. It will be retried automatically.' }
+  }
+  return {
+    found: false,
+    reason: failures[0] ?? 'No matching film or series article was found on the searched Wikipedia editions.',
+  }
+}
+
+/**
+ * Reconcile a catalogue page in bulk. MediaWiki accepts up to 50 titles in one
+ * query, so exact/redirected matches are fetched in groups rather than making
+ * several network requests for every single catalogue title. Only misses use
+ * the slower title-search fallback.
+ */
+export async function findWikipediaSynopsesForTitles(
+  titles: WikipediaCatalogueTitle[],
+): Promise<Map<string, WikipediaSynopsisLookup>> {
+  const results = new Map<string, WikipediaSynopsisLookup>()
+  const languageGroups = new Map<string, WikipediaCatalogueTitle[]>()
+
+  for (const title of titles) {
+    const endpoint = apiFor(title.title)
+    const group = languageGroups.get(endpoint) ?? []
+    group.push(title)
+    languageGroups.set(endpoint, group)
+  }
+
+  for (const [endpoint, languageTitles] of languageGroups) {
+    for (let offset = 0; offset < languageTitles.length; offset += 40) {
+      const chunk = languageTitles.slice(offset, offset + 40)
+      const combinedTitles = chunk.map((title) => title.title.replace(/[|]/g, ' ').trim()).filter(Boolean)
+      const unresolved = new Set(chunk.map((title) => title.id))
+      const redirectAliases = new Map<string, string[]>()
+
+      try {
+        const payload = await wikipediaApi<{
+          query?: {
+            pages?: SearchPage[]
+            normalized?: Array<{ from: string; to: string }>
+            redirects?: Array<{ from: string; to: string }>
+          }
+        }>(endpoint, {
+          action: 'query',
+          titles: combinedTitles.join('|'),
+          redirects: '1',
+          prop: 'info|extracts|pageprops',
+          inprop: 'url',
+          exintro: '1',
+          explaintext: '1',
+          exchars: '7000',
+          exsectionformat: 'plain',
+        })
+
+        for (const redirect of [...(payload.query?.normalized ?? []), ...(payload.query?.redirects ?? [])]) {
+          const aliases = redirectAliases.get(redirect.to) ?? []
+          aliases.push(redirect.from)
+          redirectAliases.set(redirect.to, aliases)
+        }
+
+        const pages = payload.query?.pages ?? []
+        for (const title of chunk) {
+          const expected = normalizeTitle(title.title)
+          const page = pages.find((candidate) =>
+            normalizeTitle(candidate.title) === expected
+            || (redirectAliases.get(candidate.title) ?? []).some((alias) => normalizeTitle(alias) === expected)
+          )
+          if (!page) continue
+          const candidate = synopsisFromPage(title, page, endpoint, redirectAliases.get(page.title) ?? [])
+          if (candidate?.found) {
+            results.set(title.id, candidate)
+            unresolved.delete(title.id)
+          }
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'The bulk Wikipedia lookup failed.'
+        if (/rate-limit|HTTP 429|HTTP 503/i.test(message)) {
+          for (const title of chunk) {
+            results.set(title.id, { found: false, reason: 'Wikipedia is temporarily rate-limiting catalogue imports. This title will be retried automatically.' })
+          }
+          continue
+        }
+      }
+
+      // Exact bulk lookups are deliberately tried first. Only the misses need
+      // search queries, reducing both API traffic and the time the admin page
+      // must stay open.
+      for (const title of chunk) {
+        if (!unresolved.has(title.id)) continue
+        const fallback = await findWikipediaSynopsisForTitle(title)
+        results.set(title.id, fallback)
+        if (!fallback.found && /temporarily rate-limiting/i.test(fallback.reason)) {
+          for (const pending of chunk) {
+            if (unresolved.has(pending.id) && !results.has(pending.id)) {
+              results.set(pending.id, { found: false, reason: fallback.reason })
+            }
+          }
+          break
+        }
+        await new Promise((resolve) => setTimeout(resolve, 180))
+      }
+
+      if (offset + 40 < languageTitles.length) {
+        await new Promise((resolve) => setTimeout(resolve, 350))
+      }
+    }
+  }
+
+  return results
 }
