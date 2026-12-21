@@ -68,7 +68,8 @@ export default function ExperienceDnaAdmin() {
   const [working, setWorking] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
-  const [importRemaining, setImportRemaining] = useState<number | null>(null)\n  const [discoveryQuery, setDiscoveryQuery] = useState('')
+  const [importRemaining, setImportRemaining] = useState<number | null>(null)
+  const [discoveryQuery, setDiscoveryQuery] = useState('')
 
   const loadData = async () => {
     if (!supabase) {
