@@ -315,7 +315,7 @@ function synopsisFromPage(
   endpoint: string,
   redirectedFrom: string[] = [],
 ): WikipediaSynopsisLookup | null {
-  if (page.pageprops?.disambiguation !== undefined || !page.extract || page.extract.length < 80) return null
+  if (page.pageprops?.disambiguation !== undefined || !page.extract || page.extract.trim().length < 30) return null
 
   const isSeries = /series|television|tv|miniseries/.test(title.kind.toLowerCase())
   const expected = normalizeTitle(title.title)
@@ -361,7 +361,9 @@ export async function findWikipediaSynopsisForTitle(title: WikipediaCatalogueTit
   const cleanTitle = title.title.replace(/"/g, '').trim()
   const isSeries = /series|television|tv|miniseries/.test(title.kind.toLowerCase())
   const searchVariants = [
+    'intitle:"' + cleanTitle + '"',
     '"' + cleanTitle + '"',
+    cleanTitle,
     cleanTitle + ' ' + (isSeries ? 'television series' : 'film'),
     ...(title.release_year ? [cleanTitle + ' ' + title.release_year] : []),
   ]
