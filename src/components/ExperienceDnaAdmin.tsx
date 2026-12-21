@@ -144,7 +144,7 @@ export default function ExperienceDnaAdmin() {
     let notFound = 0
     let remaining = 0
     const failures: string[] = []
-    const attemptedAgainAfter = Date.now() - 30 * 24 * 60 * 60 * 1000
+    const attemptedAgainAfter = Date.now() - 7 * 24 * 60 * 60 * 1000
     const temporaryRetryAfter = Date.now() - 15 * 60 * 1000
 
     try {
