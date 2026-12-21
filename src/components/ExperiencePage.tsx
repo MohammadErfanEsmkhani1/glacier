@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase'
 import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
 import { getPosterImageUrl } from '../lib/imagekit'
 import LocalizedTitle from './LocalizedTitle'
+import { searchWikipediaFromDescription } from '../lib/wikipedia'
 
 type DnaProfile = {
   title_id: string
@@ -34,6 +35,7 @@ type DetectiveMatch = DnaProfile & {
   short_description: string
   poster_url: string | null
   similarity: number
+  is_wikipedia_result?: boolean
 }
 
 const profileFields: Array<{ key: keyof Pick<DnaProfile, 'mood_tags' | 'theme_tags' | 'emotional_tags' | 'story_tags' | 'visual_tags' | 'setting_tags' | 'character_tags'>; label: string; weight: number }> = [
@@ -45,6 +47,10 @@ const profileFields: Array<{ key: keyof Pick<DnaProfile, 'mood_tags' | 'theme_ta
   { key: 'setting_tags', label: 'Settings', weight: 1 },
   { key: 'character_tags', label: 'Character patterns', weight: 1 },
 ]
+
+function normalizeDetectiveTitle(value: string) {
+  return value.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/\s*\(\d{4}\s+(?:film|movie)\)\s*$/i, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ')
+}
 
 function tagsFor(profile: DnaProfile) {
   return profileFields.flatMap(({ key }) => profile[key] as string[])
@@ -190,17 +196,89 @@ export default function ExperiencePage() {
     setDetectiveError('')
     setMatches([])
     try {
+      let libraryMatches: DetectiveMatch[] = []
+      let libraryProblem = ''
       const { data, error } = await supabase.functions.invoke('experience-engine', {
         body: { action: 'detect', description: description.trim() },
       })
-      if (error) {
-        const message = typeof data?.error === 'string' ? data.error : error.message
-        throw new Error(message || 'The Detective could not complete this search.')
+
+      if (error || typeof data?.error === 'string') {
+        const message = typeof data?.error === 'string' ? data.error : error?.message ?? 'Glacier catalogue search failed.'
+        if (/429|daily|limit|sign in|authentication required/i.test(message)) throw new Error(message)
+        libraryProblem = message
+      } else {
+        libraryMatches = (data?.matches ?? []) as DetectiveMatch[]
       }
-      if (typeof data?.error === 'string') throw new Error(data.error)
-      setMatches((data?.matches ?? []) as DetectiveMatch[])
-      if (!data?.matches?.length) {
-        setDetectiveError('No close match was found in the approved Glacier Movie DNA library. Try adding another scene, feeling, or story detail.')
+
+      // Live public Wikipedia search is deliberately performed by the page as
+      // well as the database search. This still works when an older Edge
+      // Function deployment returns no catalogue matches.
+      let wikipediaMatches: DetectiveMatch[] = []
+      let wikipediaProblem = ''
+      try {
+        const articles = await searchWikipediaFromDescription(description.trim())
+        wikipediaMatches = articles.map((article) => {
+          const catalogueTitle = titles.find((item) =>
+            normalizeDetectiveTitle(item.title) === normalizeDetectiveTitle(article.pageTitle)
+            || normalizeDetectiveTitle(item.title) === normalizeDetectiveTitle(article.pageTitle.replace(/\s*\([^)]*\)\s*$/, ''))
+          )
+          return {
+            title_id: catalogueTitle?.id ?? 'wikipedia-' + article.pageId,
+            title: catalogueTitle?.title ?? article.pageTitle.replace(/\s*\(\d{4}\s+(?:film|movie)\)\s*$/i, ''),
+            slug: catalogueTitle?.slug ?? '',
+            kind: catalogueTitle?.kind ?? article.kind,
+            release_year: catalogueTitle?.release_year ?? article.releaseYear,
+            genre: catalogueTitle?.genre ?? '',
+            short_description: catalogueTitle?.short_description ?? article.summary,
+            poster_url: catalogueTitle?.poster_url ?? null,
+            identity_summary_en: '',
+            identity_summary_fa: '',
+            mood_tags: [],
+            theme_tags: [],
+            emotional_tags: [],
+            story_tags: [],
+            visual_tags: [],
+            setting_tags: [],
+            character_tags: [],
+            scene_clues_en: [],
+            scene_clues_fa: [],
+            source_summary_en: article.summary,
+            source_page_title: article.pageTitle,
+            source_url: article.pageUrl,
+            similarity: article.relevance,
+            is_wikipedia_result: true,
+          }
+        })
+      } catch (wikiError) {
+        wikipediaProblem = wikiError instanceof Error ? wikiError.message : 'Wikipedia could not be searched right now.'
+      }
+
+      const combined = new Map<string, DetectiveMatch>()
+      for (const match of libraryMatches) {
+        combined.set(normalizeDetectiveTitle(match.title), match)
+      }
+      for (const match of wikipediaMatches) {
+        const key = normalizeDetectiveTitle(match.title)
+        const existing = combined.get(key)
+        combined.set(key, existing ? {
+          ...match,
+          ...existing,
+          source_summary_en: existing.source_summary_en || match.source_summary_en,
+          source_page_title: existing.source_page_title || match.source_page_title,
+          source_url: existing.source_url || match.source_url,
+          is_wikipedia_result: true,
+        } : match)
+      }
+
+      const results = [...combined.values()]
+        .sort((a, b) => b.similarity - a.similarity)
+        .slice(0, 8)
+      setMatches(results)
+      if (!results.length) {
+        const detail = [libraryProblem, wikipediaProblem].filter(Boolean).join(' ')
+        setDetectiveError(detail || 'No reliable match was found in Glacier or Wikipedia. Try adding a distinctive scene, character, setting, or story detail.')
+      } else if (libraryProblem && wikipediaMatches.length) {
+        setDetectiveError('Glacier’s saved library was unavailable, but live Wikipedia results are shown below.')
       }
     } catch (error) {
       setDetectiveError(error instanceof Error ? error.message : 'The Detective could not complete this search.')
@@ -311,7 +389,7 @@ export default function ExperiencePage() {
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--accent)]">{translate('THE MOVIE YOU CANNOT REMEMBER')}</p>
                   <h2 className="mt-2 font-serif text-3xl text-[var(--text)]">{translate('Movie Detective')}</h2>
-                  <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{translate('Describe a scene, a feeling, or part of the story. The Detective searches Glacier’s approved database, including source-linked summaries imported from Wikipedia, and ranks titles by matching words in the catalogue. It does not search the internet during your Detective search.')}</p>
+                  <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{translate('Describe a scene, a feeling, or part of the story. Movie Detective searches Glacier’s saved catalogue and then searches Wikipedia live for additional film and series candidates, including titles that have never been imported into Glacier.')}</p>
                 </div>
               </div>
 
@@ -328,7 +406,7 @@ export default function ExperiencePage() {
                 />
               </label>
               <div className="mt-2 flex items-center justify-between gap-3 text-[10px] text-[var(--muted)]">
-                <span>{translate('English and Persian descriptions are supported.')}</span>
+                <span>{translate('English and Persian descriptions are supported. Your clue is sent to Wikipedia as a public search query.')}</span>
                 <span>{description.length}/700</span>
               </div>
               <button
@@ -337,7 +415,7 @@ export default function ExperiencePage() {
                 disabled={!signedIn || detecting || description.trim().length < 8}
                 className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628] transition hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {detecting ? translate('Searching the Movie DNA library…') : translate('Investigate this memory')}
+                {detecting ? translate('Searching Glacier and Wikipedia…') : translate('Investigate this memory')}
                 {detecting ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" /> : <span aria-hidden="true">⌕</span>}
               </button>
               {!signedIn && <p className="mt-3 text-xs leading-5 text-[var(--muted)]">{translate('Sign in to use Movie Detective.')}</p>}
@@ -405,12 +483,17 @@ export default function ExperiencePage() {
                 const clueList = getCurrentLocale() === 'fa' ? match.scene_clues_fa : match.scene_clues_en
                 return (
                   <article key={match.title_id} className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--page)]/60">
-                    <a href={localizePath('/title/' + match.slug)} className="flex gap-3 p-3">
+                    <a
+                      href={title ? getTitleUrl(title) : (match.source_url ?? '#')}
+                      target={title ? undefined : '_blank'}
+                      rel={title ? undefined : 'noreferrer'}
+                      className="flex gap-3 p-3"
+                    >
                       <div className="h-24 w-16 shrink-0 overflow-hidden rounded-lg">
                         {match.poster_url ? <img src={getPosterImageUrl(match.poster_url, 240)} alt="" className="h-full w-full object-cover" loading="lazy" /> : <div className="catalogue-artwork artwork-2 h-full w-full" />}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--accent)]">{translate('DETECTIVE MATCH')} {index + 1}</p>
+                        <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--accent)]">{translate(match.is_wikipedia_result ? 'LIVE WIKIPEDIA RESULT' : 'DETECTIVE MATCH')} {index + 1}</p>
                         <h3 className="mt-1 font-serif text-base leading-snug text-[var(--text)]">{titleName}</h3>
                         <p className="mt-2 text-[10px] text-[var(--muted)]">{translate('Relative match')}: {Math.round(match.similarity * 100)}%</p>
                         <p className="mt-1 text-[9px] leading-4 text-[var(--muted)]">{translate('Percentages compare results within this search; they are not probabilities.')}</p>
