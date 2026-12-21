@@ -17,12 +17,6 @@ export type WikipediaArticle = {
   relevance: number
 }
 
-type SearchHit = {
-  pageid: number
-  title: string
-  snippet?: string
-}
-
 type ExtractPage = {
   pageid: number
   title: string
@@ -84,18 +78,6 @@ function titleScore(expected: string, actual: string) {
   return intersection / new Set([...aTokens, ...bTokens]).size
 }
 
-function cleanSnippet(value: string) {
-  return value
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
 async function wikipediaApi<T>(endpoint: string, params: Record<string, string>): Promise<T> {
   const url = new URL(endpoint)
   url.search = new URLSearchParams({
@@ -149,20 +131,6 @@ function releaseYear(pageTitle: string, extract: string) {
   const contextYear = (extract.slice(0, 5000).match(/\b(18\d{2}|19\d{2}|20\d{2}|21\d{2})\b/) ?? [])[1]
   const year = titleYear?.[1] ?? contextYear
   return year ? Number(year) : null
-}
-
-async function fetchPageExtracts(endpoint: string, hits: SearchHit[], maxChars = 11000) {
-  if (!hits.length) return [] as ExtractPage[]
-  const payload = await wikipediaApi<{ query?: { pages?: ExtractPage[] } }>(endpoint, {
-    action: 'query',
-    prop: 'extracts|pageprops',
-    pageids: hits.map((hit) => String(hit.pageid)).join('|'),
-    exchars: String(maxChars),
-    explaintext: '1',
-    exsectionformat: 'plain',
-    redirects: '1',
-  })
-  return payload.query?.pages ?? []
 }
 
 async function searchPagesWithExtracts(endpoint: string, query: string, limit = 20): Promise<SearchPage[]> {
