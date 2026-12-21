@@ -106,6 +106,7 @@ async function wikipediaApi<T>(endpoint: string, params: Record<string, string>)
   const response = await fetch(url.toString(), {
     method: 'GET',
     headers: { Accept: 'application/json' },
+    credentials: 'omit',
     signal: AbortSignal.timeout(12000),
   })
 
