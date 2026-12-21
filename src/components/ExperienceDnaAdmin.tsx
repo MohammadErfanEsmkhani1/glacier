@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { findWikipediaSynopsisForTitle } from '../lib/wikipedia'
 
 type TitleOption = { id: string; title: string; release_year: number | null; kind: string; genre: string | null }
 type DnaRecord = {
@@ -114,39 +115,99 @@ export default function ExperienceDnaAdmin() {
     let needsReview = 0
     let notFound = 0
     let remaining = 0
+    const failures: string[] = []
+    const attemptedAgainAfter = Date.now() - 30 * 24 * 60 * 60 * 1000
+
     try {
-      // Each server request checks four catalogue titles in series. Repeat up
-      // to ten small batches from this single admin action, respecting the
-      // public source's rate limits while avoiding per-title manual work.
-      for (let batch = 0; batch < 10; batch += 1) {
-        const { data, error: invokeError } = await supabase.functions.invoke('experience-engine', {
-          body: { action: 'import-wikipedia', limit: 4 },
-        })
-        if (invokeError) {
-          const message = typeof data?.error === 'string' ? data.error : invokeError.message
-          throw new Error(message || 'The Wikipedia import could not be completed.')
+      // This importer runs directly from the signed-in admin page. It uses
+      // Wikipedia's public CORS-enabled read API and writes through Supabase
+      // RLS, so it does not depend on a separately deployed Edge Function.
+      const candidates = titles.filter((title) => {
+        const prior = recordsById.get(title.id)
+        if (prior?.source_url) return false
+        if (!prior?.source_attempted_at) return true
+        if (prior.source_error && !prior.source_error.startsWith('lookup-v3:')) return true
+        return Date.parse(prior.source_attempted_at) < attemptedAgainAfter
+      })
+      const batch = candidates.slice(0, 40)
+
+      for (const title of batch) {
+        const attemptedAt = new Date().toISOString()
+        try {
+          const source = await findWikipediaSynopsisForTitle(title)
+          if (source.found) {
+            const strongMatch = source.titleExact && source.yearVerified
+            const sourceFields = {
+              source_summary_en: source.summary,
+              source_page_title: source.pageTitle,
+              source_url: source.pageUrl,
+              source_provider: 'Wikipedia (CC BY-SA)',
+              source_retrieved_at: attemptedAt,
+              source_attempted_at: attemptedAt,
+              source_error: strongMatch
+                ? null
+                : 'lookup-v3: A likely article was found, but the title or release year needs an admin check before publishing.',
+            }
+
+            if (recordsById.has(title.id)) {
+              const { error: saveError } = await supabase
+                .from('title_dna')
+                .update(sourceFields)
+                .eq('title_id', title.id)
+              if (saveError) throw saveError
+            } else {
+              const { error: saveError } = await supabase
+                .from('title_dna')
+                .insert({
+                  title_id: title.id,
+                  ...sourceFields,
+                  status: strongMatch ? 'approved' : 'draft',
+                })
+              if (saveError) throw saveError
+            }
+
+            imported += 1
+            if (strongMatch) autoApproved += 1
+            else needsReview += 1
+          } else {
+            const failureFields = {
+              source_attempted_at: attemptedAt,
+              source_error: 'lookup-v3: ' + source.reason,
+            }
+            if (recordsById.has(title.id)) {
+              const { error: saveError } = await supabase
+                .from('title_dna')
+                .update(failureFields)
+                .eq('title_id', title.id)
+              if (saveError) throw saveError
+            } else {
+              const { error: saveError } = await supabase
+                .from('title_dna')
+                .insert({ title_id: title.id, ...failureFields })
+              if (saveError) throw saveError
+            }
+            notFound += 1
+          }
+          checked += 1
+        } catch (reason) {
+          const message = reason instanceof Error ? reason.message : 'The Wikipedia lookup failed.'
+          failures.push(title.title + ': ' + message)
+          if (/rate-limit|HTTP 429|HTTP 503/i.test(message)) break
         }
-        if (typeof data?.error === 'string') throw new Error(data.error)
-        checked += Number(data?.checked ?? 0)
-        imported += Number(data?.imported ?? 0)
-        autoApproved += Number(data?.autoApproved ?? 0)
-        needsReview += Number(data?.needsReview ?? 0)
-        notFound += Number(data?.notFound ?? 0)
-        remaining = Number(data?.remaining ?? 0)
+
+        remaining = Math.max(0, candidates.length - checked)
         setImportRemaining(remaining)
-        setNotice('Checked ' + checked + ' titles so far. Imported ' + imported + ' source summaries; ' + remaining + ' titles remain.')
-        if (Array.isArray(data?.failures) && data.failures.length) {
-          setError(data.failures.map((entry: { title: string; error: string }) => entry.title + ': ' + entry.error).join(' · '))
-          break
-        }
-        if (remaining === 0 || Number(data?.checked ?? 0) === 0) break
-        if (batch < 9) await new Promise((resolve) => setTimeout(resolve, 2200))
+        setNotice('Checked ' + checked + ' titles. Imported ' + imported + ' source summaries; ' + remaining + ' remain.')
+        // Keep the public source request rate modest and predictable.
+        await new Promise((resolve) => setTimeout(resolve, 900))
       }
+
       setNotice(
-        'Wikipedia import checked ' + checked + ' titles: ' + imported + ' summaries imported, '
-        + autoApproved + ' automatically approved, ' + needsReview + ' awaiting year review, '
-        + notFound + ' titles had no reliable Wikipedia match. ' + remaining + ' titles remain.'
+        'Wikipedia import checked ' + checked + ' titles: ' + imported + ' source summaries imported, '
+        + autoApproved + ' automatically approved, ' + needsReview + ' awaiting review, '
+        + notFound + ' without a reliable article. ' + remaining + ' remain.'
       )
+      if (failures.length) setError(failures.join(' · '))
       await loadData()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'The Wikipedia import could not be completed.')
@@ -207,7 +268,7 @@ export default function ExperienceDnaAdmin() {
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">Experience · Movie DNA</p>
             <h2 className="mt-2 font-serif text-2xl text-[var(--text)]">DNA library</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">Import matching title summaries from Wikipedia into Glacier automatically, then curate any details you want to add. No external AI service is used; imported sources are linked and only high-confidence title/year matches are published automatically.</p>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">Import summaries directly from Wikipedia into Glacier. This runs in the admin page through the public Wikipedia API and your existing admin database permissions; no separate Edge Function deployment or paid AI service is needed. Strong title/year matches are approved automatically and uncertain ones stay private for review.</p>
           </div>
           <div className="flex flex-col gap-2 sm:items-end">
             <button type="button" disabled={working || loading || titles.length === 0} onClick={() => void importFromWikipedia()} className="admin-primary shrink-0">
@@ -234,7 +295,7 @@ export default function ExperienceDnaAdmin() {
           </div>
         </div>
 
-        {importRemaining !== null && <p className="mt-4 text-xs text-[var(--muted)]">{importRemaining} catalogue titles remain without a Wikipedia source attempt or match.</p>}
+        {importRemaining !== null && <p className="mt-4 text-xs text-[var(--muted)]">{importRemaining} catalogue titles remain to be checked in the current import pass.</p>}
         {notice && <p role="status" className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-sm text-[var(--muted)]">{notice}</p>}
         {error && <p role="alert" className="mt-4 rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-6 text-[var(--muted)]">{error}</p>}
       </div>
