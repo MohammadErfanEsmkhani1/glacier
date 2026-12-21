@@ -317,20 +317,26 @@ function synopsisFromPage(
   if (page.pageprops?.disambiguation !== undefined || !page.extract || page.extract.length < 80) return null
 
   const isSeries = /series|television|tv|miniseries/.test(title.kind.toLowerCase())
-  const type = articleKind(page.title, page.extract, '')
-  if (!type || (isSeries ? type !== 'TV series' : type !== 'Movie')) return null
-
   const expected = normalizeTitle(title.title)
   const actual = normalizeTitle(page.title)
   const titleExact = actual === expected
     || redirectedFrom.some((candidate) => normalizeTitle(candidate) === expected)
   const relevance = titleScore(title.title, page.title)
-  if (relevance < 0.55) return null
+  if (!titleExact && relevance < 0.55) return null
 
-  // A missing catalogue year is not a mismatch. When the catalogue has a
-  // year, require that year to appear in the article lead or page title.
+  // Exact catalogue-title/redirect matches are authoritative enough to retain
+  // even when Wikipedia's lead omits the words 'film' or 'series'.
+  const detectedType = articleKind(page.title, page.extract, '')
+  const type = detectedType ?? (titleExact ? (isSeries ? 'TV series' : 'Movie') : null)
+  if (!type || (isSeries ? type !== 'TV series' : type !== 'Movie')) return null
+
+  // Check for the catalogue year anywhere in the lead rather than treating
+  // the first unrelated year in the extract as the release year.
+  const expectedYearPresent = title.release_year === null || new RegExp('\\\\b' + title.release_year + '\\\\b').test(
+    page.title + ' ' + page.extract.slice(0, 5000)
+  )
   const pageYear = releaseYear(page.title, page.extract)
-  const yearVerified = title.release_year === null || pageYear === title.release_year
+  const yearVerified = title.release_year === null || expectedYearPresent
 
   return {
     found: true,
