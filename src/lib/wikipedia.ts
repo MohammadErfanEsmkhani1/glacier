@@ -324,13 +324,29 @@ export async function findWikipediaSynopsisForTitle(title: WikipediaCatalogueTit
     failures.push(error instanceof Error ? error.message : 'The direct Wikipedia lookup failed.')
   }
 
-  try {
-    const searched = await searchPagesWithExtracts(endpoint, '"' + title.title.replace(/"/g, '') + '"', 20)
-    for (const page of searched) {
-      if (typeof page.pageid === 'number' && page.pageid > 0) pagesById.set(page.pageid, page)
+  const cleanTitle = title.title.replace(/"/g, '').trim()
+  const isSeries = /series|television|tv|miniseries/.test(title.kind.toLowerCase())
+  const searchVariants = [
+    '"' + cleanTitle + '"',
+    '"' + cleanTitle + '" ' + (isSeries ? 'television series' : 'film'),
+    cleanTitle + ' ' + (isSeries ? 'TV series' : 'movie'),
+    ...(title.release_year ? [cleanTitle + ' ' + title.release_year + ' ' + (isSeries ? 'series' : 'film')] : []),
+  ]
+  for (const query of searchVariants) {
+    try {
+      const searched = await searchPagesWithExtracts(endpoint, query, 20)
+      for (const page of searched) {
+        if (typeof page.pageid === 'number' && page.pageid > 0) {
+          const previous = pagesById.get(page.pageid)
+          if (!previous || (page.extract?.length ?? 0) > (previous.extract?.length ?? 0)) {
+            pagesById.set(page.pageid, page)
+          }
+        }
+      }
+    } catch (error) {
+      failures.push(error instanceof Error ? error.message : 'A Wikipedia search variant failed.')
     }
-  } catch (error) {
-    failures.push(error instanceof Error ? error.message : 'The Wikipedia search lookup failed.')
+    await new Promise((resolve) => setTimeout(resolve, 250))
   }
 
   const pages = [...pagesById.values()]
