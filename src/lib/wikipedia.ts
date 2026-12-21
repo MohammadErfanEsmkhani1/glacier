@@ -59,7 +59,7 @@ function tokensFor(value: string) {
 
 function normalizeTitle(value: string) {
   return normalizeText(value)
-    .replace(/\s*\((?:\d{4}\s+)?(?:film|movie|television film|tv film|tv series|television series)\)\s*$/i, '')
+    .replace(/\s*\((?=[^)]*\b(?:film|movie|tv series|television series|miniseries|series)\b)[^)]*\)\s*$/i, '')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
     .replace(/\s+/g, ' ')
