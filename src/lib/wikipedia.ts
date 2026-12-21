@@ -257,7 +257,7 @@ export async function searchWikipediaFromDescription(description: string): Promi
 
   const endpoint = apiFor(description)
   const queries = queryVariants(description)
-  const pagesById = new Map<number, ExtractPage>()
+  const pagesById = new Map<number, SearchPage>()
   const failures: string[] = []
 
   // Use MediaWiki's generator=search so each successful request returns
