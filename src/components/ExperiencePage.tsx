@@ -227,7 +227,7 @@ export default function ExperiencePage() {
             title: catalogueTitle?.title ?? article.pageTitle.replace(/\s*\(\d{4}\s+(?:film|movie)\)\s*$/i, ''),
             slug: catalogueTitle?.slug ?? '',
             kind: catalogueTitle?.kind ?? article.kind,
-            release_year: catalogueTitle?.release_year ?? article.releaseYear,
+            release_year: catalogueTitle?.year ?? article.releaseYear,
             genre: catalogueTitle?.genre ?? '',
             short_description: catalogueTitle?.short_description ?? article.summary,
             poster_url: catalogueTitle?.poster_url ?? null,
