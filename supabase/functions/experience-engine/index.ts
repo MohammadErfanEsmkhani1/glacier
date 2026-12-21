@@ -36,7 +36,7 @@ async function requireUser(url: string, anonKey: string, authorization: string) 
 
 function normalizeWikiTitle(value: string) {
   return value
-    .replace(/\s*\([^)]*\)\s*$/, "")
+    .replace(/\s*\((?:\d{4}\s+)?(?:film|movie|television film|tv film)\)\s*$/i, "")
     .normalize("NFKD")
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase()
@@ -44,6 +44,19 @@ function normalizeWikiTitle(value: string) {
     .replace(/[^a-z0-9]+/g, " ")
     .trim()
     .replace(/\s+/g, " ");
+}
+
+function titleSimilarity(catalogueTitle: string, pageTitle: string) {
+  const left = normalizeWikiTitle(catalogueTitle);
+  const right = normalizeWikiTitle(pageTitle);
+  if (!left || !right) return 0;
+  if (left === right) return 1;
+  if (right.startsWith(left + " ") || left.startsWith(right + " ")) return 0.9;
+  const leftTokens = new Set(left.split(" ").filter((token) => token.length > 1));
+  const rightTokens = new Set(right.split(" ").filter((token) => token.length > 1));
+  if (!leftTokens.size || !rightTokens.size) return 0;
+  const overlap = [...leftTokens].filter((token) => rightTokens.has(token)).length;
+  return overlap / new Set([...leftTokens, ...rightTokens]).size;
 }
 
 async function wikipediaRequest(url: URL) {
@@ -66,58 +79,91 @@ async function wikipediaRequest(url: URL) {
 }
 
 function wikipediaTypeMatches(kind: string, pageTitle: string, extract: string) {
-  const descriptor = pageTitle.match(/\(([^()]*)\)\s*$/)?.[1]?.toLowerCase() ?? ""
-  const isSeries = /series|television|tv|miniseries/.test(kind.toLowerCase())
+  const descriptor = pageTitle.match(/\(([^()]*)\)\s*$/)?.[1]?.toLowerCase() ?? "";
+  const isSeries = /series|television|tv|miniseries/.test(kind.toLowerCase());
   if (descriptor) {
-    return isSeries
+    const descriptorMatches = isSeries
       ? /series|television|tv|miniseries/.test(descriptor)
-      : /film|movie/.test(descriptor)
+      : /film|movie/.test(descriptor);
+    if (descriptorMatches) return true;
   }
-  const opening = extract.slice(0, 900).toLowerCase()
+  const opening = extract.slice(0, 1800).toLowerCase();
   return isSeries
     ? /television series|tv series|miniseries|web series/.test(opening)
-    : /\bfilm\b|\bmovie\b/.test(opening)
+    : /\bfilm\b|\bmovie\b|feature-length|feature film/.test(opening);
 }
 
 async function findWikipediaSynopsis(title: CatalogueTitle) {
   const normalizedTitle = normalizeWikiTitle(title.title);
   if (!normalizedTitle) return { found: false as const, reason: "The catalogue title is empty." };
 
-  const searchUrl = new URL("https://en.wikipedia.org/w/api.php");
-  searchUrl.search = new URLSearchParams({
+  const searchHits = new Map<number, { title: string; pageid: number }>();
+  const directUrl = new URL("https://en.wikipedia.org/w/api.php");
+  directUrl.search = new URLSearchParams({
     action: "query",
-    list: "search",
-    srsearch: 'intitle:"' + title.title.replace(/"/g, "") + '"',
-    srnamespace: "0",
-    srlimit: "8",
+    titles: title.title,
+    redirects: "1",
+    prop: "extracts",
+    exsentences: "10",
+    explaintext: "1",
+    exsectionformat: "plain",
     format: "json",
     formatversion: "2",
   }).toString();
 
-  const searchPayload = await wikipediaRequest(searchUrl);
-  const hits = Array.isArray(searchPayload?.query?.search) ? searchPayload.query.search : [];
-  const exactHits = hits.filter((hit: { title?: string }) =>
-    typeof hit.title === "string"
-    && normalizeWikiTitle(hit.title) === normalizedTitle
-  );
-
-  if (!exactHits.length) {
-    return { found: false as const, reason: "No exact Wikipedia article title was found." };
+  const directPayload = await wikipediaRequest(directUrl);
+  const directPages = Array.isArray(directPayload?.query?.pages) ? directPayload.query.pages : [];
+  for (const page of directPages) {
+    if (typeof page.pageid === "number" && typeof page.title === "string" && typeof page.extract === "string") {
+      searchHits.set(page.pageid, { title: page.title, pageid: page.pageid });
+    }
   }
 
-  const pageIds = exactHits
-    .map((hit: { pageid?: number }) => hit.pageid)
-    .filter((id: unknown): id is number => typeof id === "number");
-  if (!pageIds.length) {
-    return { found: false as const, reason: "Wikipedia did not return a readable article page." };
+  // Search titles rather than requiring Wikipedia's result title to be an
+  // exact string. This catches disambiguated article titles and alternate
+  // title forms such as "Title (2018 film)".
+  for (const searchType of ["title", "text"]) {
+    const searchUrl = new URL("https://en.wikipedia.org/w/api.php");
+    searchUrl.search = new URLSearchParams({
+      action: "query",
+      list: "search",
+      srsearch: title.title,
+      srwhat: searchType,
+      srnamespace: "0",
+      srlimit: "10",
+      format: "json",
+      formatversion: "2",
+    }).toString();
+    const searchPayload = await wikipediaRequest(searchUrl);
+    const hits = Array.isArray(searchPayload?.query?.search) ? searchPayload.query.search : [];
+    for (const hit of hits) {
+      if (typeof hit.pageid === "number" && typeof hit.title === "string") {
+        searchHits.set(hit.pageid, { title: hit.title, pageid: hit.pageid });
+      }
+    }
+  }
+
+  if (!searchHits.size) {
+    return { found: false as const, reason: "Wikipedia search returned no candidate articles." };
+  }
+
+  const candidateHits = [...searchHits.values()]
+    .map((hit) => ({ ...hit, titleScore: titleSimilarity(title.title, hit.title) }))
+    .filter((hit) => hit.titleScore >= 0.6)
+    .sort((a, b) => b.titleScore - a.titleScore)
+    .slice(0, 8);
+
+  if (!candidateHits.length) {
+    return { found: false as const, reason: "Wikipedia search found pages, but none had a sufficiently close title match." };
   }
 
   const extractUrl = new URL("https://en.wikipedia.org/w/api.php");
   extractUrl.search = new URLSearchParams({
     action: "query",
     prop: "extracts",
-    pageids: pageIds.join("|"),
-    exsentences: "10",
+    pageids: candidateHits.map((hit) => hit.pageid).join("|"),
+    redirects: "1",
+    exsentences: "12",
     explaintext: "1",
     exsectionformat: "plain",
     format: "json",
@@ -129,31 +175,36 @@ async function findWikipediaSynopsis(title: CatalogueTitle) {
   const candidates = pages
     .filter((page: { title?: string; extract?: string }) =>
       typeof page.title === "string"
-      && normalizeWikiTitle(page.title) === normalizedTitle
       && typeof page.extract === "string"
       && page.extract.trim().length >= 80
       && wikipediaTypeMatches(title.kind, page.title, page.extract)
     )
     .map((page: { title: string; extract: string; pageid: number }) => {
-      const prefix = page.extract.slice(0, 1200);
+      const titleScore = titleSimilarity(title.title, page.title);
+      const prefix = page.extract.slice(0, 3000);
       const yearPattern = title.release_year === null ? null : new RegExp("\\b" + title.release_year + "\\b");
       const yearVerified = yearPattern !== null
-        && (page.title.includes(String(title.release_year))
-          || yearPattern.test(prefix));
+        && (yearPattern.test(page.title) || yearPattern.test(prefix));
+      const exactTitle = normalizeWikiTitle(page.title) === normalizedTitle;
       return {
         pageTitle: page.title,
         pageId: page.pageid,
         extract: page.extract.trim().slice(0, 6000),
+        titleScore,
+        exactTitle,
         yearVerified,
       };
-    });
+    })
+    .filter((candidate: { titleScore: number }) => candidate.titleScore >= 0.6);
 
   if (!candidates.length) {
-    return { found: false as const, reason: "An exact article was found, but it did not provide a usable text extract." };
+    return { found: false as const, reason: "Wikipedia candidates did not pass the film/series and title checks." };
   }
 
-  candidates.sort((a: { yearVerified: boolean }, b: { yearVerified: boolean }) =>
-    Number(b.yearVerified) - Number(a.yearVerified)
+  candidates.sort((a: { exactTitle: boolean; yearVerified: boolean; titleScore: number }, b: { exactTitle: boolean; yearVerified: boolean; titleScore: number }) =>
+    Number(b.exactTitle) - Number(a.exactTitle)
+    || Number(b.yearVerified) - Number(a.yearVerified)
+    || b.titleScore - a.titleScore
   );
   const best = candidates[0];
   return {
@@ -162,6 +213,7 @@ async function findWikipediaSynopsis(title: CatalogueTitle) {
     summary: best.extract,
     pageUrl: "https://en.wikipedia.org/?curid=" + best.pageId,
     yearVerified: best.yearVerified,
+    exactTitle: best.exactTitle,
   };
 }
 
@@ -184,7 +236,7 @@ async function importWikipediaBatch(adminClient: ReturnType<typeof createClient>
   const ids = titles.map((title) => title.id);
   const { data: priorRows, error: priorError } = await adminClient
     .from("title_dna")
-    .select("title_id,source_url,source_attempted_at")
+    .select("title_id,source_url,source_attempted_at,source_error")
     .in("title_id", ids);
   if (priorError) throw priorError;
 
@@ -199,6 +251,9 @@ async function importWikipediaBatch(adminClient: ReturnType<typeof createClient>
     const prior = priorById.get(title.id);
     if (prior?.source_url) return false;
     if (!prior?.source_attempted_at) return true;
+    // One-time retry of records attempted by the older exact-title importer.
+    // Versioned errors prevent the same no-match titles from blocking every batch.
+    if (prior?.source_error && !prior.source_error.startsWith("lookup-v2:")) return true;
     return Date.parse(prior.source_attempted_at) < retryBefore;
   });
 
@@ -223,9 +278,11 @@ async function importWikipediaBatch(adminClient: ReturnType<typeof createClient>
           source_provider: "Wikipedia (CC BY-SA)",
           source_retrieved_at: importedAt,
           source_attempted_at: importedAt,
-          source_error: source.yearVerified ? null : "Exact title matched, but the catalogue release year could not be verified. Please review before publishing.",
+          source_error: source.exactTitle && source.yearVerified
+            ? null
+            : "lookup-v2: Candidate matched with title similarity " + (source.exactTitle ? "exact" : "approximate") + (source.yearVerified ? "; release year verified" : "; release year needs review") + ". Please review before publishing.",
         };
-        if (source.yearVerified) {
+        if (source.exactTitle && source.yearVerified) {
           payload.status = "approved";
           payload.reviewed_at = importedAt;
           payload.reviewed_by = null;
@@ -236,7 +293,7 @@ async function importWikipediaBatch(adminClient: ReturnType<typeof createClient>
         if (saveError) throw saveError;
         processed += 1;
         imported += 1;
-        if (source.yearVerified) autoApproved += 1;
+        if (source.exactTitle && source.yearVerified) autoApproved += 1;
         else needsReview += 1;
       } else {
         const { error: saveError } = await adminClient
@@ -244,7 +301,7 @@ async function importWikipediaBatch(adminClient: ReturnType<typeof createClient>
           .upsert({
             title_id: title.id,
             source_attempted_at: importedAt,
-            source_error: source.reason,
+            source_error: "lookup-v2: " + source.reason,
           }, { onConflict: "title_id" });
         if (saveError) throw saveError;
         processed += 1;
