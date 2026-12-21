@@ -160,26 +160,72 @@ async function fetchPageExtracts(endpoint: string, hits: SearchHit[], maxChars =
   return payload.query?.pages ?? []
 }
 
-function makeQueries(description: string) {
-  const tokens = tokensFor(description).slice(0, 10)
-  const queries = new Set<string>()
-  if (tokens.length >= 2) {
-    queries.add(tokens.slice(0, 6).join(' '))
-    queries.add(tokens.slice(0, 8).join(' OR '))
-  } else {
-    queries.add(description.trim())
+const GENERIC_CLUE_WORDS = new Set([
+  ...EN_STOP_WORDS,
+  'movie', 'movies', 'film', 'films', 'cinema', 'story', 'stories',
+  'about', 'something', 'someone', 'somewhere', 'kind', 'type',
+  'based', 'where', 'when', 'what', 'which', 'whose', 'there',
+])
+
+const CONCEPT_ALIASES: Record<string, string[]> = {
+  block: ['block', 'blocks', 'voxel', 'voxels', 'cube', 'cubes', 'cubic', 'minecraft'],
+  blocks: ['block', 'blocks', 'voxel', 'voxels', 'cube', 'cubes', 'cubic', 'minecraft'],
+  voxel: ['voxel', 'voxels', 'block', 'blocks', 'cube', 'cubes', 'minecraft'],
+  voxels: ['voxel', 'voxels', 'block', 'blocks', 'cube', 'cubes', 'minecraft'],
+  craft: ['craft', 'crafts', 'crafting', 'build', 'building', 'mining', 'minecraft'],
+  crafting: ['craft', 'crafts', 'crafting', 'build', 'building', 'mining', 'minecraft'],
+  build: ['build', 'building', 'craft', 'crafting', 'blocks', 'minecraft'],
+  building: ['build', 'building', 'craft', 'crafting', 'blocks', 'minecraft'],
+  minecraft: ['minecraft', 'blocks', 'block', 'crafting', 'craft', 'voxel'],
+  'video': ['video', 'game', 'videogame', 'adaptation'],
+  game: ['game', 'video', 'videogame', 'adaptation'],
+}
+
+function clueConcepts(description: string) {
+  const tokens = tokensFor(description).filter((token) => !GENERIC_CLUE_WORDS.has(token))
+  return tokens.map((token) => ({
+    token,
+    aliases: CONCEPT_ALIASES[token] ?? [token],
+  }))
+}
+
+export function expandDetectiveClues(description: string) {
+  const concepts = clueConcepts(description)
+  const expanded = new Set<string>()
+  for (const concept of concepts) {
+    for (const alias of concept.aliases) expanded.add(alias)
   }
-  return [...queries]
+  return [...expanded].slice(0, 28).join(' ')
+}
+
+function queryVariants(description: string) {
+  const concepts = clueConcepts(description)
+  const queries = new Set<string>()
+  const allTerms = [...new Set(concepts.flatMap((concept) => concept.aliases))]
+  if (allTerms.length) queries.add(allTerms.slice(0, 16).join(' OR '))
+  for (const concept of concepts.slice(0, 3)) {
+    if (concept.aliases.length > 1) {
+      queries.add(concept.aliases.slice(0, 9).join(' OR '))
+    } else {
+      queries.add(concept.token)
+    }
+  }
+  return [...queries].slice(0, 4)
+}
+
+function containsTerm(text: string, term: string) {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp('(?:^|[^\\p{L}\\p{N}])' + escaped + '(?:$|[^\\p{L}\\p{N}])', 'u').test(text)
 }
 
 export async function searchWikipediaFromDescription(description: string): Promise<WikipediaArticle[]> {
-  const queryTerms = tokensFor(description)
-  if (queryTerms.length < 2) {
-    throw new Error('Add at least two specific story or scene details so Wikipedia can search meaningfully.')
+  const concepts = clueConcepts(description)
+  if (!concepts.length) {
+    throw new Error('Add a specific scene, object, character, or story detail so Wikipedia can search meaningfully.')
   }
 
   const endpoint = apiFor(description)
-  const queries = makeQueries(description)
+  const queries = queryVariants(description)
   const searchResponses = await Promise.all(queries.map((srsearch) =>
     wikipediaApi<{ query?: { search?: SearchHit[] } }>(endpoint, {
       action: 'query',
@@ -187,8 +233,9 @@ export async function searchWikipediaFromDescription(description: string): Promi
       srsearch,
       srnamespace: '0',
       srwhat: 'text',
-      srlimit: '12',
+      srlimit: '20',
       srprop: 'snippet',
+      srsort: 'relevance',
     })
   ))
 
@@ -206,7 +253,7 @@ export async function searchWikipediaFromDescription(description: string): Promi
     }
   }
 
-  const hits = [...hitsById.values()].slice(0, 16)
+  const hits = [...hitsById.values()].slice(0, 40)
   if (!hits.length) return []
 
   const pages = await fetchPageExtracts(endpoint, hits)
@@ -219,12 +266,19 @@ export async function searchWikipediaFromDescription(description: string): Promi
     const kind = articleKind(page.title, extract, snippet)
     if (!kind) return []
 
-    const haystack = normalizeText(page.title + ' ' + snippet + ' ' + extract)
-    const matched = queryTerms.filter((term) => haystack.includes(term))
-    const minimumMatches = queryTerms.length < 4 ? 1 : 2
-    if (matched.length < minimumMatches) return []
+    const titleText = normalizeText(page.title)
+    const articleText = normalizeText(page.title + ' ' + snippet + ' ' + extract)
+    const matchedConcepts = concepts.filter((concept) =>
+      concept.aliases.some((alias) => containsTerm(articleText, normalizeText(alias)))
+    )
+    if (!matchedConcepts.length) return []
 
-    const score = Math.min(0.99, matched.length / Math.max(4, Math.min(queryTerms.length, 8)))
+    const titleHits = concepts.filter((concept) =>
+      concept.aliases.some((alias) => containsTerm(titleText, normalizeText(alias)))
+    ).length
+    const conceptCoverage = matchedConcepts.length / concepts.length
+    const score = Math.min(0.99, 0.48 + conceptCoverage * 0.38 + Math.min(titleHits, 2) * 0.06)
+
     return [{
       pageId: page.pageid,
       pageTitle: page.title,
