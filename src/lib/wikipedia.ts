@@ -334,21 +334,38 @@ export async function searchWikipediaFromDescription(description: string): Promi
 }
 export async function findWikipediaSynopsisForTitle(title: WikipediaCatalogueTitle) {
   const endpoint = 'https://en.wikipedia.org/w/api.php'
-  const direct = await wikipediaApi<{ query?: { pages?: SearchPage[] } }>(endpoint, {
-    action: 'query',
-    titles: title.title,
-    redirects: '1',
-    prop: 'info|extracts|pageprops',
-    inprop: 'url',
-    exintro: '1',
-    explaintext: '1',
-    exchars: '11000',
-    exsectionformat: 'plain',
-  })
-  const searched = await searchPagesWithExtracts(endpoint, '"' + title.title.replace(/"/g, '') + '"', 20)
-  const pages = [...new Map([...(direct.query?.pages ?? []), ...searched]
-    .filter((page) => typeof page.pageid === 'number' && page.pageid > 0)
-    .map((page) => [page.pageid, page])).values()]
+  const pagesById = new Map<number, SearchPage>()
+  const failures: string[] = []
+
+  try {
+    const direct = await wikipediaApi<{ query?: { pages?: SearchPage[] } }>(endpoint, {
+      action: 'query',
+      titles: title.title,
+      redirects: '1',
+      prop: 'info|extracts|pageprops',
+      inprop: 'url',
+      exintro: '1',
+      explaintext: '1',
+      exchars: '11000',
+      exsectionformat: 'plain',
+    })
+    for (const page of direct.query?.pages ?? []) {
+      if (typeof page.pageid === 'number' && page.pageid > 0) pagesById.set(page.pageid, page)
+    }
+  } catch (error) {
+    failures.push(error instanceof Error ? error.message : 'The direct Wikipedia lookup failed.')
+  }
+
+  try {
+    const searched = await searchPagesWithExtracts(endpoint, '"' + title.title.replace(/"/g, '') + '"', 20)
+    for (const page of searched) {
+      if (typeof page.pageid === 'number' && page.pageid > 0) pagesById.set(page.pageid, page)
+    }
+  } catch (error) {
+    failures.push(error instanceof Error ? error.message : 'The Wikipedia search lookup failed.')
+  }
+
+  const pages = [...pagesById.values()]
   const isSeries = /series|television|tv|miniseries/.test(title.kind.toLowerCase())
   const candidates = pages.flatMap((page) => {
     if (page.pageprops?.disambiguation !== undefined || !page.extract || page.extract.length < 80) return []
