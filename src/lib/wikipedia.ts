@@ -107,7 +107,10 @@ async function wikipediaApi<T>(endpoint: string, params: Record<string, string>)
 
   const response = await fetch(url.toString(), {
     method: 'GET',
-    headers: { Accept: 'application/json' },
+    headers: {
+      Accept: 'application/json',
+      'Api-User-Agent': 'GlacierMovieDetective/1.0 (https://glacier-beta-coral.vercel.app/)',
+    },
     credentials: 'omit',
     signal: AbortSignal.timeout(12000),
   })
