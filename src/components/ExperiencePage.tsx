@@ -203,16 +203,14 @@ export default function ExperiencePage() {
               ? response.data.error
               : response.error?.message ?? 'Glacier catalogue search failed.'
             const status = (response.error as { context?: { status?: number } } | null)?.context?.status
-            if (status === 429 || /429|daily|limit/i.test(message)) {
-              throw new Error(status === 429 ? "You've reached today's Detective search limit. Please try again tomorrow." : message)
-            }
-            libraryProblem = message
+            libraryProblem = status === 429
+              ? "Glacier's saved-catalogue search limit has been reached for today. Wikipedia search will still run."
+              : message
           } else {
             libraryMatches = (response.data?.matches ?? []) as DetectiveMatch[]
           }
         } catch (invokeProblem) {
           const message = invokeProblem instanceof Error ? invokeProblem.message : 'Glacier catalogue search failed.'
-          if (/429|daily|limit/i.test(message)) throw new Error(message)
           libraryProblem = message
         }
       }
@@ -339,7 +337,7 @@ export default function ExperiencePage() {
             {!signedIn ? (
               <div className="relative z-10 mt-8 rounded-2xl border border-[var(--line)] bg-[var(--page)]/60 p-5">
                 <h3 className="font-serif text-xl text-[var(--text)]">{translate('Your taste starts with you.')}</h3>
-                <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{translate('Sign in to connect your favorites and recently watched titles to a personal Movie DNA.')}</p>
+                <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{translate('Sign in to connect your favorites and recently watched titles to a personal Movie DNA. Movie Detective can still search public Wikipedia without signing in.')}</p>
                 <a href={localizePath('/login')} className="mt-5 inline-flex rounded-full bg-[var(--accent)] px-5 py-3 text-sm font-semibold text-[#101628]">{translate('Sign in')}</a>
               </div>
             ) : !dnaReady || !hasPersonalDNA ? (
@@ -407,7 +405,7 @@ export default function ExperiencePage() {
                   onChange={(event) => setDescription(event.target.value)}
                   maxLength={700}
                   rows={5}
-                  disabled={!signedIn || detecting}
+                  disabled={detecting}
                   placeholder={translate('I remember a quiet town where people slowly realize that their memories do not match…')}
                   className="glacier-focus w-full resize-y rounded-2xl border border-[var(--line)] bg-[var(--page)] p-4 text-sm leading-7 text-[var(--text)] outline-none placeholder:text-[var(--muted)] disabled:opacity-60"
                 />
@@ -419,13 +417,13 @@ export default function ExperiencePage() {
               <button
                 type="button"
                 onClick={() => void handleDetectiveSearch()}
-                disabled={!signedIn || detecting || description.trim().length < 8}
+                disabled={detecting || description.trim().length < 8}
                 className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628] transition hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {detecting ? translate('Searching Glacier and Wikipedia…') : translate('Investigate this memory')}
                 {detecting ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" /> : <span aria-hidden="true">⌕</span>}
               </button>
-              {!signedIn && <p className="mt-3 text-xs leading-5 text-[var(--muted)]">{translate('Sign in to use Movie Detective.')}</p>}
+              {!signedIn && <p className="mt-3 text-xs leading-5 text-[var(--muted)]">{translate('Live Wikipedia search is available without signing in. Sign in only to connect results to your personal Glacier account.')}</p>}
               {detectiveError && <p role="status" className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-3 text-xs leading-6 text-[var(--muted)]">{translate(detectiveError)}</p>}
             </div>
           </section>
