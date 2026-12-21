@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { findWikipediaSynopsisForTitle } from '../lib/wikipedia'
+import { findWikipediaSynopsisForTitle, searchWikipediaFromDescription } from '../lib/wikipedia'
 
 type TitleOption = { id: string; title: string; release_year: number | null; kind: string; genre: string | null }
 type DnaRecord = {
@@ -28,6 +28,22 @@ type DnaRecord = {
   reviewed_at: string | null
 }
 
+function normalizeAdminTitle(value: string) {
+  return value
+    .normalize('NFKD')
+    .replace(/\\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\\s+/g, ' ')
+}
+
+function cleanWikipediaTitle(value: string) {
+  return value
+    .replace(/\\s*\\((?:\\d{4}\\s+)?(?:film|movie|television film|tv film|tv series|television series|series)\\)\\s*$/i, '')
+    .trim()
+}
+
 type TagField = 'mood_tags' | 'theme_tags' | 'emotional_tags' | 'story_tags' | 'visual_tags' | 'setting_tags' | 'character_tags' | 'scene_clues_en' | 'scene_clues_fa'
 
 const profileFields: Array<{ key: TagField; label: string }> = [
@@ -52,7 +68,7 @@ export default function ExperienceDnaAdmin() {
   const [working, setWorking] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
-  const [importRemaining, setImportRemaining] = useState<number | null>(null)
+  const [importRemaining, setImportRemaining] = useState<number | null>(null)\n  const [discoveryQuery, setDiscoveryQuery] = useState('')
 
   const loadData = async () => {
     if (!supabase) {
@@ -271,6 +287,84 @@ export default function ExperienceDnaAdmin() {
     }
   }
 
+  const discoverFromWikipedia = async () => {
+    if (!supabase || working || discoveryQuery.trim().length < 3) return
+    setWorking(true)
+    setNotice('')
+    setError('')
+    let created = 0
+    let alreadyInCatalogue = 0
+    let profilesSaved = 0
+    const problems: string[] = []
+
+    try {
+      const articles = await searchWikipediaFromDescription(discoveryQuery.trim())
+      if (!articles.length) {
+        setNotice('Wikipedia returned no confident film or series candidates for that description. Try adding a distinctive subject, setting, or story detail.')
+        return
+      }
+
+      for (const article of articles) {
+        const titleName = cleanWikipediaTitle(article.pageTitle)
+        const normalized = normalizeAdminTitle(titleName)
+        if (!normalized) continue
+        const existing = titles.find((item) => normalizeAdminTitle(item.title) === normalized)
+        if (existing) {
+          alreadyInCatalogue += 1
+          continue
+        }
+
+        const slugBase = normalized.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'wikipedia-title'
+        const slug = slugBase + (article.releaseYear ? '-' + article.releaseYear : '') + '-wiki-' + article.pageId
+        const { data: insertedTitle, error: titleError } = await supabase
+          .from('titles')
+          .insert({
+            title: titleName,
+            kind: article.kind === 'TV series' ? 'series' : 'movie',
+            release_year: article.releaseYear,
+            genre: '',
+            description: article.summary,
+            short_description: article.summary,
+            full_description: article.summary,
+            slug,
+          })
+          .select('id')
+          .single()
+        if (titleError || !insertedTitle?.id) {
+          problems.push(titleName + ': ' + (titleError?.message ?? 'The catalogue record was not returned.'))
+          continue
+        }
+
+        const now = new Date().toISOString()
+        const { error: dnaError } = await supabase.from('title_dna').insert({
+          title_id: insertedTitle.id,
+          source_summary_en: article.summary,
+          source_page_title: article.pageTitle,
+          source_url: article.pageUrl,
+          source_provider: 'Wikipedia',
+          source_retrieved_at: now,
+          source_attempted_at: now,
+          source_error: 'wiki-discovery-v1: Added from a clue search. Verify the title, type, and year before approving its Movie DNA profile.',
+          status: 'draft',
+        })
+        if (dnaError) {
+          problems.push(titleName + ': catalogue title added, but its source record could not be saved (' + dnaError.message + ').')
+        } else {
+          profilesSaved += 1
+        }
+        created += 1
+      }
+
+      setNotice('Wikipedia discovery finished: ' + created + ' new catalogue titles added as private review drafts, ' + alreadyInCatalogue + ' already present, and ' + profilesSaved + ' source records saved.')
+      if (problems.length) setError(problems.join(' · '))
+      await loadData()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Wikipedia could not discover titles for that clue.')
+    } finally {
+      setWorking(false)
+    }
+  }
+
   const updateSummary = (key: 'identity_summary_en' | 'identity_summary_fa', value: string) => {
     setRecords((current) => current.map((record) => record.title_id === selectedId ? { ...record, [key]: value } : record))
   }
@@ -333,6 +427,23 @@ export default function ExperienceDnaAdmin() {
               {working ? 'Working…' : selectedRecord ? 'Profile already exists' : 'Create draft for selected title'}
             </button>
           </div>
+        </div>
+
+        <div className="mt-6 rounded-2xl border border-[var(--line)] bg-[var(--page)]/60 p-4">
+          <label className="admin-label block">Discover new titles from a clue
+            <input
+              value={discoveryQuery}
+              onChange={(event) => setDiscoveryQuery(event.target.value)}
+              maxLength={300}
+              placeholder="e.g. a movie about blocks and crafting"
+              disabled={working}
+              className="admin-field mt-2"
+            />
+          </label>
+          <p className="mt-2 text-xs leading-5 text-[var(--muted)]">Searches Wikipedia's full-text index and imports matching films or series as private catalogue and Movie DNA drafts. Existing catalogue titles are skipped; review new records before publishing.</p>
+          <button type="button" disabled={working || loading || discoveryQuery.trim().length < 3} onClick={() => void discoverFromWikipedia()} className="admin-secondary mt-3">
+            {working ? 'Searching Wikipedia…' : 'Discover and add titles'}
+          </button>
         </div>
 
         <div className="mt-6 grid grid-cols-3 gap-3">
