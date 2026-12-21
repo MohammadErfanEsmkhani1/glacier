@@ -61,20 +61,46 @@ export default function ExperienceDnaAdmin() {
       return
     }
 
-    const [titleResult, dnaResult] = await Promise.all([
-      supabase.from('titles').select('id,title,release_year,kind,genre').order('title', { ascending: true }),
-      supabase.from('title_dna').select(profileSelection),
-    ])
-
-    if (titleResult.error || dnaResult.error) {
-      setError('The Experience database is not ready. Apply the Movie DNA migration before using this panel. ' + (dnaResult.error?.message ?? titleResult.error?.message ?? ''))
-      setLoading(false)
-      return
+    // Supabase's REST API returns a bounded page by default. Page through
+    // both tables so large catalogues and their source-attempt records are not
+    // silently truncated at the first 1,000 rows.
+    const allTitles: TitleOption[] = []
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await supabase
+        .from('titles')
+        .select('id,title,release_year,kind,genre')
+        .order('title', { ascending: true })
+        .range(offset, offset + 999)
+      if (error) {
+        setError('The Experience catalogue could not be loaded. ' + error.message)
+        setLoading(false)
+        return
+      }
+      const page = (data ?? []) as TitleOption[]
+      allTitles.push(...page)
+      if (page.length < 1000) break
     }
 
-    setTitles((titleResult.data ?? []) as TitleOption[])
-    setRecords((dnaResult.data ?? []) as DnaRecord[])
-    setSelectedId((current) => current || dnaResult.data?.[0]?.title_id || titleResult.data?.[0]?.id || '')
+    const allRecords: DnaRecord[] = []
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await supabase
+        .from('title_dna')
+        .select(profileSelection)
+        .order('title_id', { ascending: true })
+        .range(offset, offset + 999)
+      if (error) {
+        setError('The Experience database is not ready. Apply the Movie DNA migration before using this panel. ' + error.message)
+        setLoading(false)
+        return
+      }
+      const page = (data ?? []) as DnaRecord[]
+      allRecords.push(...page)
+      if (page.length < 1000) break
+    }
+
+    setTitles(allTitles)
+    setRecords(allRecords)
+    setSelectedId((current) => current || allRecords[0]?.title_id || allTitles[0]?.id || '')
     setError('')
     setLoading(false)
   }
