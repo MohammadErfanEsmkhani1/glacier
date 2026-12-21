@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { findWikipediaSynopsisForTitle, searchWikipediaFromDescription } from '../lib/wikipedia'
+import { findWikipediaSynopsesForTitles, searchWikipediaFromDescription } from '../lib/wikipedia'
 
 type TitleOption = { id: string; title: string; release_year: number | null; kind: string; genre: string | null }
 type DnaRecord = {
@@ -70,6 +70,7 @@ export default function ExperienceDnaAdmin() {
   const [error, setError] = useState('')
   const [importRemaining, setImportRemaining] = useState<number | null>(null)
   const [discoveryQuery, setDiscoveryQuery] = useState('')
+  const automaticSyncStarted = useRef(false)
 
   const loadData = async () => {
     if (!supabase) {
@@ -131,23 +132,6 @@ export default function ExperienceDnaAdmin() {
   const draftCount = records.filter((record) => record.status === 'draft').length
   const approvedCount = records.filter((record) => record.status === 'approved').length
 
-  const createDraft = async () => {
-    if (!supabase || !selectedTitle || selectedRecord || working) return
-    setWorking(true)
-    setNotice('')
-    setError('')
-    try {
-      const { error: insertError } = await supabase.from('title_dna').insert({ title_id: selectedId })
-      if (insertError) throw insertError
-      setNotice('Created a private draft. Add accurate bilingual summaries, tags, and remembered-scene clues before approval.')
-      await loadData()
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'The Movie DNA draft could not be created.')
-    } finally {
-      setWorking(false)
-    }
-  }
-
   const importFromWikipedia = async () => {
     if (!supabase || working) return
     setWorking(true)
@@ -169,20 +153,35 @@ export default function ExperienceDnaAdmin() {
       // RLS, so it does not depend on a separately deployed Edge Function.
       const candidates = titles.filter((title) => {
         const prior = recordsById.get(title.id)
-        if (prior?.source_url) return false
+        // Only fully sourced approved profiles are complete. Uncertain matches
+        // and misses are deliberately eligible for a later automatic retry.
+        if (prior?.source_url && prior.status === 'approved' && !prior.source_error) return false
         if (!prior?.source_attempted_at) return true
         if (prior.source_error?.startsWith('lookup-retry:')) {
           return Date.parse(prior.source_attempted_at) < temporaryRetryAfter
         }
-        if (prior.source_error && !prior.source_error.startsWith('lookup-v3:')) return true
         return Date.parse(prior.source_attempted_at) < attemptedAgainAfter
       })
       const batch = candidates
+      const batchSize = 40
 
-      for (const title of batch) {
-        const attemptedAt = new Date().toISOString()
-        try {
-          const source = await findWikipediaSynopsisForTitle(title)
+      if (batch.length === 0) {
+        setImportRemaining(0)
+        setNotice('Automatic Wikipedia sync is up to date. No unresolved catalogue titles need a lookup.')
+      }
+
+      for (let offset = 0; offset < batch.length; offset += batchSize) {
+        const chunk = batch.slice(offset, offset + batchSize)
+        const sources = await findWikipediaSynopsesForTitles(chunk)
+        let stopForRateLimit = false
+
+        for (const title of chunk) {
+          const attemptedAt = new Date().toISOString()
+          try {
+            const source = sources.get(title.id) ?? {
+              found: false as const,
+              reason: 'Wikipedia did not return a result for this batch. It will be retried automatically.',
+            }
           if (source.found) {
             const strongMatch = source.titleExact && source.yearVerified
             const sourceFields = {
@@ -223,7 +222,9 @@ export default function ExperienceDnaAdmin() {
           } else {
             const failureFields = {
               source_attempted_at: attemptedAt,
-              source_error: 'lookup-v3: ' + source.reason,
+              source_error: (/rate-limit|temporarily rate-limiting|HTTP 429|HTTP 503/i.test(source.reason)
+                ? 'lookup-retry: '
+                : 'lookup-v3: ') + source.reason,
             }
             if (recordsById.has(title.id)) {
               const { error: saveError } = await supabase
@@ -238,6 +239,9 @@ export default function ExperienceDnaAdmin() {
               if (saveError) throw saveError
             }
             notFound += 1
+            if (/rate-limit|temporarily rate-limiting|HTTP 429|HTTP 503/i.test(source.reason)) {
+              stopForRateLimit = true
+            }
           }
           checked += 1
         } catch (reason) {
@@ -267,18 +271,27 @@ export default function ExperienceDnaAdmin() {
           checked += 1
           remaining = Math.max(0, candidates.length - checked)
           setImportRemaining(remaining)
-          if (temporarilyBlocked) break
+          if (temporarilyBlocked) {
+            stopForRateLimit = true
+            break
+          }
         }
 
-        remaining = Math.max(0, candidates.length - checked)
-        setImportRemaining(remaining)
-        setNotice('Automatically processed ' + checked + ' titles so far. Imported ' + imported + ' source summaries; ' + remaining + ' remain.')
-        // Keep the public source request rate modest and predictable.
-        await new Promise((resolve) => setTimeout(resolve, 1800))
+          remaining = Math.max(0, candidates.length - checked)
+          setImportRemaining(remaining)
+          setNotice('Automatically processed ' + checked + ' titles so far. Imported ' + imported + ' source summaries; ' + remaining + ' remain.')
+          if (stopForRateLimit) break
+        }
+
+        // Each batch is one bulk Wikimedia request for up to 40 titles; a short
+        // pause separates batches and keeps traffic predictable.
+        if (offset + batchSize < batch.length) {
+          await new Promise((resolve) => setTimeout(resolve, 350))
+        }
       }
 
       setNotice(
-        'Automatic Wikipedia import finished for ' + checked + ' titles: ' + imported + ' source summaries imported, '
+        'Automatic Wikipedia sync finished for ' + checked + ' titles: ' + imported + ' source summaries imported, '
         + autoApproved + ' automatically approved, ' + needsReview + ' awaiting review, '
         + notFound + ' without a reliable article. ' + remaining + ' remain.'
       )
@@ -290,6 +303,12 @@ export default function ExperienceDnaAdmin() {
       setWorking(false)
     }
   }
+
+  useEffect(() => {
+    if (loading || titles.length === 0 || automaticSyncStarted.current) return
+    automaticSyncStarted.current = true
+    void importFromWikipedia()
+  }, [loading, titles.length, importFromWikipedia])
 
   const discoverFromWikipedia = async () => {
     if (!supabase || working || discoveryQuery.trim().length < 3) return
@@ -320,6 +339,7 @@ export default function ExperienceDnaAdmin() {
           && (item.release_year === null || article.releaseYear === null || item.release_year === article.releaseYear)
         )
         const now = new Date().toISOString()
+        const autoApproved = article.relevance >= 0.8
         const sourceFields = {
           source_summary_en: article.summary,
           source_page_title: article.pageTitle,
@@ -327,8 +347,11 @@ export default function ExperienceDnaAdmin() {
           source_provider: 'Wikipedia (CC BY-SA)',
           source_retrieved_at: now,
           source_attempted_at: now,
-          source_error: 'wiki-discovery-v2: Discovered from a clue search. Verify the title, type, and year before approving its Movie DNA profile.',
-          status: 'draft' as const,
+          source_error: autoApproved
+            ? null
+            : 'wiki-discovery-v3: This result is relevant but not strong enough to publish automatically.',
+          status: autoApproved ? 'approved' as const : 'draft' as const,
+          reviewed_at: autoApproved ? now : null,
         }
 
         if (existing) {
@@ -336,13 +359,14 @@ export default function ExperienceDnaAdmin() {
           const existingRecord = recordsById.get(existing.id)
           // Recover an earlier partial import (catalogue row created but its
           // title_dna write failed) instead of silently skipping it forever.
-          if (!existingRecord?.source_url) {
+          if (!existingRecord?.source_url || (existingRecord.status !== 'approved' && autoApproved)) {
             const { error: saveError } = await supabase
               .from('title_dna')
               .upsert({
                 title_id: existing.id,
                 ...sourceFields,
-                status: existingRecord?.status ?? 'draft',
+                status: existingRecord?.status === 'approved' ? 'approved' : sourceFields.status,
+                reviewed_at: existingRecord?.status === 'approved' ? existingRecord.reviewed_at : sourceFields.reviewed_at,
               }, { onConflict: 'title_id' })
             if (saveError) {
               problems.push(titleName + ': found in the catalogue, but its Wikipedia source could not be synchronized (' + saveError.message + ').')
@@ -386,7 +410,7 @@ export default function ExperienceDnaAdmin() {
         created += 1
       }
 
-      setNotice('Wikipedia discovery finished: ' + created + ' new catalogue titles added as private review drafts, ' + alreadyInCatalogue + ' already present, and ' + profilesSaved + ' source records saved.')
+      setNotice('Wikipedia discovery finished: ' + created + ' new catalogue titles added, ' + alreadyInCatalogue + ' already present, ' + profilesSaved + ' source records saved. Strong matches were approved automatically; uncertain matches remain private.')
       if (problems.length) setError(problems.join(' · '))
       await loadData()
     } catch (reason) {
@@ -448,14 +472,11 @@ export default function ExperienceDnaAdmin() {
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">Experience · Movie DNA</p>
             <h2 className="mt-2 font-serif text-2xl text-[var(--text)]">DNA library</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">Import summaries directly from Wikipedia into Glacier. This runs in the admin page through the public Wikipedia API and your existing admin database permissions; no separate Edge Function deployment or paid AI service is needed. Strong title/year matches are approved automatically and uncertain ones stay private for review.</p>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">The library automatically synchronizes catalogue titles with Wikipedia when this page opens. It checks titles in bulk, resumes from saved results, retries misses, and publishes strong matches without per-title approval. No paid AI service or API key is used.</p>
           </div>
           <div className="flex flex-col gap-2 sm:items-end">
-            <button type="button" disabled={working || loading || titles.length === 0} onClick={() => void importFromWikipedia()} className="admin-primary shrink-0">
-              {working ? 'Importing catalogue…' : 'Import catalogue from Wikipedia'}
-            </button>
-            <button type="button" disabled={working || loading || !selectedTitle || Boolean(selectedRecord)} onClick={() => void createDraft()} className="admin-secondary shrink-0">
-              {working ? 'Working…' : selectedRecord ? 'Profile already exists' : 'Create draft for selected title'}
+            <button type="button" disabled={working || loading || titles.length === 0} onClick={() => void importFromWikipedia()} className="admin-secondary shrink-0">
+              {working ? 'Syncing catalogue…' : 'Run sync again'}
             </button>
           </div>
         </div>
@@ -471,7 +492,7 @@ export default function ExperienceDnaAdmin() {
               className="admin-field mt-2"
             />
           </label>
-          <p className="mt-2 text-xs leading-5 text-[var(--muted)]">Searches Wikipedia's full-text index and imports matching films or series as private catalogue and Movie DNA drafts. Existing catalogue titles are skipped; review new records before publishing.</p>
+          <p className="mt-2 text-xs leading-5 text-[var(--muted)]">Searches Wikipedia's full-text index, adds matching films or series to the catalogue, and automatically publishes high-confidence article matches. Less certain matches remain private rather than being presented as verified.</p>
           <button type="button" disabled={working || loading || discoveryQuery.trim().length < 3} onClick={() => void discoverFromWikipedia()} className="admin-secondary mt-3">
             {working ? 'Searching Wikipedia…' : 'Discover and add titles'}
           </button>
@@ -563,8 +584,7 @@ export default function ExperienceDnaAdmin() {
         ) : selectedTitle ? (
           <div className="mt-6 rounded-xl border border-dashed border-[var(--line)] p-6">
             <p className="font-serif text-lg text-[var(--text)]">{selectedTitle.title}</p>
-            <p className="mt-2 text-sm leading-6 text-[var(--muted)]">This title has no Movie DNA profile yet. Create a private draft, then add bilingual summaries, tags, and any remembered scenes that are explicitly supported by the catalogue information.</p>
-            <button type="button" disabled={working} onClick={() => void createDraft()} className="admin-primary mt-4">{working ? 'Creating…' : 'Create private draft'}</button>
+            <p className="mt-2 text-sm leading-6 text-[var(--muted)]">No reliable Wikipedia article has been matched yet. The automatic catalogue sync will retry this title on a later pass.</p>
           </div>
         ) : (
           <p className="mt-6 rounded-xl border border-dashed border-[var(--line)] p-6 text-sm leading-6 text-[var(--muted)]">Choose a title to create or review its Movie DNA profile.</p>
@@ -577,7 +597,7 @@ export default function ExperienceDnaAdmin() {
           <li>Apply <code>supabase/migrations/202612190001_experience_movie_dna.sql</code> in the Supabase SQL Editor.</li>
           <li>Keep the project on its existing Supabase Free plan. No OpenAI key, external AI account, or separate AI billing is used.</li>
           <li>The Detective now searches Wikipedia directly from the page, and the admin importer uses the public Wikipedia API from this panel. Neither Wikipedia path depends on a separate Edge Function deployment.</li>
-          <li>Use “Import catalogue from Wikipedia” to fill the library in batches; you do not need to create profiles one by one. Exact title/year matches become searchable automatically. Uncertain matches stay private for review.</li>
+          <li>Opening this admin page starts the catalogue sync automatically. Exact title/type matches with no conflicting known year are approved and searchable without creating or approving individual profiles.</li>
         </ol>
       </div>
     </section>
