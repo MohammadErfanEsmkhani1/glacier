@@ -201,16 +201,34 @@ export function expandDetectiveClues(description: string) {
 function queryVariants(description: string) {
   const concepts = clueConcepts(description)
   const queries = new Set<string>()
+  const groups = concepts.slice(0, 3).map((concept) => {
+    const aliases = [...new Set(concept.aliases.filter((alias) => alias !== 'minecraft'))]
+    return aliases.length > 1 ? '(' + aliases.slice(0, 7).join(' OR ') + ')' : aliases[0] ?? concept.token
+  })
+  if (groups.length >= 2) queries.add(groups.slice(0, 2).join(' AND ') + ' AND (film OR movie OR series)')
+  if (groups.length) queries.add(groups.join(' AND '))
   const allTerms = [...new Set(concepts.flatMap((concept) => concept.aliases))]
-  if (allTerms.length) queries.add(allTerms.slice(0, 16).join(' OR '))
-  for (const concept of concepts.slice(0, 3)) {
-    if (concept.aliases.length > 1) {
-      queries.add(concept.aliases.slice(0, 9).join(' OR '))
-    } else {
-      queries.add(concept.token)
-    }
-  }
+  if (allTerms.length) queries.add(allTerms.slice(0, 12).join(' OR '))
+  if (allTerms.includes('minecraft')) queries.add('Minecraft film OR Minecraft movie')
   return [...queries].slice(0, 4)
+}
+
+async function searchPagesWithExtracts(endpoint: string, query: string, limit = 20) {
+  const payload = await wikipediaApi<{ query?: { pages?: ExtractPage[] } }>(endpoint, {
+    action: 'query',
+    generator: 'search',
+    gsrsearch: query,
+    gsrnamespace: '0',
+    gsrlimit: String(limit),
+    gsrsort: 'relevance',
+    prop: 'info|extracts|pageprops',
+    inprop: 'url',
+    exintro: '1',
+    explaintext: '1',
+    exchars: '11000',
+    exsectionformat: 'plain',
+  })
+  return payload.query?.pages ?? []
 }
 
 function containsTerm(text: string, term: string) {
@@ -226,64 +244,62 @@ export async function searchWikipediaFromDescription(description: string): Promi
 
   const endpoint = apiFor(description)
   const queries = queryVariants(description)
-  const searchResponses = await Promise.all(queries.map((srsearch) =>
-    wikipediaApi<{ query?: { search?: SearchHit[] } }>(endpoint, {
-      action: 'query',
-      list: 'search',
-      srsearch,
-      srnamespace: '0',
-      srwhat: 'text',
-      srlimit: '20',
-      srprop: 'snippet',
-      srsort: 'relevance',
-    })
-  ))
+  const pagesById = new Map<number, ExtractPage>()
+  const failures: string[] = []
 
-  const hitsById = new Map<number, SearchHit>()
-  for (const response of searchResponses) {
-    for (const hit of response.query?.search ?? []) {
-      if (typeof hit.pageid === 'number' && typeof hit.title === 'string') {
-        const previous = hitsById.get(hit.pageid)
-        hitsById.set(hit.pageid, {
-          pageid: hit.pageid,
-          title: hit.title,
-          snippet: [previous?.snippet, hit.snippet].filter(Boolean).join(' '),
-        })
+  // Use MediaWiki's generator=search so each successful request returns
+  // candidate page metadata and its plain-text lead extract together.
+  // Run queries sequentially: Wikimedia asks API clients to avoid bursts,
+  // and a single failed variant must not discard successful results.
+  for (const query of queries) {
+    try {
+      const pages = await searchPagesWithExtracts(endpoint, query, 20)
+      for (const page of pages) {
+        if (typeof page.pageid === 'number' && page.pageid > 0) {
+          const previous = pagesById.get(page.pageid)
+          if (!previous || (page.extract?.length ?? 0) > (previous.extract?.length ?? 0)) {
+            pagesById.set(page.pageid, page)
+          }
+        }
       }
+    } catch (error) {
+      failures.push(error instanceof Error ? error.message : 'A Wikipedia search variant failed.')
     }
+    if (queries.length > 1) await new Promise((resolve) => setTimeout(resolve, 250))
   }
 
-  const hits = [...hitsById.values()].slice(0, 40)
-  if (!hits.length) return []
+  if (!pagesById.size && failures.length) throw new Error(failures[0])
+  if (!pagesById.size) return []
 
-  const pages = await fetchPageExtracts(endpoint, hits)
-  const results = pages.flatMap((page) => {
+  const results = [...pagesById.values()].flatMap((page) => {
     if (page.pageprops?.disambiguation !== undefined) return []
-    const hit = hitsById.get(page.pageid)
     const extract = page.extract?.trim() ?? ''
-    if (!hit || extract.length < 120) return []
-    const snippet = cleanSnippet(hit.snippet ?? '')
-    const kind = articleKind(page.title, extract, snippet)
+    if (extract.length < 120) return []
+    const kind = articleKind(page.title, extract, '')
     if (!kind) return []
 
     const titleText = normalizeText(page.title)
-    const articleText = normalizeText(page.title + ' ' + snippet + ' ' + extract)
-    const matchedConcepts = concepts.filter((concept) =>
-      concept.aliases.some((alias) => containsTerm(articleText, normalizeText(alias)))
-    )
+    const articleText = normalizeText(page.title + ' ' + extract)
+    const matchedConcepts = concepts.filter((concept) => {
+      const scoringAliases = concept.token === 'minecraft'
+        ? concept.aliases
+        : concept.aliases.filter((alias) => alias !== 'minecraft')
+      return scoringAliases.some((alias) => containsTerm(articleText, normalizeText(alias)))
+    })
     if (!matchedConcepts.length) return []
 
     const titleHits = concepts.filter((concept) =>
-      concept.aliases.some((alias) => containsTerm(titleText, normalizeText(alias)))
+      (concept.token === 'minecraft' ? concept.aliases : concept.aliases.filter((alias) => alias !== 'minecraft'))
+        .some((alias) => containsTerm(titleText, normalizeText(alias)))
     ).length
     const conceptCoverage = matchedConcepts.length / concepts.length
-    const score = Math.min(0.99, 0.48 + conceptCoverage * 0.38 + Math.min(titleHits, 2) * 0.06)
+    const score = Math.min(0.98, 0.42 + conceptCoverage * 0.42 + Math.min(titleHits, 2) * 0.07)
 
     return [{
       pageId: page.pageid,
       pageTitle: page.title,
       summary: extract.slice(0, 1500),
-      pageUrl: endpoint.replace('/w/api.php', '/?curid=') + page.pageid,
+      pageUrl: page.fullurl || endpoint.replace('/w/api.php', '/?curid=') + page.pageid,
       kind,
       releaseYear: releaseYear(page.title, extract),
       titleExact: false,
@@ -296,78 +312,64 @@ export async function searchWikipediaFromDescription(description: string): Promi
     .sort((a, b) => b.relevance - a.relevance)
     .slice(0, 8)
 }
-
 export async function findWikipediaSynopsisForTitle(title: WikipediaCatalogueTitle) {
   const endpoint = 'https://en.wikipedia.org/w/api.php'
-  const hitsById = new Map<number, SearchHit>()
+  const year = title.release_year ? String(title.release_year) : ''
+  const queries = [
+    '"' + title.title.replace(/"/g, '') + '"',
+    title.title + ' (film OR movie OR television series)',
+    title.title + (year ? ' ' + year : '') + ' film OR movie OR series',
+  ]
+  const pagesById = new Map<number, ExtractPage>()
+  const failures: string[] = []
 
-  const direct = await wikipediaApi<{ query?: { pages?: ExtractPage[] } }>(endpoint, {
-    action: 'query',
-    titles: title.title,
-    redirects: '1',
-    prop: 'extracts|pageprops',
-    exchars: '11000',
-    explaintext: '1',
-    exsectionformat: 'plain',
-  })
-  for (const page of direct.query?.pages ?? []) {
-    if (typeof page.pageid === 'number' && page.pageid > 0) {
-      hitsById.set(page.pageid, { pageid: page.pageid, title: page.title })
+  for (const query of queries) {
+    try {
+      const pages = await searchPagesWithExtracts(endpoint, query, 15)
+      for (const page of pages) {
+        if (typeof page.pageid === 'number' && page.pageid > 0) pagesById.set(page.pageid, page)
+      }
+    } catch (error) {
+      failures.push(error instanceof Error ? error.message : 'A Wikipedia title lookup failed.')
     }
+    await new Promise((resolve) => setTimeout(resolve, 250))
   }
 
-  const titleSearch = await wikipediaApi<{ query?: { search?: SearchHit[] } }>(endpoint, {
-    action: 'query',
-    list: 'search',
-    srsearch: title.title,
-    srnamespace: '0',
-    srwhat: 'title',
-    srlimit: '10',
-    srprop: 'snippet',
-  })
-  for (const hit of titleSearch.query?.search ?? []) hitsById.set(hit.pageid, hit)
+  if (!pagesById.size && failures.length) {
+    return { found: false as const, reason: failures[0] }
+  }
 
-  const textSearch = await wikipediaApi<{ query?: { search?: SearchHit[] } }>(endpoint, {
-    action: 'query',
-    list: 'search',
-    srsearch: title.title,
-    srnamespace: '0',
-    srwhat: 'text',
-    srlimit: '10',
-    srprop: 'snippet',
-  })
-  for (const hit of textSearch.query?.search ?? []) hitsById.set(hit.pageid, hit)
-
-  const hits = [...hitsById.values()]
-    .map((hit) => ({ ...hit, score: titleScore(title.title, hit.title) }))
-    .filter((hit) => hit.score >= 0.55)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 8)
-
-  const pages = await fetchPageExtracts(endpoint, hits, 11000)
   const isSeries = /series|television|tv|miniseries/.test(title.kind.toLowerCase())
-  const candidates = pages.flatMap((page) => {
+  const candidates = [...pagesById.values()].flatMap((page) => {
     if (page.pageprops?.disambiguation !== undefined || !page.extract || page.extract.length < 120) return []
     const type = articleKind(page.title, page.extract, '')
     if (!type || (isSeries ? type !== 'TV series' : type !== 'Movie')) return []
+    const score = titleScore(title.title, page.title)
     const exact = normalizeTitle(page.title) === normalizeTitle(title.title)
     const yearPattern = title.release_year === null ? null : new RegExp('\\b' + title.release_year + '\\b')
     const yearVerified = yearPattern !== null && (
       yearPattern.test(page.title) || yearPattern.test(page.extract.slice(0, 5000))
     )
+    const contextualTitleMatch = score >= 0.45 && (
+      normalizeText(page.extract.slice(0, 1200)).includes(normalizeText(title.title))
+      || exact
+    )
+    if (!exact && !contextualTitleMatch) return []
     return [{
       pageId: page.pageid,
       pageTitle: page.title,
       summary: page.extract.slice(0, 6000),
-      pageUrl: endpoint.replace('/w/api.php', '/?curid=') + page.pageid,
+      pageUrl: page.fullurl || endpoint.replace('/w/api.php', '/?curid=') + page.pageid,
       kind: type,
       releaseYear: releaseYear(page.title, page.extract),
       titleExact: exact,
       yearVerified,
-      relevance: titleScore(title.title, page.title),
+      relevance: score,
     }]
   }).sort((a, b) =>
     Number(b.titleExact && b.yearVerified) - Number(a.titleExact && a.yearVerified)
+    || Number(b.titleExact) - Number(a.titleExact)
+    || Number(b.yearVerified) - Number(a.yearVerified)
     || b.relevance - a.relevance
   )
 
