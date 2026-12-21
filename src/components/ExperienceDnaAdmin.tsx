@@ -31,16 +31,16 @@ type DnaRecord = {
 function normalizeAdminTitle(value: string) {
   return value
     .normalize('NFKD')
-    .replace(/\\p{Diacritic}/gu, '')
+    .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
-    .replace(/\\s+/g, ' ')
+    .replace(/\s+/g, ' ')
 }
 
 function cleanWikipediaTitle(value: string) {
   return value
-    .replace(/\\s*\\((?:\\d{4}\\s+)?(?:film|movie|television film|tv film|tv series|television series|series)\\)\\s*$/i, '')
+    .replace(/\s*\((?:\d{4}\s+)?(?:film|movie|television film|tv film|tv series|television series|series)\)\s*$/i, '')
     .trim()
 }
 
