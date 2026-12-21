@@ -192,6 +192,9 @@ export default function ExperienceDnaAdmin() {
         } catch (reason) {
           const message = reason instanceof Error ? reason.message : 'The Wikipedia lookup failed.'
           failures.push(title.title + ': ' + message)
+          checked += 1
+          remaining = Math.max(0, candidates.length - checked)
+          setImportRemaining(remaining)
           if (/rate-limit|HTTP 429|HTTP 503/i.test(message)) break
         }
 
@@ -379,7 +382,7 @@ export default function ExperienceDnaAdmin() {
         <ol className="mt-4 list-decimal space-y-2 pl-5 text-xs leading-6 text-[var(--muted)]">
           <li>Apply <code>supabase/migrations/202612190001_experience_movie_dna.sql</code> in the Supabase SQL Editor.</li>
           <li>Keep the project on its existing Supabase Free plan. No OpenAI key, external AI account, or separate AI billing is used.</li>
-          <li>The updated <code>experience-engine</code> Edge Function deploys through Glacier's existing GitHub workflow after this branch is pushed.</li>
+          <li>The Detective now searches Wikipedia directly from the page, and the admin importer uses the public Wikipedia API from this panel. Neither Wikipedia path depends on a separate Edge Function deployment.</li>
           <li>Use “Import catalogue from Wikipedia” to fill the library in batches; you do not need to create profiles one by one. Exact title/year matches become searchable automatically. Uncertain matches stay private for review.</li>
         </ol>
       </div>
