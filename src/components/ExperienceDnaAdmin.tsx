@@ -202,7 +202,7 @@ export default function ExperienceDnaAdmin() {
         setImportRemaining(remaining)
         setNotice('Checked ' + checked + ' titles. Imported ' + imported + ' source summaries; ' + remaining + ' remain.')
         // Keep the public source request rate modest and predictable.
-        await new Promise((resolve) => setTimeout(resolve, 900))
+        await new Promise((resolve) => setTimeout(resolve, 1800))
       }
 
       setNotice(
