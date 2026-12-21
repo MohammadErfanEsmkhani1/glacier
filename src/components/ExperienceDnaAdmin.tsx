@@ -177,7 +177,7 @@ export default function ExperienceDnaAdmin() {
         if (prior.source_error && !prior.source_error.startsWith('lookup-v3:')) return true
         return Date.parse(prior.source_attempted_at) < attemptedAgainAfter
       })
-      const batch = candidates.slice(0, 40)
+      const batch = candidates
 
       for (const title of batch) {
         const attemptedAt = new Date().toISOString()
@@ -195,6 +195,8 @@ export default function ExperienceDnaAdmin() {
               source_error: strongMatch
                 ? null
                 : 'lookup-v3: A likely article was found, but the title or release year needs an admin check before publishing.',
+              status: strongMatch ? 'approved' : (recordsById.get(title.id)?.status ?? 'draft'),
+              reviewed_at: strongMatch ? attemptedAt : (recordsById.get(title.id)?.reviewed_at ?? null),
             }
 
             if (recordsById.has(title.id)) {
@@ -210,6 +212,7 @@ export default function ExperienceDnaAdmin() {
                   title_id: title.id,
                   ...sourceFields,
                   status: strongMatch ? 'approved' : 'draft',
+                  reviewed_at: strongMatch ? attemptedAt : null,
                 })
               if (saveError) throw saveError
             }
@@ -269,13 +272,13 @@ export default function ExperienceDnaAdmin() {
 
         remaining = Math.max(0, candidates.length - checked)
         setImportRemaining(remaining)
-        setNotice('Checked ' + checked + ' titles. Imported ' + imported + ' source summaries; ' + remaining + ' remain.')
+        setNotice('Automatically processed ' + checked + ' titles so far. Imported ' + imported + ' source summaries; ' + remaining + ' remain.')
         // Keep the public source request rate modest and predictable.
         await new Promise((resolve) => setTimeout(resolve, 1800))
       }
 
       setNotice(
-        'Wikipedia import checked ' + checked + ' titles: ' + imported + ' source summaries imported, '
+        'Automatic Wikipedia import finished for ' + checked + ' titles: ' + imported + ' source summaries imported, '
         + autoApproved + ' automatically approved, ' + needsReview + ' awaiting review, '
         + notFound + ' without a reliable article. ' + remaining + ' remain.'
       )
