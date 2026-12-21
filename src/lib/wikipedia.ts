@@ -111,10 +111,10 @@ async function wikipediaApi<T>(endpoint: string, params: Record<string, string>)
 
 function articleKind(pageTitle: string, extract: string, snippet: string): 'Movie' | 'TV series' | null {
   const descriptor = pageTitle.match(/\(([^()]*)\)\s*$/)?.[1]?.toLowerCase() ?? ''
+  if (/tv series|television series|web series|miniseries/.test(descriptor)) return 'TV series'
   if (/film|movie/.test(descriptor)) return 'Movie'
-  if (/tv series|television series|series|miniseries/.test(descriptor)) return 'TV series'
 
-  const opening = normalizeText((extract + ' ' + snippet).slice(0, 5000))
+  const opening = normalizeText((extract + ' ' + snippet).slice(0, 900))
   const seriesPattern = /television series|tv series|web series|miniseries|مجموعه تلویزیونی|مجموعهٔ تلویزیونی|سریال/
   const filmPattern = /\bfilm\b|\bmovie\b|feature film|فیلم سینمایی|فیلمی|فیلم/
   const hasSeries = seriesPattern.test(opening)
