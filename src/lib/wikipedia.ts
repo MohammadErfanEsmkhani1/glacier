@@ -119,10 +119,10 @@ function articleKind(pageTitle: string, extract: string, snippet: string): 'Movi
   const filmPattern = /\bfilm\b|\bmovie\b|feature film|فیلم سینمایی|فیلمی|فیلم/
   const hasSeries = seriesPattern.test(opening)
   const hasFilm = filmPattern.test(opening)
-  if (hasSeries && !hasFilm) return 'TV series'
-  if (hasFilm && !hasSeries) return 'Movie'
-  if (hasFilm) return 'Movie'
+  // Prefer an explicit series declaration over incidental mentions of films
+  // in the article lead (common for spin-offs and adaptations).
   if (hasSeries) return 'TV series'
+  if (hasFilm) return 'Movie'
   return null
 }
 
@@ -329,12 +329,8 @@ function synopsisFromPage(
 
   // A missing catalogue year is not a mismatch. When the catalogue has a
   // year, require that year to appear in the article lead or page title.
-  const yearPattern = title.release_year === null
-    ? null
-    : new RegExp('\\b' + title.release_year + '\\b')
-  const yearVerified = title.release_year === null || Boolean(
-    yearPattern && (yearPattern.test(page.title) || yearPattern.test(page.extract.slice(0, 5000)))
-  )
+  const pageYear = releaseYear(page.title, page.extract)
+  const yearVerified = title.release_year === null || pageYear === title.release_year
 
   return {
     found: true,
