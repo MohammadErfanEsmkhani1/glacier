@@ -350,7 +350,6 @@ export async function findWikipediaSynopsisForTitle(title: WikipediaCatalogueTit
   }
 
   const pages = [...pagesById.values()]
-  const isSeries = /series|television|tv|miniseries/.test(title.kind.toLowerCase())
   const candidates = pages.flatMap((page) => {
     if (page.pageprops?.disambiguation !== undefined || !page.extract || page.extract.length < 80) return []
     const type = articleKind(page.title, page.extract, '')
