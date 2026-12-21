@@ -40,7 +40,7 @@ function normalizeAdminTitle(value: string) {
 
 function cleanWikipediaTitle(value: string) {
   return value
-    .replace(/\s*\((?:\d{4}\s+)?(?:film|movie|television film|tv film|tv series|television series|series)\)\s*$/i, '')
+    .replace(/\s*\((?=[^)]*\b(?:film|movie|tv series|television series|miniseries|series)\b)[^)]*\)\s*$/i, '')
     .trim()
 }
 
@@ -143,6 +143,7 @@ export default function ExperienceDnaAdmin() {
     let needsReview = 0
     let notFound = 0
     let remaining = 0
+    let pausedForRateLimit = false
     const failures: string[] = []
     const attemptedAgainAfter = Date.now() - 7 * 24 * 60 * 60 * 1000
     const temporaryRetryAfter = Date.now() - 15 * 60 * 1000
@@ -280,7 +281,10 @@ export default function ExperienceDnaAdmin() {
           remaining = Math.max(0, candidates.length - checked)
           setImportRemaining(remaining)
           setNotice('Automatically processed ' + checked + ' titles so far. Imported ' + imported + ' source summaries; ' + remaining + ' remain.')
-          if (stopForRateLimit) break
+          if (stopForRateLimit) {
+            pausedForRateLimit = true
+            break
+          }
         }
 
         // Each batch is one bulk Wikimedia request for up to 40 titles; a short
@@ -291,9 +295,11 @@ export default function ExperienceDnaAdmin() {
       }
 
       setNotice(
-        'Automatic Wikipedia sync finished for ' + checked + ' titles: ' + imported + ' source summaries imported, '
-        + autoApproved + ' automatically approved, ' + needsReview + ' awaiting review, '
-        + notFound + ' without a reliable article. ' + remaining + ' remain.'
+        pausedForRateLimit
+          ? 'Wikipedia temporarily limited requests. Progress is saved: ' + checked + ' titles checked, ' + imported + ' summaries imported, ' + remaining + ' remain. The unresolved titles will retry automatically on a later visit.'
+          : 'Automatic Wikipedia sync finished for ' + checked + ' titles: ' + imported + ' source summaries imported, '
+            + autoApproved + ' automatically approved, ' + needsReview + ' awaiting review, '
+            + notFound + ' without a reliable article. ' + remaining + ' remain.'
       )
       if (failures.length) setError(failures.join(' · '))
       await loadData()
