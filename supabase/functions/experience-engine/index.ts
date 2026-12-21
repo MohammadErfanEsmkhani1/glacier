@@ -225,10 +225,25 @@ async function importWikipediaBatch(adminClient: ReturnType<typeof createClient>
     .from("titles")
     .select("id,title,kind,release_year")
     .order("title", { ascending: true })
-    .limit(1000);
+    .range(0, 999);
   if (titleError) throw titleError;
 
+  // Fetch the complete catalogue in bounded pages; a single 1,000-row cap
+  // silently left larger catalogues permanently undiscovered.
   const titles = (titleRows ?? []) as CatalogueTitle[];
+  if (titles.length === 1000) {
+    for (let offset = 1000; ; offset += 1000) {
+      const { data: nextRows, error: nextError } = await adminClient
+        .from("titles")
+        .select("id,title,kind,release_year")
+        .order("title", { ascending: true })
+        .range(offset, offset + 999);
+      if (nextError) throw nextError;
+      const page = (nextRows ?? []) as CatalogueTitle[];
+      titles.push(...page);
+      if (page.length < 1000) break;
+    }
+  }
   if (!titles.length) {
     return { checked: 0, imported: 0, autoApproved: 0, needsReview: 0, notFound: 0, remaining: 0, failures: [] };
   }
@@ -244,6 +259,7 @@ async function importWikipediaBatch(adminClient: ReturnType<typeof createClient>
     title_id: string;
     source_url: string | null;
     source_attempted_at: string | null;
+    source_error: string | null;
   }) => [row.title_id, row]));
 
   const retryBefore = Date.now() - 30 * 24 * 60 * 60 * 1000;
