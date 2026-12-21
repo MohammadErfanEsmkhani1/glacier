@@ -1,4 +1,4 @@
-name: Deploy Glacier email verification
+name: Deploy Glacier email verification and Experience engine
 
 on:
   push:
