@@ -81,11 +81,10 @@ async function wikipediaRequest(url: URL) {
 function wikipediaTypeMatches(kind: string, pageTitle: string, extract: string) {
   const descriptor = pageTitle.match(/\(([^()]*)\)\s*$/)?.[1]?.toLowerCase() ?? "";
   const isSeries = /series|television|tv|miniseries/.test(kind.toLowerCase());
-  if (descriptor) {
-    const descriptorMatches = isSeries
+  if (descriptor && /film|movie|series|television|tv|miniseries/.test(descriptor)) {
+    return isSeries
       ? /series|television|tv|miniseries/.test(descriptor)
       : /film|movie/.test(descriptor);
-    if (descriptorMatches) return true;
   }
   const opening = extract.slice(0, 1800).toLowerCase();
   return isSeries
