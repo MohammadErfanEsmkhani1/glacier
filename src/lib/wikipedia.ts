@@ -299,14 +299,21 @@ export async function searchWikipediaFromDescription(description: string): Promi
         : concept.aliases.filter((alias) => alias !== 'minecraft')
       return scoringAliases.some((alias) => containsTerm(articleText, normalizeText(alias)))
     })
-    if (!matchedConcepts.length) return []
+    // Minecraft is a bridge concept in both the block and crafting alias
+    // groups. Count it once as a title-level signal, not twice as proof that
+    // both independent clues matched. This still lets the film page surface
+    // when its lead extract does not repeat every gameplay synonym.
+    const minecraftTitleHit = concepts.some((concept) => concept.aliases.includes('minecraft'))
+      && containsTerm(titleText, 'minecraft')
+    if (!matchedConcepts.length && !minecraftTitleHit) return []
 
     const titleHits = concepts.filter((concept) =>
       (concept.token === 'minecraft' ? concept.aliases : concept.aliases.filter((alias) => alias !== 'minecraft'))
         .some((alias) => containsTerm(titleText, normalizeText(alias)))
-    ).length
+    ).length + (minecraftTitleHit ? 1 : 0)
     const conceptCoverage = matchedConcepts.length / concepts.length
-    const score = Math.min(0.98, 0.42 + conceptCoverage * 0.42 + Math.min(titleHits, 2) * 0.07)
+    const bridgeBonus = minecraftTitleHit && matchedConcepts.length === 0 ? 0.12 : 0
+    const score = Math.min(0.98, 0.42 + conceptCoverage * 0.42 + Math.min(titleHits, 2) * 0.07 + bridgeBonus)
 
     return [{
       pageId: page.pageid,
