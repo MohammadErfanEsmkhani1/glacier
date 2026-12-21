@@ -59,10 +59,11 @@ function tokensFor(value: string) {
 
 function normalizeTitle(value: string) {
   return normalizeText(value)
-    .replace(/\s*\((?=[^)]*\b(?:film|movie|tv series|television series|miniseries|series)\b)[^)]*\)\s*$/i, '')
+    .replace(/\s*\((?=[^)]*(?:\b(?:film|movie|tv series|television series|miniseries|series)\b|\b(?:18|19|20|21)\d{2}\b))[^)]*\)\s*$/i, '')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
     .replace(/\s+/g, ' ')
+
 }
 
 function titleScore(expected: string, actual: string) {
