@@ -327,15 +327,13 @@ function synopsisFromPage(
   // Exact catalogue-title/redirect matches are authoritative enough to retain
   // even when Wikipedia's lead omits the words 'film' or 'series'.
   const detectedType = articleKind(page.title, page.extract, '')
-  const type = detectedType ?? (titleExact ? (isSeries ? 'TV series' : 'Movie') : null)
+  const type = titleExact ? (isSeries ? 'TV series' : 'Movie') : detectedType
   if (!type || (isSeries ? type !== 'TV series' : type !== 'Movie')) return null
 
-  // Check for the catalogue year anywhere in the lead rather than treating
-  // the first unrelated year in the extract as the release year.
-  const expectedYearPresent = title.release_year === null || new RegExp('\\\\b' + title.release_year + '\\\\b').test(
-    page.title + ' ' + page.extract.slice(0, 5000)
-  )
-  const pageYear = releaseYear(page.title, page.extract)
+  // A year anywhere in the lead is evidence; the first year mentioned is
+  // not necessarily the film's release year.
+  const expectedYearPresent = title.release_year === null ||
+    (page.title + ' ' + page.extract.slice(0, 5000)).includes(String(title.release_year))
   const yearVerified = title.release_year === null || expectedYearPresent
 
   return {
