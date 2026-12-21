@@ -198,16 +198,26 @@ export default function ExperiencePage() {
     try {
       let libraryMatches: DetectiveMatch[] = []
       let libraryProblem = ''
-      const { data, error } = await supabase.functions.invoke('experience-engine', {
-        body: { action: 'detect', description: description.trim() },
-      })
-
-      if (error || typeof data?.error === 'string') {
-        const message = typeof data?.error === 'string' ? data.error : error?.message ?? 'Glacier catalogue search failed.'
+      try {
+        const response = await supabase.functions.invoke('experience-engine', {
+          body: { action: 'detect', description: description.trim() },
+        })
+        if (response.error || typeof response.data?.error === 'string') {
+          const message = typeof response.data?.error === 'string'
+            ? response.data.error
+            : response.error?.message ?? 'Glacier catalogue search failed.'
+          const status = (response.error as { context?: { status?: number } } | null)?.context?.status
+          if (status === 429 || /429|daily|limit|sign in|authentication required/i.test(message)) {
+            throw new Error(status === 429 ? "You've reached today's Detective search limit. Please try again tomorrow." : message)
+          }
+          libraryProblem = message
+        } else {
+          libraryMatches = (response.data?.matches ?? []) as DetectiveMatch[]
+        }
+      } catch (invokeProblem) {
+        const message = invokeProblem instanceof Error ? invokeProblem.message : 'Glacier catalogue search failed.'
         if (/429|daily|limit|sign in|authentication required/i.test(message)) throw new Error(message)
         libraryProblem = message
-      } else {
-        libraryMatches = (data?.matches ?? []) as DetectiveMatch[]
       }
 
       // Live public Wikipedia search is deliberately performed by the page as
