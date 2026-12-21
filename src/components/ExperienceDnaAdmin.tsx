@@ -145,7 +145,7 @@ export default function ExperienceDnaAdmin() {
       setNotice(
         'Wikipedia import checked ' + checked + ' titles: ' + imported + ' summaries imported, '
         + autoApproved + ' automatically approved, ' + needsReview + ' awaiting year review, '
-        + notFound + ' exact articles not found. ' + remaining + ' titles remain.'
+        + notFound + ' titles had no reliable Wikipedia match. ' + remaining + ' titles remain.'
       )
       await loadData()
     } catch (reason) {
