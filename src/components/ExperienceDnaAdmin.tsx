@@ -437,10 +437,14 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
     let profilesSaved = 0
     const problems: string[] = []
 
+    appendDebug({ stage: 'admin.clue-discovery-start', message: 'Starting clue-based title discovery.', details: { clue: discoveryQuery.trim() } })
     try {
-      const articles = await searchWikipediaFromDescription(discoveryQuery.trim())
+      const articles = await searchWikipediaFromDescription(discoveryQuery.trim(), appendDebug)
       if (!articles.length) {
-        setNotice('Wikipedia returned no confident film or series candidates for that description. Try adding a distinctive subject, setting, or story detail.')
+        const message = 'Wikipedia returned no confident film or series candidates for that description. Review the diagnostic log for requests and rejected candidates.'
+        appendDebug({ stage: 'admin.clue-discovery-empty', level: 'warn', message, details: { clue: discoveryQuery.trim() } })
+        setNotice(message)
+        onFeedback?.({ variant: 'error', title: 'No confident Wikipedia candidates', message })
         return
       }
 
@@ -527,11 +531,17 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
         created += 1
       }
 
-      setNotice('Wikipedia discovery finished: ' + created + ' new catalogue titles added, ' + alreadyInCatalogue + ' already present, ' + profilesSaved + ' source records saved. Strong matches were approved automatically; uncertain matches remain private.')
+      const summary = 'Wikipedia discovery finished: ' + created + ' new catalogue titles added, ' + alreadyInCatalogue + ' already present, ' + profilesSaved + ' source records saved.'
+      appendDebug({ stage: 'admin.clue-discovery-complete', level: problems.length ? 'warn' : 'info', message: summary, details: { created, alreadyInCatalogue, profilesSaved, problems } })
+      setNotice(summary + ' Strong matches were approved automatically; uncertain matches remain private.')
       if (problems.length) setError(problems.join(' · '))
+      onFeedback?.({ variant: problems.length ? 'error' : 'success', title: problems.length ? 'Discovery finished with issues' : 'Wikipedia discovery completed', message: summary + (problems.length ? ' ' + problems.join(' · ') : '') })
       await loadData()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Wikipedia could not discover titles for that clue.')
+      const message = reason instanceof Error ? reason.message : 'Wikipedia could not discover titles for that clue.'
+      appendDebug({ stage: 'admin.clue-discovery-failed', level: 'error', message, details: { clue: discoveryQuery.trim() } })
+      setError(message)
+      onFeedback?.({ variant: 'error', title: 'Wikipedia discovery failed', message })
     } finally {
       setWorking(false)
     }
@@ -573,10 +583,15 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
         })
         .eq('title_id', selectedId)
       if (saveError) throw saveError
-      setNotice(approve ? 'DNA profile approved and published to Experience.' : 'DNA draft saved. It is still hidden from visitors.')
+      const message = approve ? 'DNA profile approved and published to Experience.' : 'DNA draft saved. It is still hidden from visitors.'
+      setNotice(message)
+      onFeedback?.({ variant: 'success', title: approve ? 'DNA profile published' : 'DNA draft saved', message })
       await loadData()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'The DNA profile could not be saved.')
+      const message = reason instanceof Error ? reason.message : 'The DNA profile could not be saved.'
+      appendDebug({ stage: 'supabase.review-save', level: 'error', message, details: { title: selectedTitle?.title } })
+      setError(message)
+      onFeedback?.({ variant: 'error', title: 'Could not save DNA profile', message })
     } finally {
       setWorking(false)
     }
@@ -592,7 +607,7 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
             <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">The library automatically synchronizes catalogue titles with Wikipedia when this page opens. It checks titles in bulk, resumes from saved results, retries misses, and publishes strong matches without per-title approval. No paid AI service or API key is used.</p>
           </div>
           <div className="flex flex-col gap-2 sm:items-end">
-            <button type="button" disabled={working || loading || titles.length === 0} onClick={() => void importFromWikipedia()} className="admin-secondary shrink-0">
+            <button type="button" disabled={working || loading || titles.length === 0} onClick={() => void importFromWikipedia(true)} className="admin-secondary shrink-0">
               {working ? 'Syncing catalogue…' : 'Run sync again'}
             </button>
           </div>
@@ -651,6 +666,14 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
             </select>
           </label>
         </div>
+        {selectedTitle && (
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button type="button" disabled={working || debugRunning} onClick={() => void debugSelectedLookup()} className="admin-secondary">
+              {debugRunning ? 'Running title diagnostic…' : 'Debug selected title'}
+            </button>
+            <span className="text-xs text-[var(--muted)]">Runs an independent exact-title Wikipedia lookup and logs every request and rejected candidate.</span>
+          </div>
+        )}
 
         {loading ? (
           <p className="mt-6 text-sm text-[var(--muted)]">Loading the DNA library…</p>
@@ -706,6 +729,30 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
         ) : (
           <p className="mt-6 rounded-xl border border-dashed border-[var(--line)] p-6 text-sm leading-6 text-[var(--muted)]">Choose a title to create or review its Movie DNA profile.</p>
         )}
+      </div>
+
+      <div className="admin-panel">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-serif text-xl text-[var(--text)]">Connection & lookup diagnostics</h2>
+            <p className="mt-1 text-xs leading-5 text-[var(--muted)]">Live browser diagnostics for Supabase connectivity, Wikimedia HTTP responses, returned pages, candidate rejection reasons, and database writes. The same events appear in the browser console with the prefix <code>[Glacier Experience]</code>.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={!debugLogs.length} onClick={() => void copyDebugLog()} className="admin-secondary">Copy debug log</button>
+            <button type="button" disabled={!debugLogs.length} onClick={() => setDebugLogs([])} className="admin-secondary">Clear log</button>
+          </div>
+        </div>
+        {debugLookupResult && <p role="status" className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-3 text-xs leading-6 text-[var(--muted)]">{debugLookupResult}</p>}
+        <div className="mt-4 max-h-[28rem] space-y-2 overflow-auto rounded-xl border border-[var(--line)] bg-[var(--page)]/70 p-3 font-mono text-[10px] leading-5">
+          {debugLogs.length ? debugLogs.slice(-60).reverse().map((entry, index) => (
+            <details key={entry.at + '-' + index} className="border-b border-[var(--line)]/70 pb-2 last:border-0">
+              <summary className={entry.level === 'error' ? 'cursor-pointer text-red-400' : entry.level === 'warn' ? 'cursor-pointer text-amber-400' : 'cursor-pointer text-[var(--text)]'}>
+                {new Date(entry.at).toLocaleTimeString()} · {entry.stage} · {entry.message}
+              </summary>
+              {entry.details && <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words text-[var(--muted)]">{JSON.stringify(entry.details, null, 2)}</pre>}
+            </details>
+          )) : <p className="text-[var(--muted)]">No debug events yet. Loading the panel or running a title diagnostic will populate this log.</p>}
+        </div>
       </div>
 
       <div className="admin-panel">
