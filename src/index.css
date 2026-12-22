@@ -66,6 +66,125 @@
 .admin-secondary:hover { border-color:var(--accent); }
 .admin-danger { border:1px solid rgba(241,143,128,.35); border-radius:999px; padding:.5rem .85rem; color:#e17c70; font-size:.75rem; transition:.2s; }
 .admin-danger:hover { background:rgba(241,143,128,.1); }
+
+/* Shared admin confirmation, status, and feedback popups. */
+.admin-feedback-backdrop {
+  position:fixed;
+  inset:0;
+  z-index:200;
+  display:grid;
+  place-items:center;
+  padding:1.25rem;
+  background:rgba(5,10,20,.72);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+}
+.admin-saving-card,.admin-dialog-card {
+  width:min(100%,30rem);
+  border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line));
+  border-radius:1.5rem;
+  background:var(--surface);
+  color:var(--text);
+  box-shadow:0 28px 90px rgba(0,0,0,.36);
+}
+.admin-saving-card {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:2.1rem 1.6rem;
+}
+.admin-saving-spinner {
+  display:block;
+  width:2.2rem;
+  height:2.2rem;
+  border:3px solid color-mix(in srgb,var(--accent) 22%,transparent);
+  border-top-color:var(--accent);
+  border-radius:50%;
+  animation:admin-feedback-spin .8s linear infinite;
+}
+.admin-saving-title {
+  margin-top:1.1rem;
+  font-size:.95rem;
+  font-weight:700;
+  color:var(--text);
+}
+.admin-saving-caption {
+  margin-top:.3rem;
+  font-size:.75rem;
+  color:var(--muted);
+}
+.admin-dialog-card {
+  padding:2rem;
+  text-align:center;
+  animation:admin-feedback-enter .2s ease-out both;
+}
+.admin-dialog-icon {
+  display:grid;
+  width:4.2rem;
+  height:4.2rem;
+  margin:0 auto 1.25rem;
+  place-items:center;
+  border:1px solid var(--line);
+  border-radius:1.4rem;
+  background:var(--page);
+}
+.admin-dialog-icon svg {
+  width:2.5rem;
+  height:2.5rem;
+  stroke:currentColor;
+  stroke-width:2.5;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.admin-dialog-icon--success { color:#62c89a; border-color:rgba(98,200,154,.35); background:rgba(98,200,154,.08); }
+.admin-dialog-icon--error { color:#e58a80; border-color:rgba(229,138,128,.35); background:rgba(229,138,128,.08); }
+.admin-dialog-icon--confirm-delete { color:#e5ad68; border-color:rgba(229,173,104,.35); background:rgba(229,173,104,.08); }
+.admin-dialog-title {
+  margin:0;
+  color:var(--text);
+  font-family:Georgia,serif;
+  font-size:clamp(1.35rem,4vw,1.7rem);
+  line-height:1.25;
+}
+.admin-dialog-message {
+  max-width:25rem;
+  margin:1rem auto 0;
+  color:var(--muted);
+  font-size:.86rem;
+  line-height:1.8;
+  overflow-wrap:anywhere;
+}
+.admin-dialog-actions {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:.7rem;
+  margin-top:1.7rem;
+}
+.admin-dialog-button {
+  min-width:7rem;
+  min-height:2.8rem;
+  border:1px solid var(--line);
+  border-radius:999px;
+  padding:.7rem 1.3rem;
+  font-size:.8rem;
+  font-weight:700;
+  transition:transform .18s ease,filter .18s ease,border-color .18s ease;
+}
+.admin-dialog-button:hover { transform:translateY(-1px); filter:brightness(1.08); }
+.admin-dialog-button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+.admin-dialog-button--primary { border-color:var(--accent); background:var(--accent); color:#101628; }
+.admin-dialog-button--secondary { background:var(--page); color:var(--text); }
+.admin-dialog-button--danger { border-color:#c96c65; background:#b95751; color:white; }
+@keyframes admin-feedback-spin { to { transform:rotate(360deg); } }
+@keyframes admin-feedback-enter {
+  from { opacity:0; transform:translateY(8px) scale(.985); }
+  to { opacity:1; transform:translateY(0) scale(1); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .admin-saving-spinner,.admin-dialog-card { animation:none; }
+  .admin-dialog-button { transition:none; }
+}
 .palette-card { border:1px solid var(--line); border-radius:1rem; padding:1.15rem; text-align:left; transition:.2s; }
 .palette-card:hover,.palette-card.is-selected { border-color:var(--accent); }
 .palette-card.is-selected { box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%,transparent); }
