@@ -710,7 +710,7 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
             && existingRecord.source_page_title?.trim()
             && existingRecord.source_url === sourceFields.source_url
           )
-          if (!sourceAlreadyAttached || (existingRecord.status !== 'approved' && autoApproved)) {
+          if (!sourceAlreadyAttached || (existingRecord?.status !== 'approved' && autoApproved)) {
             const { error: saveError } = await supabase
               .from('title_dna')
               .upsert({
