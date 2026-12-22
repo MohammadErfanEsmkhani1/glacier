@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { findWikipediaSynopsesForTitles, searchWikipediaFromDescription } from '../lib/wikipedia'
+import { findWikipediaSynopsisForTitle, findWikipediaSynopsesForTitles, searchWikipediaFromDescription, type WikipediaDebugEvent } from '../lib/wikipedia'
+import type { AdminDialogContent } from './AdminActionDialog'
 
 type TitleOption = { id: string; title: string; release_year: number | null; kind: string; genre: string | null }
+type AdminDebugLog = WikipediaDebugEvent & { at: string }
+type ExperienceDnaAdminProps = { onFeedback?: (dialog: AdminDialogContent) => void }
 type DnaRecord = {
   title_id: string
   identity_summary_en: string
@@ -60,7 +63,7 @@ const profileFields: Array<{ key: TagField; label: string }> = [
 
 const profileSelection = 'title_id,identity_summary_en,identity_summary_fa,mood_tags,theme_tags,emotional_tags,story_tags,visual_tags,setting_tags,character_tags,scene_clues_en,scene_clues_fa,source_summary_en,source_page_title,source_url,source_provider,source_retrieved_at,source_attempted_at,source_error,status,generated_at,reviewed_at'
 
-export default function ExperienceDnaAdmin() {
+export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminProps) {
   const [titles, setTitles] = useState<TitleOption[]>([])
   const [records, setRecords] = useState<DnaRecord[]>([])
   const [selectedId, setSelectedId] = useState('')
@@ -70,7 +73,19 @@ export default function ExperienceDnaAdmin() {
   const [error, setError] = useState('')
   const [importRemaining, setImportRemaining] = useState<number | null>(null)
   const [discoveryQuery, setDiscoveryQuery] = useState('')
+  const [debugLogs, setDebugLogs] = useState<AdminDebugLog[]>([])
+  const [debugRunning, setDebugRunning] = useState(false)
+  const [debugLookupResult, setDebugLookupResult] = useState('')
   const automaticSyncStarted = useRef(false)
+
+  const appendDebug = useCallback((event: WikipediaDebugEvent) => {
+    const entry: AdminDebugLog = { ...event, at: new Date().toISOString() }
+    setDebugLogs((current) => [...current, entry].slice(-160))
+    const prefix = '[Glacier Experience]'
+    if (event.level === 'error') console.error(prefix, event.stage, event.message, event.details ?? {})
+    else if (event.level === 'warn') console.warn(prefix, event.stage, event.message, event.details ?? {})
+    else console.debug(prefix, event.stage, event.message, event.details ?? {})
+  }, [])
 
   const loadData = async () => {
     if (!supabase) {
