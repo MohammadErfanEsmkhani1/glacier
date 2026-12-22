@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { findWikipediaSynopsisForTitle, findWikipediaSynopsesForTitles, searchWikipediaFromDescription, type WikipediaArticle, type WikipediaDebugEvent } from '../lib/wikipedia'
+import { findWikipediaSynopsisForTitle, searchWikipediaFromDescription, type WikipediaArticle, type WikipediaDebugEvent } from '../lib/wikipedia'
 import type { AdminDialogContent } from './AdminActionDialog'
 
 type TitleOption = { id: string; title: string; release_year: number | null; kind: string; genre: string | null }
@@ -328,6 +328,77 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
   }
 
 
+  const syncOneCatalogueTitle = async (title: TitleOption) => {
+    if (!supabase) throw new Error('Supabase is not configured.')
+
+    const source = await findWikipediaSynopsisForTitle(title, appendDebug)
+    const attemptedAt = new Date().toISOString()
+
+    if (source.found) {
+      // Keep this write identical for selected-title sync and catalogue sync.
+      const strongMatch = source.titleExact && source.yearVerified
+      const sourceFields = {
+        source_summary_en: source.summary,
+        source_page_title: source.pageTitle,
+        source_url: source.pageUrl,
+        source_provider: 'Wikipedia (CC BY-SA)',
+        source_retrieved_at: attemptedAt,
+        source_attempted_at: attemptedAt,
+        source_error: strongMatch ? null : 'lookup-manual-review: The article was found, but the title or release year needs an admin check before publishing.',
+        status: strongMatch ? 'approved' as const : 'draft' as const,
+        reviewed_at: strongMatch ? attemptedAt : null,
+      }
+
+      const { error: saveError } = await supabase
+        .from('title_dna')
+        .upsert({ title_id: title.id, ...sourceFields }, { onConflict: 'title_id' })
+
+      if (saveError) {
+        appendDebug({
+          stage: 'supabase.title-sync-write',
+          level: 'error',
+          message: 'Wikipedia returned an article, but Supabase rejected the source save.',
+          details: { title: title.title, titleId: title.id, code: saveError.code, message: saveError.message, details: saveError.details, hint: saveError.hint },
+        })
+        throw saveError
+      }
+
+      appendDebug({
+        stage: 'supabase.title-sync-write',
+        level: 'info',
+        message: 'Saved the Wikipedia synopsis to its existing Glacier catalogue title.',
+        details: { title: title.title, titleId: title.id, pageTitle: source.pageTitle, sourceUrl: source.pageUrl, titleExact: source.titleExact, yearVerified: source.yearVerified, status: sourceFields.status },
+      })
+      return { outcome: strongMatch ? 'approved' as const : 'review' as const, pageTitle: source.pageTitle }
+    }
+
+    const rateLimited = /rate-limit|temporarily rate-limiting|HTTP 429|HTTP 503/i.test(source.reason)
+    const failureFields = {
+      source_attempted_at: attemptedAt,
+      source_error: (rateLimited ? 'lookup-retry: ' : 'lookup-v4: ') + source.reason,
+    }
+    const { error: saveError } = await supabase
+      .from('title_dna')
+      .upsert({ title_id: title.id, ...failureFields }, { onConflict: 'title_id' })
+    if (saveError) {
+      appendDebug({
+        stage: 'supabase.title-sync-write',
+        level: 'error',
+        message: 'Could not save the lookup result for a later retry.',
+        details: { title: title.title, titleId: title.id, code: saveError.code, message: saveError.message, details: saveError.details, hint: saveError.hint },
+      })
+      throw saveError
+    }
+
+    appendDebug({
+      stage: 'admin.title-not-found',
+      level: 'warn',
+      message: 'The individual Wikipedia lookup found no accepted page for this catalogue title.',
+      details: { title: title.title, titleId: title.id, kind: title.kind, releaseYear: title.release_year, reason: source.reason, rateLimited },
+    })
+    return { outcome: 'not-found' as const, reason: source.reason, rateLimited }
+  }
+
   const syncSelectedTitle = async () => {
     if (!supabase || !selectedTitle || working) return
     setWorking(true)
@@ -341,40 +412,18 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
     })
 
     try {
-      const source = await findWikipediaSynopsisForTitle(selectedTitle, appendDebug)
-      if (!source.found) {
-        const message = 'No accepted Wikipedia source for "' + selectedTitle.title + '": ' + source.reason
+      const result = await syncOneCatalogueTitle(selectedTitle)
+      if (result.outcome === 'not-found') {
+        const message = 'No accepted Wikipedia source for "' + selectedTitle.title + '": ' + result.reason
         setDebugLookupResult(message)
         onFeedback?.({ variant: 'error', title: 'Selected title was not matched', message })
+        await loadData()
         return
       }
 
-      const now = new Date().toISOString()
-      const strongMatch = source.titleExact && source.yearVerified
-      const sourceFields = {
-        source_summary_en: source.summary,
-        source_page_title: source.pageTitle,
-        source_url: source.pageUrl,
-        source_provider: 'Wikipedia (CC BY-SA)',
-        source_retrieved_at: now,
-        source_attempted_at: now,
-        source_error: strongMatch ? null : 'lookup-manual-review: The article was found, but the title or release year needs an admin check before publishing.',
-        status: strongMatch ? 'approved' as const : 'draft' as const,
-        reviewed_at: strongMatch ? now : null,
-      }
-
-      const { error: saveError } = await supabase
-        .from('title_dna')
-        .upsert({ title_id: selectedTitle.id, ...sourceFields }, { onConflict: 'title_id' })
-
-      if (saveError) {
-        appendDebug({ stage: 'supabase.selected-title-write', level: 'error', message: 'Wikipedia returned an article, but Supabase rejected the source save.', details: { title: selectedTitle.title, code: saveError.code, message: saveError.message, details: saveError.details, hint: saveError.hint } })
-        throw saveError
-      }
-
-      const message = 'Saved "' + source.pageTitle + '" to "' + selectedTitle.title + '". ' +
+      const strongMatch = result.outcome === 'approved'
+      const message = 'Saved "' + result.pageTitle + '" to "' + selectedTitle.title + '". ' +
         (strongMatch ? 'Exact title and year checks passed.' : 'Saved privately for an admin title/year check.')
-      appendDebug({ stage: 'supabase.selected-title-write', level: 'info', message: 'Forced selected-title Wikipedia synchronization was saved.', details: { title: selectedTitle.title, titleId: selectedTitle.id, pageTitle: source.pageTitle, sourceUrl: source.pageUrl, titleExact: source.titleExact, yearVerified: source.yearVerified, status: sourceFields.status } })
       setDebugLookupResult(message)
       setNotice(message)
       onFeedback?.({ variant: strongMatch ? 'success' : 'error', title: strongMatch ? 'Wikipedia source saved' : 'Source saved for review', message })
@@ -430,19 +479,24 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
       // RLS, so it does not depend on a separately deployed Edge Function.
       const candidates = titles.filter((title) => {
         const prior = recordsById.get(title.id)
-        // A URL by itself is not a completed import. Require the actual lead
-        // summary and source page title too, otherwise a partial/failed write
-        // can make a catalogue title disappear from every later sync.
+        // A record is complete only after a real synopsis, source title, URL,
+        // and approved status have all been saved.
         if (hasCompleteWikipediaSource(prior) && prior?.status === 'approved' && !prior.source_error) return false
+        // "Run sync again" is an explicit retry: do not let an old failure's
+        // automatic cooldown prevent the admin from checking it immediately.
+        if (manual) return true
         if (!prior?.source_attempted_at) return true
+
+        const lastAttempt = Date.parse(prior.source_attempted_at)
+        if (!Number.isFinite(lastAttempt)) return true
         if (prior.source_error?.startsWith('lookup-retry:')) {
-          return Date.parse(prior.source_attempted_at) < temporaryRetryAfter
+          return lastAttempt < temporaryRetryAfter
         }
         // Re-check imported-but-unverified source drafts sooner than total misses.
         if (prior.source_url && prior.status === 'draft') {
-          return Date.parse(prior.source_attempted_at) < retryUncertainAfter
+          return lastAttempt < retryUncertainAfter
         }
-        return Date.parse(prior.source_attempted_at) < attemptedAgainAfter
+        return lastAttempt < attemptedAgainAfter
       })
       const batch = candidates
       const batchSize = 40
@@ -459,8 +513,9 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
           const prior = recordsById.get(title.id)
           return Boolean(hasCompleteWikipediaSource(prior) && prior?.status === 'approved' && !prior.source_error)
         }).length
+        const deferredCount = Math.max(0, titles.length - completeCount)
         const message = titles.length
-          ? 'No titles needed checking: ' + completeCount + ' of ' + titles.length + ' catalogue titles already have complete, approved Wikipedia source records.'
+          ? 'No titles are due for automatic lookup right now: ' + completeCount + ' of ' + titles.length + ' are fully synchronized; ' + deferredCount + ' incomplete titles are waiting for their retry window. Use "Run sync again" to retry them immediately.'
           : 'No catalogue titles were loaded from Supabase. Check the titles query and row-level security diagnostics before expecting Wikipedia sync to run.'
         appendDebug({ stage: 'admin.import-up-to-date', level: titles.length ? 'info' : 'warn', message, details: { totalTitles: titles.length, completeTitles: completeCount, dnaRecords: records.length } })
         setNotice(message)
@@ -470,145 +525,57 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
 
       for (let offset = 0; offset < batch.length; offset += batchSize) {
         const chunk = batch.slice(offset, offset + batchSize)
-        appendDebug({ stage: 'admin.import-batch', message: 'Starting a Wikipedia lookup batch.', details: { offset, batchSize: chunk.length, titles: chunk.map((title) => title.title) } })
-        const sources = await findWikipediaSynopsesForTitles(chunk, appendDebug)
-        appendDebug({ stage: 'admin.import-batch-results', level: 'info', message: 'Wikipedia lookup batch returned per-title results.', details: { offset, batchSize: chunk.length, resultCount: sources.size, found: [...sources.values()].filter((item) => item.found).length, notFound: [...sources.values()].filter((item) => !item.found).length } })
+        appendDebug({
+          stage: 'admin.import-batch',
+          message: 'Processing catalogue titles with the same individual Wikipedia lookup used by Force sync.',
+          details: { offset, batchSize: chunk.length, titles: chunk.map((title) => title.title), lookupMode: 'single-title' },
+        })
         let stopForRateLimit = false
 
         for (const title of chunk) {
-          const attemptedAt = new Date().toISOString()
           try {
-            const source = sources.get(title.id) ?? {
-              found: false as const,
-              reason: 'Wikipedia did not return a result for this batch. It will be retried automatically.',
-            }
-            if (!sources.has(title.id)) {
-              appendDebug({ stage: 'admin.title-result-missing', level: 'error', message: 'The bulk lookup returned no result entry for a title.', details: { title: title.title, titleId: title.id } })
-            }
-          if (source.found) {
-            const strongMatch = source.titleExact && source.yearVerified
-            const sourceFields = {
-              source_summary_en: source.summary,
-              source_page_title: source.pageTitle,
-              source_url: source.pageUrl,
-              source_provider: 'Wikipedia (CC BY-SA)',
-              source_retrieved_at: attemptedAt,
-              source_attempted_at: attemptedAt,
-              source_error: strongMatch
-                ? null
-                : 'lookup-v3: A likely article was found, but the title or release year needs an admin check before publishing.',
-              status: strongMatch ? 'approved' : (recordsById.get(title.id)?.status ?? 'draft'),
-              reviewed_at: strongMatch ? attemptedAt : (recordsById.get(title.id)?.reviewed_at ?? null),
-            }
-
-            if (recordsById.has(title.id)) {
-              const { error: saveError } = await supabase
-                .from('title_dna')
-                .update(sourceFields)
-                .eq('title_id', title.id)
-              if (saveError) {
-                appendDebug({ stage: 'supabase.dna-write', level: 'error', message: 'Could not update an existing source synopsis.', details: { title: title.title, code: saveError.code, message: saveError.message, details: saveError.details, hint: saveError.hint } })
-                throw saveError
-              }
-              appendDebug({ stage: 'supabase.dna-write', level: 'info', message: 'Updated an existing source synopsis.', details: { title: title.title, pageTitle: source.pageTitle, status: sourceFields.status } })
+            const result = await syncOneCatalogueTitle(title)
+            checked += 1
+            if (result.outcome === 'approved') {
+              imported += 1
+              autoApproved += 1
+            } else if (result.outcome === 'review') {
+              imported += 1
+              needsReview += 1
             } else {
-              const { error: saveError } = await supabase
-                .from('title_dna')
-                .insert({
-                  title_id: title.id,
-                  ...sourceFields,
-                  status: strongMatch ? 'approved' : 'draft',
-                  reviewed_at: strongMatch ? attemptedAt : null,
-                })
-              if (saveError) {
-                appendDebug({ stage: 'supabase.dna-write', level: 'error', message: 'Could not insert a source synopsis.', details: { title: title.title, code: saveError.code, message: saveError.message, details: saveError.details, hint: saveError.hint } })
-                throw saveError
-              }
-              appendDebug({ stage: 'supabase.dna-write', level: 'info', message: 'Inserted a source synopsis.', details: { title: title.title, pageTitle: source.pageTitle, status: sourceFields.status } })
+              notFound += 1
+              if (result.rateLimited) stopForRateLimit = true
             }
-
-            imported += 1
-            if (strongMatch) autoApproved += 1
-            else needsReview += 1
-          } else {
-            appendDebug({ stage: 'admin.title-not-found', level: 'warn', message: 'No accepted Wikipedia article was returned for a catalogue title.', details: { title: title.title, kind: title.kind, releaseYear: title.release_year, reason: source.reason } })
-            const failureFields = {
-              source_attempted_at: attemptedAt,
-              source_error: (/rate-limit|temporarily rate-limiting|HTTP 429|HTTP 503/i.test(source.reason)
-                ? 'lookup-retry: '
-                : 'lookup-v3: ') + source.reason,
-            }
-            if (recordsById.has(title.id)) {
-              const { error: saveError } = await supabase
-                .from('title_dna')
-                .update(failureFields)
-                .eq('title_id', title.id)
-              if (saveError) throw saveError
-            } else {
-              const { error: saveError } = await supabase
-                .from('title_dna')
-                .insert({ title_id: title.id, ...failureFields })
-              if (saveError) throw saveError
-            }
-            notFound += 1
-            if (/rate-limit|temporarily rate-limiting|HTTP 429|HTTP 503/i.test(source.reason)) {
+          } catch (reason) {
+            const message = reason instanceof Error ? reason.message : 'The individual title sync failed.'
+            const dbFailure = reason as { code?: string; details?: string; hint?: string }
+            appendDebug({
+              stage: 'admin.title-process-failed',
+              level: 'error',
+              message: 'The individual Wikipedia lookup or its Supabase save failed.',
+              details: { title: title.title, titleId: title.id, error: message, code: dbFailure?.code ?? null, details: dbFailure?.details ?? null, hint: dbFailure?.hint ?? null },
+            })
+            failures.push(title.title + ': ' + message)
+            checked += 1
+            if (/rate-limit|temporarily rate-limiting|HTTP 429|HTTP 503/i.test(message)) {
               stopForRateLimit = true
             }
           }
-          checked += 1
-        } catch (reason) {
-          const message = reason instanceof Error ? reason.message : 'The Wikipedia lookup failed.'
-          const dbFailure = reason as { code?: string; details?: string; hint?: string }
-          appendDebug({
-            stage: 'admin.title-process-failed',
-            level: 'error',
-            message: 'A title lookup or its Supabase save failed.',
-            details: { title: title.title, titleId: title.id, error: message, code: dbFailure?.code ?? null, details: dbFailure?.details ?? null, hint: dbFailure?.hint ?? null },
-          })
-          const temporarilyBlocked = /rate-limit|HTTP 429|HTTP 503/i.test(message)
-          failures.push(title.title + ': ' + message)
-          const failureFields = {
-            source_attempted_at: attemptedAt,
-            source_error: (temporarilyBlocked ? 'lookup-retry: ' : 'lookup-v3: ') + message,
-          }
-          try {
-            if (recordsById.has(title.id)) {
-              const { error: saveError } = await supabase
-                .from('title_dna')
-                .update(failureFields)
-                .eq('title_id', title.id)
-              if (saveError) throw saveError
-            } else {
-              const { error: saveError } = await supabase
-                .from('title_dna')
-                .insert({ title_id: title.id, ...failureFields })
-              if (saveError) throw saveError
-            }
-          } catch (saveReason) {
-            const saveMessage = saveReason instanceof Error ? saveReason.message : 'database write failed'
-            appendDebug({ stage: 'supabase.dna-write', level: 'error', message: 'Could not persist a failed title lookup for a later retry.', details: { title: title.title, error: saveMessage } })
-            failures.push(title.title + ': could not record the failed attempt (' + saveMessage + ')')
-          }
-          checked += 1
-          remaining = Math.max(0, candidates.length - checked)
-          setImportRemaining(remaining)
-          if (temporarilyBlocked) {
-            stopForRateLimit = true
-            break
-          }
-        }
 
           remaining = Math.max(0, candidates.length - checked)
           setImportRemaining(remaining)
-          setNotice('Automatically processed ' + checked + ' titles so far. Imported ' + imported + ' source summaries; ' + remaining + ' remain.')
-          if (stopForRateLimit) {
-            pausedForRateLimit = true
-            break
-          }
+          setNotice((manual ? 'Manually syncing' : 'Automatically syncing') + ' ' + checked + ' of ' + candidates.length + ' eligible titles. Imported ' + imported + ' source summaries; ' + remaining + ' remain.')
+          if (stopForRateLimit) break
+
+          // The force-sync lookup issues several sequential requests; a small
+          // per-title pause keeps the catalogue run from bursting Wikimedia.
+          await new Promise((resolve) => setTimeout(resolve, 180))
         }
 
-        // Each batch is one bulk Wikimedia request for up to 40 titles; a short
-        // pause separates batches and keeps traffic predictable.
+        if (stopForRateLimit) {
+          pausedForRateLimit = true
+          break
+        }
         if (offset + batchSize < batch.length) {
           await new Promise((resolve) => setTimeout(resolve, 350))
         }
