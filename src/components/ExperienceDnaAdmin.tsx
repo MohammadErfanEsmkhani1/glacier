@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { findWikipediaSynopsisForTitle, findWikipediaSynopsesForTitles, searchWikipediaFromDescription, type WikipediaDebugEvent } from '../lib/wikipedia'
+import { findWikipediaSynopsisForTitle, findWikipediaSynopsesForTitles, searchWikipediaFromDescription, type WikipediaArticle, type WikipediaDebugEvent } from '../lib/wikipedia'
 import type { AdminDialogContent } from './AdminActionDialog'
 
 type TitleOption = { id: string; title: string; release_year: number | null; kind: string; genre: string | null }
@@ -43,8 +43,27 @@ function normalizeAdminTitle(value: string) {
 
 function cleanWikipediaTitle(value: string) {
   return value
-    .replace(/\s*\((?=[^)]*\b(?:film|movie|tv series|television series|miniseries|series)\b)[^)]*\)\s*$/i, '')
+    .replace(/\s*\((?=[^)]*(?:\b(?:film|movie|tv series|television series|miniseries|series)\b|\b(?:18|19|20|21)\d{2}\b))[^)]*\)\s*$/i, '')
     .trim()
+}
+
+function isSeriesKind(value: string) {
+  return /series|television|tv|miniseries/i.test(value)
+}
+
+function hasCompleteWikipediaSource(record: DnaRecord | undefined) {
+  return Boolean(record?.source_summary_en?.trim() && record.source_page_title?.trim() && record.source_url?.trim())
+}
+
+function findExistingCatalogueTitle(titles: TitleOption[], article: WikipediaArticle) {
+  const normalized = normalizeAdminTitle(cleanWikipediaTitle(article.pageTitle))
+  const sameTitle = titles.filter((title) => normalizeAdminTitle(title.title) === normalized)
+  const sameKind = sameTitle.filter((title) =>
+    isSeriesKind(title.kind) ? article.kind === 'TV series' : article.kind === 'Movie'
+  )
+  return sameKind.find((title) => title.release_year !== null && title.release_year === article.releaseYear)
+    ?? sameKind.find((title) => title.release_year === null || article.releaseYear === null)
+    ?? sameKind[0]
 }
 
 type TagField = 'mood_tags' | 'theme_tags' | 'emotional_tags' | 'story_tags' | 'visual_tags' | 'setting_tags' | 'character_tags' | 'scene_clues_en' | 'scene_clues_fa'
@@ -76,6 +95,7 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
   const [debugLogs, setDebugLogs] = useState<AdminDebugLog[]>([])
   const [debugRunning, setDebugRunning] = useState(false)
   const [debugLookupResult, setDebugLookupResult] = useState('')
+  const [debugArticles, setDebugArticles] = useState<WikipediaArticle[]>([])
   const automaticSyncStarted = useRef(false)
 
   const appendDebug = useCallback((event: WikipediaDebugEvent) => {
@@ -176,6 +196,7 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
     appendDebug({ stage: 'admin.clue-debug-start', message: 'Manual clue test started; no database writes will be performed.', details: { clue } })
     try {
       const articles = await searchWikipediaFromDescription(clue, appendDebug)
+      setDebugArticles(articles)
       const resultSummary = articles.length
         ? articles.map((article, index) => (index + 1) + '. ' + article.pageTitle + ' (' + article.kind + ', ' + article.relevance.toFixed(2) + ')').join(' · ')
         : 'No confident movie or TV candidates were returned.'
@@ -193,6 +214,7 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
       })
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : String(reason)
+      setDebugArticles([])
       setDebugLookupResult('Clue test failed: ' + message)
       appendDebug({ stage: 'admin.clue-debug-result', level: 'error', message, details: { clue } })
       onFeedback?.({ variant: 'error', title: 'Clue search failed', message })
@@ -223,6 +245,148 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
       onFeedback?.({ variant: 'error', title: 'Wikipedia lookup failed', message })
     } finally {
       setDebugRunning(false)
+    }
+  }
+
+
+  const syncClueArticleToExistingTitle = async (article: WikipediaArticle) => {
+    if (!supabase || working) return
+    const title = findExistingCatalogueTitle(titles, article)
+    if (!title) {
+      const message = 'No exact movie/series title match exists in the loaded Glacier catalogue for "' + cleanWikipediaTitle(article.pageTitle) + '". Nothing was saved.'
+      appendDebug({ stage: 'admin.clue-attach-no-match', level: 'warn', message, details: { articleTitle: article.pageTitle, catalogueTitleCount: titles.length } })
+      setDebugLookupResult(message)
+      onFeedback?.({ variant: 'error', title: 'No existing catalogue title matched', message })
+      return
+    }
+
+    setWorking(true)
+    setError('')
+    setNotice('')
+    appendDebug({
+      stage: 'admin.clue-attach-start',
+      message: 'Attaching a clue-search Wikipedia result to an existing catalogue title.',
+      details: { catalogueTitle: title.title, titleId: title.id, wikipediaTitle: article.pageTitle, articleKind: article.kind, articleYear: article.releaseYear, relevance: article.relevance },
+    })
+
+    try {
+      const now = new Date().toISOString()
+      const yearVerified = title.release_year === null || article.releaseYear === title.release_year
+      const titleExact = normalizeAdminTitle(title.title) === normalizeAdminTitle(cleanWikipediaTitle(article.pageTitle))
+      const strongMatch = titleExact && yearVerified
+      const reviewReason = !titleExact
+        ? 'The Wikipedia page title is not an exact catalogue-title match.'
+        : !yearVerified
+          ? 'The catalogue release year (' + title.release_year + ') differs from the year found in the Wikipedia lead (' + article.releaseYear + '). Review this source before publishing.'
+          : null
+      const sourceFields = {
+        source_summary_en: article.summary.trim(),
+        source_page_title: article.pageTitle,
+        source_url: article.pageUrl,
+        source_provider: 'Wikipedia (CC BY-SA)',
+        source_retrieved_at: now,
+        source_attempted_at: now,
+        source_error: reviewReason ? 'wiki-clue-review: ' + reviewReason : null,
+        status: strongMatch ? 'approved' as const : 'draft' as const,
+        reviewed_at: strongMatch ? now : null,
+      }
+
+      const { error: saveError } = await supabase
+        .from('title_dna')
+        .upsert({ title_id: title.id, ...sourceFields }, { onConflict: 'title_id' })
+
+      if (saveError) {
+        appendDebug({
+          stage: 'supabase.clue-attach-write',
+          level: 'error',
+          message: 'The clue result matched a catalogue title, but Supabase rejected the source attachment.',
+          details: { title: title.title, titleId: title.id, code: saveError.code, message: saveError.message, details: saveError.details, hint: saveError.hint },
+        })
+        throw saveError
+      }
+
+      const message = 'Saved Wikipedia source "' + article.pageTitle + '" to Glacier title "' + title.title + '". ' +
+        (strongMatch ? 'The exact title and year match was approved.' : 'Saved as a private draft for year/title review.')
+      appendDebug({
+        stage: 'supabase.clue-attach-write',
+        level: 'info',
+        message: 'Wikipedia clue result was attached to the existing catalogue title.',
+        details: { title: title.title, titleId: title.id, pageTitle: article.pageTitle, sourceUrl: article.pageUrl, status: sourceFields.status, yearVerified },
+      })
+      setDebugLookupResult(message)
+      setNotice(message)
+      onFeedback?.({ variant: strongMatch ? 'success' : 'error', title: strongMatch ? 'Wikipedia source attached' : 'Source saved for review', message })
+      await loadData()
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : 'The Wikipedia source could not be attached to this catalogue title.'
+      appendDebug({ stage: 'admin.clue-attach-failed', level: 'error', message, details: { articleTitle: article.pageTitle, catalogueTitle: title.title, titleId: title.id } })
+      setError(message)
+      onFeedback?.({ variant: 'error', title: 'Could not attach Wikipedia source', message })
+    } finally {
+      setWorking(false)
+    }
+  }
+
+
+  const syncSelectedTitle = async () => {
+    if (!supabase || !selectedTitle || working) return
+    setWorking(true)
+    setError('')
+    setNotice('')
+    setDebugLookupResult('Looking up and saving a Wikipedia source for ' + selectedTitle.title + '…')
+    appendDebug({
+      stage: 'admin.selected-title-sync-start',
+      message: 'Starting a forced Wikipedia sync for the selected catalogue title, even if a previous record was marked complete.',
+      details: { title: selectedTitle.title, titleId: selectedTitle.id, kind: selectedTitle.kind, releaseYear: selectedTitle.release_year },
+    })
+
+    try {
+      const source = await findWikipediaSynopsisForTitle(selectedTitle, appendDebug)
+      if (!source.found) {
+        const message = 'No accepted Wikipedia source for "' + selectedTitle.title + '": ' + source.reason
+        setDebugLookupResult(message)
+        onFeedback?.({ variant: 'error', title: 'Selected title was not matched', message })
+        return
+      }
+
+      const now = new Date().toISOString()
+      const strongMatch = source.titleExact && source.yearVerified
+      const sourceFields = {
+        source_summary_en: source.summary,
+        source_page_title: source.pageTitle,
+        source_url: source.pageUrl,
+        source_provider: 'Wikipedia (CC BY-SA)',
+        source_retrieved_at: now,
+        source_attempted_at: now,
+        source_error: strongMatch ? null : 'lookup-manual-review: The article was found, but the title or release year needs an admin check before publishing.',
+        status: strongMatch ? 'approved' as const : 'draft' as const,
+        reviewed_at: strongMatch ? now : null,
+      }
+
+      const { error: saveError } = await supabase
+        .from('title_dna')
+        .upsert({ title_id: selectedTitle.id, ...sourceFields }, { onConflict: 'title_id' })
+
+      if (saveError) {
+        appendDebug({ stage: 'supabase.selected-title-write', level: 'error', message: 'Wikipedia returned an article, but Supabase rejected the source save.', details: { title: selectedTitle.title, code: saveError.code, message: saveError.message, details: saveError.details, hint: saveError.hint } })
+        throw saveError
+      }
+
+      const message = 'Saved "' + source.pageTitle + '" to "' + selectedTitle.title + '". ' +
+        (strongMatch ? 'Exact title and year checks passed.' : 'Saved privately for an admin title/year check.')
+      appendDebug({ stage: 'supabase.selected-title-write', level: 'info', message: 'Forced selected-title Wikipedia synchronization was saved.', details: { title: selectedTitle.title, titleId: selectedTitle.id, pageTitle: source.pageTitle, sourceUrl: source.pageUrl, titleExact: source.titleExact, yearVerified: source.yearVerified, status: sourceFields.status } })
+      setDebugLookupResult(message)
+      setNotice(message)
+      onFeedback?.({ variant: strongMatch ? 'success' : 'error', title: strongMatch ? 'Wikipedia source saved' : 'Source saved for review', message })
+      await loadData()
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : 'The selected title could not be synchronized with Wikipedia.'
+      appendDebug({ stage: 'admin.selected-title-sync-failed', level: 'error', message, details: { title: selectedTitle.title, titleId: selectedTitle.id } })
+      setDebugLookupResult('Selected-title sync failed: ' + message)
+      setError(message)
+      onFeedback?.({ variant: 'error', title: 'Selected-title sync failed', message })
+    } finally {
+      setWorking(false)
     }
   }
 
@@ -266,9 +430,10 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
       // RLS, so it does not depend on a separately deployed Edge Function.
       const candidates = titles.filter((title) => {
         const prior = recordsById.get(title.id)
-        // Only fully sourced approved profiles are complete. Uncertain matches
-        // and misses are deliberately eligible for a later automatic retry.
-        if (prior?.source_url && prior.status === 'approved' && !prior.source_error) return false
+        // A URL by itself is not a completed import. Require the actual lead
+        // summary and source page title too, otherwise a partial/failed write
+        // can make a catalogue title disappear from every later sync.
+        if (hasCompleteWikipediaSource(prior) && prior?.status === 'approved' && !prior.source_error) return false
         if (!prior?.source_attempted_at) return true
         if (prior.source_error?.startsWith('lookup-retry:')) {
           return Date.parse(prior.source_attempted_at) < temporaryRetryAfter
@@ -290,7 +455,17 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
 
       if (batch.length === 0) {
         setImportRemaining(0)
-        setNotice('Automatic Wikipedia sync is up to date. No unresolved catalogue titles need a lookup.')
+        const completeCount = titles.filter((title) => {
+          const prior = recordsById.get(title.id)
+          return Boolean(hasCompleteWikipediaSource(prior) && prior?.status === 'approved' && !prior.source_error)
+        }).length
+        const message = titles.length
+          ? 'No titles needed checking: ' + completeCount + ' of ' + titles.length + ' catalogue titles already have complete, approved Wikipedia source records.'
+          : 'No catalogue titles were loaded from Supabase. Check the titles query and row-level security diagnostics before expecting Wikipedia sync to run.'
+        appendDebug({ stage: 'admin.import-up-to-date', level: titles.length ? 'info' : 'warn', message, details: { totalTitles: titles.length, completeTitles: completeCount, dnaRecords: records.length } })
+        setNotice(message)
+        if (manual) onFeedback?.({ variant: titles.length ? 'success' : 'error', title: titles.length ? 'Catalogue already synchronized' : 'No catalogue titles loaded', message })
+        return
       }
 
       for (let offset = 0; offset < batch.length; offset += batchSize) {
@@ -528,9 +703,14 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
         if (existing) {
           alreadyInCatalogue += 1
           const existingRecord = recordsById.get(existing.id)
-          // Recover an earlier partial import (catalogue row created but its
-          // title_dna write failed) instead of silently skipping it forever.
-          if (!existingRecord?.source_url || (existingRecord.status !== 'approved' && autoApproved)) {
+          // A clue discovery is also a source-refresh action. Do not treat a
+          // stale URL as complete when its summary is empty or the page differs.
+          const sourceAlreadyAttached = Boolean(
+            existingRecord?.source_summary_en?.trim()
+            && existingRecord.source_page_title?.trim()
+            && existingRecord.source_url === sourceFields.source_url
+          )
+          if (!sourceAlreadyAttached || (existingRecord.status !== 'approved' && autoApproved)) {
             const { error: saveError } = await supabase
               .from('title_dna')
               .upsert({
@@ -726,7 +906,10 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
             <button type="button" disabled={working || debugRunning} onClick={() => void debugSelectedLookup()} className="admin-secondary">
               {debugRunning ? 'Running title diagnostic…' : 'Debug selected title'}
             </button>
-            <span className="text-xs text-[var(--muted)]">Runs an independent exact-title Wikipedia lookup and logs every request and rejected candidate.</span>
+            <button type="button" disabled={working || debugRunning} onClick={() => void syncSelectedTitle()} className="admin-primary">
+              {working ? 'Syncing selected title…' : 'Force sync selected title'}
+            </button>
+            <span className="text-xs text-[var(--muted)]">The force-sync button looks up this title directly and saves its Wikipedia synopsis even when the automatic importer previously skipped it.</span>
           </div>
         )}
 
@@ -798,6 +981,29 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
           </div>
         </div>
         {debugLookupResult && <p role="status" className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-3 text-xs leading-6 text-[var(--muted)]">{debugLookupResult}</p>}
+        {debugArticles.length > 0 && (
+          <div className="mt-4 space-y-2">
+            <p className="text-xs font-semibold text-[var(--text)]">Clue candidates · searching does not save them automatically</p>
+            {debugArticles.map((article) => {
+              const matchedTitle = findExistingCatalogueTitle(titles, article)
+              return (
+                <div key={article.pageId} className="flex flex-col gap-3 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-[var(--text)]">{article.pageTitle}</p>
+                    <p className="mt-1 text-[10px] text-[var(--muted)]">{article.kind} · {article.releaseYear ?? 'year unknown'} · relevance {article.relevance.toFixed(2)}</p>
+                  </div>
+                  {matchedTitle ? (
+                    <button type="button" disabled={working} onClick={() => void syncClueArticleToExistingTitle(article)} className="admin-secondary shrink-0">
+                      Attach to {matchedTitle.title}
+                    </button>
+                  ) : (
+                    <span className="shrink-0 text-[10px] text-[var(--muted)]">No exact matching catalogue title</span>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
         <div className="mt-4 max-h-[28rem] space-y-2 overflow-auto rounded-xl border border-[var(--line)] bg-[var(--page)]/70 p-3 font-mono text-[10px] leading-5">
           {debugLogs.length ? debugLogs.slice(-60).reverse().map((entry, index) => (
             <details key={entry.at + '-' + index} className="border-b border-[var(--line)]/70 pb-2 last:border-0">
