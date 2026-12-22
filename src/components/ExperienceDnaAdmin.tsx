@@ -587,13 +587,12 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
         message: 'Wikipedia catalogue sync finished.',
         details: { checked, imported, autoApproved, needsReview, notFound, remaining, pausedForRateLimit, failures },
       })
-      setNotice(
-        pausedForRateLimit
-          ? 'Wikipedia temporarily limited requests. Progress is saved: ' + checked + ' titles checked, ' + imported + ' summaries imported, ' + remaining + ' remain. The unresolved titles will retry automatically on a later visit.'
-          : 'Automatic Wikipedia sync finished for ' + checked + ' titles: ' + imported + ' source summaries imported, '
-            + autoApproved + ' automatically approved, ' + needsReview + ' awaiting review, '
-            + notFound + ' without a reliable article. ' + remaining + ' remain.'
-      )
+      const completionMessage = pausedForRateLimit
+        ? 'Wikipedia temporarily rate-limited requests. Progress is saved: ' + checked + ' titles checked, ' + imported + ' summaries imported, ' + remaining + ' remain. Run sync again later to resume the incomplete titles.'
+        : (manual ? 'Manual' : 'Automatic') + ' Wikipedia sync finished for ' + checked + ' titles: ' + imported + ' source summaries imported, '
+          + autoApproved + ' automatically approved, ' + needsReview + ' awaiting review, '
+          + notFound + ' without a reliable article. ' + remaining + ' remain.'
+      setNotice(completionMessage)
       if (failures.length) setError(failures.join(' · '))
       if (manual) {
         onFeedback?.({
