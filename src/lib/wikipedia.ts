@@ -5,6 +5,19 @@ export type WikipediaCatalogueTitle = {
   release_year: number | null
 }
 
+export type WikipediaDebugEvent = {
+  stage: string
+  message: string
+  level?: 'debug' | 'info' | 'warn' | 'error'
+  details?: Record<string, unknown>
+}
+
+type WikipediaDebugCallback = (event: WikipediaDebugEvent) => void
+
+function reportDebug(callback: WikipediaDebugCallback | undefined, event: WikipediaDebugEvent) {
+  callback?.(event)
+}
+
 export type WikipediaArticle = {
   pageId: number
   pageTitle: string
@@ -79,7 +92,11 @@ function titleScore(expected: string, actual: string) {
   return intersection / new Set([...aTokens, ...bTokens]).size
 }
 
-async function wikipediaApi<T>(endpoint: string, params: Record<string, string>): Promise<T> {
+async function wikipediaApi<T>(
+  endpoint: string,
+  params: Record<string, string>,
+  onDebug?: WikipediaDebugCallback,
+): Promise<T> {
   const url = new URL(endpoint)
   url.search = new URLSearchParams({
     ...params,
@@ -87,15 +104,45 @@ async function wikipediaApi<T>(endpoint: string, params: Record<string, string>)
     formatversion: '2',
     origin: '*',
   }).toString()
-
-  const response = await fetch(url.toString(), {
-    method: 'GET',
-    headers: {
-      Accept: 'application/json',
-      'Api-User-Agent': 'GlacierMovieDetective/1.0 (https://glacier-beta-coral.vercel.app/)',
+  const startedAt = Date.now()
+  reportDebug(onDebug, {
+    stage: 'wikipedia.request',
+    message: 'Wikipedia API request started.',
+    details: {
+      endpoint,
+      action: params.action ?? 'unknown',
+      generator: params.generator ?? null,
+      query: params.gsrsearch ?? null,
+      requestedTitleCount: params.titles ? params.titles.split('|').filter(Boolean).length : undefined,
     },
-    credentials: 'omit',
-    signal: AbortSignal.timeout(12000),
+  })
+
+  let response: Response
+  try {
+    response = await fetch(url.toString(), {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        'Api-User-Agent': 'GlacierMovieDetective/1.0 (https://glacier-beta-coral.vercel.app/)',
+      },
+      credentials: 'omit',
+      signal: AbortSignal.timeout(12000),
+    })
+  } catch (error) {
+    reportDebug(onDebug, {
+      stage: 'wikipedia.network-error',
+      level: 'error',
+      message: 'The browser could not complete the Wikipedia request.',
+      details: { endpoint, errorName: error instanceof Error ? error.name : 'UnknownError', error: error instanceof Error ? error.message : String(error), elapsedMs: Date.now() - startedAt },
+    })
+    throw error
+  }
+
+  reportDebug(onDebug, {
+    stage: 'wikipedia.response',
+    level: response.ok ? 'info' : 'error',
+    message: response.ok ? 'Wikipedia returned an HTTP response.' : 'Wikipedia returned an unsuccessful HTTP response.',
+    details: { endpoint, status: response.status, statusText: response.statusText, elapsedMs: Date.now() - startedAt },
   })
 
   if (!response.ok) {
@@ -105,8 +152,16 @@ async function wikipediaApi<T>(endpoint: string, params: Record<string, string>)
     throw new Error('Wikipedia search returned HTTP ' + response.status + '.')
   }
 
-  const payload = await response.json() as T & { error?: { info?: string } }
-  if (payload.error) throw new Error(payload.error.info || 'Wikipedia could not complete the search.')
+  const payload = await response.json() as T & { error?: { info?: string; code?: string } }
+  if (payload.error) {
+    reportDebug(onDebug, {
+      stage: 'wikipedia.api-error',
+      level: 'error',
+      message: payload.error.info || 'Wikipedia returned an API error.',
+      details: { endpoint, code: payload.error.code ?? null, action: params.action ?? null },
+    })
+    throw new Error(payload.error.info || 'Wikipedia could not complete the search.')
+  }
   return payload
 }
 
@@ -134,7 +189,7 @@ function releaseYear(pageTitle: string, extract: string) {
   return year ? Number(year) : null
 }
 
-async function searchPagesWithExtracts(endpoint: string, query: string, limit = 20): Promise<SearchPage[]> {
+async function searchPagesWithExtracts(endpoint: string, query: string, limit = 20, onDebug?: WikipediaDebugCallback): Promise<SearchPage[]> {
   const payload = await wikipediaApi<{ query?: { pages?: SearchPage[] } }>(endpoint, {
     action: 'query',
     generator: 'search',
@@ -150,8 +205,15 @@ async function searchPagesWithExtracts(endpoint: string, query: string, limit = 
     exchars: '11000',
     exsectionformat: 'plain',
     redirects: '1',
+  }, onDebug)
+  const pages = payload.query?.pages ?? []
+  reportDebug(onDebug, {
+    stage: 'wikipedia.search-results',
+    level: pages.length ? 'info' : 'warn',
+    message: pages.length ? 'Wikipedia search returned candidate pages.' : 'Wikipedia search returned no candidate pages.',
+    details: { endpoint, query, resultCount: pages.length, titles: pages.slice(0, 12).map((page) => page.title) },
   })
-  return payload.query?.pages ?? []
+  return pages
 }
 const GENERIC_CLUE_WORDS = new Set([
   ...EN_STOP_WORDS,
@@ -218,7 +280,7 @@ function containsTerm(text: string, term: string) {
   return new RegExp('(?:^|[^\\p{L}\\p{N}])' + escaped + '(?:$|[^\\p{L}\\p{N}])', 'u').test(text)
 }
 
-export async function searchWikipediaFromDescription(description: string): Promise<WikipediaArticle[]> {
+export async function searchWikipediaFromDescription(description: string, onDebug?: WikipediaDebugCallback): Promise<WikipediaArticle[]> {
   const concepts = clueConcepts(description)
   if (!concepts.length) {
     throw new Error('Add a specific scene, object, character, or story detail so Wikipedia can search meaningfully.')
@@ -228,6 +290,11 @@ export async function searchWikipediaFromDescription(description: string): Promi
   const queries = queryVariants(description)
   const pagesById = new Map<number, SearchPage>()
   const failures: string[] = []
+  reportDebug(onDebug, {
+    stage: 'wikipedia.clue-search',
+    message: 'Starting clue-based Wikipedia discovery.',
+    details: { endpoint, description, concepts: concepts.map((item) => item.token), queryVariants: queries },
+  })
 
   // Use MediaWiki's generator=search so each successful request returns
   // candidate page metadata and its plain-text lead extract together.
@@ -235,7 +302,8 @@ export async function searchWikipediaFromDescription(description: string): Promi
   // and a single failed variant must not discard successful results.
   for (const query of queries) {
     try {
-      const pages = await searchPagesWithExtracts(endpoint, query, 20)
+      const pages = await searchPagesWithExtracts(endpoint, query, 20, onDebug)
+      reportDebug(onDebug, { stage: 'wikipedia.clue-query', message: 'A clue-search variant completed.', details: { query, resultCount: pages.length } })
       for (const page of pages) {
         if (typeof page.pageid === 'number' && page.pageid > 0) {
           const previous = pagesById.get(page.pageid)
@@ -297,9 +365,16 @@ export async function searchWikipediaFromDescription(description: string): Promi
     }]
   })
 
-  return results
+  const rankedResults = results
     .sort((a, b) => b.relevance - a.relevance)
     .slice(0, 8)
+  reportDebug(onDebug, {
+    stage: 'wikipedia.clue-complete',
+    level: rankedResults.length ? 'info' : 'warn',
+    message: rankedResults.length ? 'Clue search produced ranked movie/series candidates.' : 'Clue search produced no confident movie/series candidates.',
+    details: { totalPagesSeen: pagesById.size, rankedResultCount: rankedResults.length, results: rankedResults.map((item) => ({ title: item.pageTitle, kind: item.kind, relevance: item.relevance, releaseYear: item.releaseYear })) },
+  })
+  return rankedResults
 }
 type WikipediaSynopsisLookup =
   | { found: false; reason: string }
@@ -314,8 +389,15 @@ function synopsisFromPage(
   page: SearchPage,
   endpoint: string,
   redirectedFrom: string[] = [],
+  onDebug?: WikipediaDebugCallback,
 ): WikipediaSynopsisLookup | null {
-  if (page.pageprops?.disambiguation !== undefined || !page.extract || page.extract.trim().length < 30) return null
+  const reject = (reason: string, details: Record<string, unknown> = {}) => {
+    reportDebug(onDebug, { stage: 'wikipedia.candidate-rejected', level: 'warn', message: reason, details: { catalogueTitle: title.title, candidateTitle: page.title, ...details } })
+    return null
+  }
+  if (page.pageprops?.disambiguation !== undefined) return reject('Candidate is a disambiguation page.')
+  if (!page.extract) return reject('Candidate page has no extract.')
+  if (page.extract.trim().length < 30) return reject('Candidate extract is shorter than 30 characters.', { extractLength: page.extract.trim().length })
 
   const isSeries = /series|television|tv|miniseries/.test(title.kind.toLowerCase())
   const expected = normalizeTitle(title.title)
@@ -323,13 +405,14 @@ function synopsisFromPage(
   const titleExact = actual === expected
     || redirectedFrom.some((candidate) => normalizeTitle(candidate) === expected)
   const relevance = titleScore(title.title, page.title)
-  if (!titleExact && relevance < 0.55) return null
+  if (!titleExact && relevance < 0.55) return reject('Candidate title similarity is below the acceptance threshold.', { relevance, threshold: 0.55, titleExact })
 
   // Exact catalogue-title/redirect matches are authoritative enough to retain
   // even when Wikipedia's lead omits the words 'film' or 'series'.
   const detectedType = articleKind(page.title, page.extract, '')
   const type = titleExact ? (isSeries ? 'TV series' : 'Movie') : detectedType
-  if (!type || (isSeries ? type !== 'TV series' : type !== 'Movie')) return null
+  if (!type) return reject('Candidate article could not be classified as a movie or TV series.', { catalogueKind: title.kind, detectedType })
+  if (isSeries ? type !== 'TV series' : type !== 'Movie') return reject('Candidate article type conflicts with the catalogue type.', { catalogueKind: title.kind, detectedType: type })
 
   // A year anywhere in the lead is evidence; the first year mentioned is
   // not necessarily the film's release year.
@@ -337,6 +420,12 @@ function synopsisFromPage(
     (page.title + ' ' + page.extract.slice(0, 5000)).includes(String(title.release_year))
   const yearVerified = title.release_year === null || expectedYearPresent
 
+  reportDebug(onDebug, {
+    stage: 'wikipedia.candidate-accepted',
+    level: 'info',
+    message: 'Wikipedia candidate passed title and type checks.',
+    details: { catalogueTitle: title.title, candidateTitle: page.title, titleExact, yearVerified, catalogueYear: title.release_year, candidateYear: releaseYear(page.title, page.extract), relevance, kind: type },
+  })
   return {
     found: true,
     pageId: page.pageid,
@@ -351,7 +440,7 @@ function synopsisFromPage(
   }
 }
 
-export async function findWikipediaSynopsisForTitle(title: WikipediaCatalogueTitle): Promise<WikipediaSynopsisLookup> {
+export async function findWikipediaSynopsisForTitle(title: WikipediaCatalogueTitle, onDebug?: WikipediaDebugCallback): Promise<WikipediaSynopsisLookup> {
   const preferredEndpoint = apiFor(title.title)
   const endpoints = preferredEndpoint === 'https://en.wikipedia.org/w/api.php'
     ? [preferredEndpoint]
@@ -367,6 +456,7 @@ export async function findWikipediaSynopsisForTitle(title: WikipediaCatalogueTit
     cleanTitle + ' ' + (isSeries ? 'television series' : 'film'),
     ...(title.release_year ? [cleanTitle + ' ' + title.release_year] : []),
   ]
+  reportDebug(onDebug, { stage: 'wikipedia.title-lookup', message: 'Starting exact-title lookup and search fallback.', details: { title: title.title, kind: title.kind, releaseYear: title.release_year, endpoints, searchVariants } })
 
   for (const endpoint of endpoints) {
     try {
@@ -380,8 +470,10 @@ export async function findWikipediaSynopsisForTitle(title: WikipediaCatalogueTit
         explaintext: '1',
         exchars: '7000',
         exsectionformat: 'plain',
-      })
-      for (const page of direct.query?.pages ?? []) {
+      }, onDebug)
+      const directPages = direct.query?.pages ?? []
+      reportDebug(onDebug, { stage: 'wikipedia.direct-lookup', level: directPages.length ? 'info' : 'warn', message: directPages.length ? 'Direct title lookup returned page records.' : 'Direct title lookup returned no page records.', details: { endpoint, requestedTitle: cleanTitle, pageCount: directPages.length, pages: directPages.map((page) => ({ title: page.title, pageId: page.pageid })) } })
+      for (const page of directPages) {
         if (typeof page.pageid === 'number' && page.pageid > 0) {
           pagesById.set(page.pageid, { page, endpoint })
         }
@@ -392,7 +484,7 @@ export async function findWikipediaSynopsisForTitle(title: WikipediaCatalogueTit
 
     for (const query of searchVariants) {
       try {
-        const searched = await searchPagesWithExtracts(endpoint, query, 12)
+        const searched = await searchPagesWithExtracts(endpoint, query, 12, onDebug)
         for (const page of searched) {
           if (typeof page.pageid === 'number' && page.pageid > 0) {
             const previous = pagesById.get(page.pageid)
@@ -409,7 +501,7 @@ export async function findWikipediaSynopsisForTitle(title: WikipediaCatalogueTit
   }
 
   const candidates = [...pagesById.values()].flatMap(({ page, endpoint }) => {
-    const candidate = synopsisFromPage(title, page, endpoint)
+    const candidate = synopsisFromPage(title, page, endpoint, [], onDebug)
     return candidate?.found ? [candidate] : []
   }).sort((a, b) =>
     Number(b.titleExact && b.yearVerified) - Number(a.titleExact && a.yearVerified)
@@ -418,14 +510,19 @@ export async function findWikipediaSynopsisForTitle(title: WikipediaCatalogueTit
     || b.relevance - a.relevance
   )
 
-  if (candidates[0]) return candidates[0]
+  if (candidates[0]) {
+    reportDebug(onDebug, { stage: 'wikipedia.title-lookup-complete', level: 'info', message: 'A Wikipedia synopsis matched the catalogue title.', details: { title: title.title, matchedPage: candidates[0].pageTitle, titleExact: candidates[0].titleExact, yearVerified: candidates[0].yearVerified, relevance: candidates[0].relevance } })
+    return candidates[0]
+  }
   if (failures.some((message) => /rate-limit|HTTP 429|HTTP 503/i.test(message))) {
+    reportDebug(onDebug, { stage: 'wikipedia.title-lookup-complete', level: 'error', message: 'Wikipedia rate-limited the lookup.', details: { title: title.title, pageCandidates: pagesById.size, failures } })
     return { found: false, reason: 'Wikipedia is temporarily rate-limiting this lookup. It will be retried automatically.' }
   }
-  return {
-    found: false,
-    reason: failures[0] ?? 'No matching film or series article was found on the searched Wikipedia editions.',
-  }
+  const reason = failures[0] ?? (pagesById.size
+    ? 'Wikipedia returned ' + pagesById.size + ' candidate page(s), but none passed the title, article-type, and extract checks. See diagnostic details for rejected candidates.'
+    : 'Wikipedia returned no page records for the exact title or its search variants.')
+  reportDebug(onDebug, { stage: 'wikipedia.title-lookup-complete', level: 'warn', message: 'No Wikipedia synopsis passed the catalogue matching rules.', details: { title: title.title, pageCandidates: pagesById.size, failures, reason } })
+  return { found: false, reason }
 }
 
 /**
@@ -436,6 +533,7 @@ export async function findWikipediaSynopsisForTitle(title: WikipediaCatalogueTit
  */
 export async function findWikipediaSynopsesForTitles(
   titles: WikipediaCatalogueTitle[],
+  onDebug?: WikipediaDebugCallback,
 ): Promise<Map<string, WikipediaSynopsisLookup>> {
   const results = new Map<string, WikipediaSynopsisLookup>()
   const languageGroups = new Map<string, WikipediaCatalogueTitle[]>()
@@ -446,6 +544,8 @@ export async function findWikipediaSynopsesForTitles(
     group.push(title)
     languageGroups.set(endpoint, group)
   }
+
+  reportDebug(onDebug, { stage: 'wikipedia.bulk-start', message: 'Starting bulk Wikipedia synchronization.', details: { titleCount: titles.length, groups: [...languageGroups.entries()].map(([endpoint, group]) => ({ endpoint, count: group.length })) } })
 
   for (const [endpoint, languageTitles] of languageGroups) {
     for (let offset = 0; offset < languageTitles.length; offset += 40) {
@@ -471,7 +571,9 @@ export async function findWikipediaSynopsesForTitles(
           explaintext: '1',
           exchars: '7000',
           exsectionformat: 'plain',
-        })
+        }, onDebug)
+        const bulkPages = payload.query?.pages ?? []
+        reportDebug(onDebug, { stage: 'wikipedia.bulk-response', level: bulkPages.length ? 'info' : 'warn', message: bulkPages.length ? 'Bulk exact-title request returned page records.' : 'Bulk exact-title request returned no page records.', details: { endpoint, requestedTitleCount: combinedTitles.length, pageCount: bulkPages.length, pages: bulkPages.slice(0, 60).map((page) => ({ title: page.title, pageId: page.pageid })) } })
 
         for (const redirect of [...(payload.query?.normalized ?? []), ...(payload.query?.redirects ?? [])]) {
           const aliases = redirectAliases.get(redirect.to) ?? []
@@ -487,7 +589,7 @@ export async function findWikipediaSynopsesForTitles(
             || (redirectAliases.get(candidate.title) ?? []).some((alias) => normalizeTitle(alias) === expected)
           )
           if (!page) continue
-          const candidate = synopsisFromPage(title, page, endpoint, redirectAliases.get(page.title) ?? [])
+          const candidate = synopsisFromPage(title, page, endpoint, redirectAliases.get(page.title) ?? [], onDebug)
           if (candidate?.found) {
             results.set(title.id, candidate)
             unresolved.delete(title.id)
@@ -495,6 +597,7 @@ export async function findWikipediaSynopsesForTitles(
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : 'The bulk Wikipedia lookup failed.'
+        reportDebug(onDebug, { stage: 'wikipedia.bulk-error', level: 'error', message: 'Bulk exact-title lookup failed; unresolved titles will use individual search.', details: { endpoint, error: message, affectedTitles: chunk.map((title) => title.title) } })
         if (/rate-limit|HTTP 429|HTTP 503/i.test(message)) {
           for (const title of chunk) {
             results.set(title.id, { found: false, reason: 'Wikipedia is temporarily rate-limiting catalogue imports. This title will be retried automatically.' })
@@ -508,7 +611,8 @@ export async function findWikipediaSynopsesForTitles(
       // must stay open.
       for (const title of chunk) {
         if (!unresolved.has(title.id)) continue
-        const fallback = await findWikipediaSynopsisForTitle(title)
+        reportDebug(onDebug, { stage: 'wikipedia.title-fallback', message: 'Bulk exact lookup did not match this title; starting individual fallback.', details: { title: title.title, kind: title.kind, releaseYear: title.release_year } })
+        const fallback = await findWikipediaSynopsisForTitle(title, onDebug)
         results.set(title.id, fallback)
         if (!fallback.found && /temporarily rate-limiting/i.test(fallback.reason)) {
           for (const pending of chunk) {
@@ -527,5 +631,11 @@ export async function findWikipediaSynopsesForTitles(
     }
   }
 
+  reportDebug(onDebug, {
+    stage: 'wikipedia.bulk-complete',
+    level: 'info',
+    message: 'Bulk Wikipedia synchronization lookup completed.',
+    details: { titleCount: titles.length, resultCount: results.size, foundCount: [...results.values()].filter((item) => item.found).length, notFoundCount: [...results.values()].filter((item) => !item.found).length },
+  })
   return results
 }
