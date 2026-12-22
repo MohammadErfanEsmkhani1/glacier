@@ -88,11 +88,26 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
   }, [])
 
   const loadData = async () => {
+    appendDebug({ stage: 'supabase.connection-check', message: supabase ? 'Supabase client is configured.' : 'Supabase client is not configured.', level: supabase ? 'info' : 'error' })
     if (!supabase) {
       setError('Supabase is not configured for this deployment.')
       setLoading(false)
       return
     }
+
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+      appendDebug({
+        stage: 'supabase.session',
+        level: sessionError ? 'warn' : 'info',
+        message: sessionError ? 'Supabase session check returned an error.' : 'Supabase session check completed.',
+        details: { hasSession: Boolean(sessionData.session), sessionError: sessionError?.message ?? null },
+      })
+    } catch (reason) {
+      appendDebug({ stage: 'supabase.session', level: 'error', message: 'Supabase session check threw an exception.', details: { error: reason instanceof Error ? reason.message : String(reason) } })
+    }
+
+    appendDebug({ stage: 'supabase.titles-query', message: 'Reading the titles table in pages of 1,000.' })
 
     // Supabase's REST API returns a bounded page by default. Page through
     // both tables so large catalogues and their source-attempt records are not
@@ -106,15 +121,18 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
         .order('id', { ascending: true })
         .range(offset, offset + 999)
       if (error) {
+        appendDebug({ stage: 'supabase.titles-query', level: 'error', message: 'The titles table query failed.', details: { code: error.code, message: error.message, details: error.details, hint: error.hint, offset } })
         setError('The Experience catalogue could not be loaded. ' + error.message)
         setLoading(false)
         return
       }
       const page = (data ?? []) as TitleOption[]
+      appendDebug({ stage: 'supabase.titles-query', level: 'info', message: 'A catalogue page loaded.', details: { offset, returnedRows: page.length } })
       allTitles.push(...page)
       if (page.length < 1000) break
     }
 
+    appendDebug({ stage: 'supabase.dna-query', message: 'Reading the title_dna table in pages of 1,000.' })
     const allRecords: DnaRecord[] = []
     for (let offset = 0; ; offset += 1000) {
       const { data, error } = await supabase
@@ -123,11 +141,13 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
         .order('title_id', { ascending: true })
         .range(offset, offset + 999)
       if (error) {
+        appendDebug({ stage: 'supabase.dna-query', level: 'error', message: 'The title_dna query failed; inspect migration, grants, or row-level security.', details: { code: error.code, message: error.message, details: error.details, hint: error.hint, offset } })
         setError('The Experience database is not ready. Apply the Movie DNA migration before using this panel. ' + error.message)
         setLoading(false)
         return
       }
       const page = (data ?? []) as DnaRecord[]
+      appendDebug({ stage: 'supabase.dna-query', level: 'info', message: 'A Movie DNA page loaded.', details: { offset, returnedRows: page.length } })
       allRecords.push(...page)
       if (page.length < 1000) break
     }
@@ -135,6 +155,7 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
     setTitles(allTitles)
     setRecords(allRecords)
     setSelectedId((current) => current || allRecords[0]?.title_id || allTitles[0]?.id || '')
+    appendDebug({ stage: 'supabase.load-complete', level: 'info', message: 'Experience database load completed.', details: { catalogueTitles: allTitles.length, dnaRecords: allRecords.length, titlesWithoutDna: Math.max(0, allTitles.length - allRecords.length) } })
     setError('')
     setLoading(false)
   }
