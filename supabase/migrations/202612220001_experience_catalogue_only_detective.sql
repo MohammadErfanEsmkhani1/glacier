@@ -38,7 +38,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $$
+as $glacier_detective$
   with query_terms as (
     select websearch_to_tsquery(
       'simple',
@@ -150,7 +150,7 @@ as $$
      )
   order by ranked.title_match desc, ranked.raw_score desc, ranked.title asc
   limit greatest(1, least(coalesce(p_match_count, 8), 12));
-$;
+$glacier_detective$;
 
 -- The function is SECURITY DEFINER but returns only public catalogue records
 -- and approved DNA fields. Grant it to anon so Detective works without login.
