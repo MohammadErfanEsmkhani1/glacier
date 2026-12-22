@@ -985,7 +985,7 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
       <div className="admin-panel">
         <h2 className="font-serif text-xl text-[var(--text)]">Free database setup</h2>
         <ol className="mt-4 list-decimal space-y-2 pl-5 text-xs leading-6 text-[var(--muted)]">
-          <li>Apply <code>supabase/migrations/202612190001_experience_movie_dna.sql</code> and <code>supabase/migrations/202612210001_experience_detective_search_all_catalogue_titles.sql</code> in the Supabase SQL Editor. The second migration makes Detective search every catalogue title, including titles without an existing DNA profile.</li>
+          <li>Apply <code>supabase/migrations/202612190001_experience_movie_dna.sql</code> and then <code>supabase/migrations/202612220001_experience_catalogue_only_detective.sql</code> in the Supabase SQL Editor. The latest migration enables direct, public read-only search of Glacier's own catalogue, uses synced Wikipedia summaries and approved Movie DNA, and prioritizes title-name matches. It replaces the earlier Detective search migration.</li>
           <li>Keep the project on its existing Supabase Free plan. No OpenAI key, external AI account, or separate AI billing is used.</li>
           <li>The Detective now searches Wikipedia directly from the page, and the admin importer uses the public Wikipedia API from this panel. Neither Wikipedia path depends on a separate Edge Function deployment.</li>
           <li>Opening this admin page starts the catalogue sync automatically. Exact title/type matches with no conflicting known year are approved and searchable without creating or approving individual profiles.</li>
