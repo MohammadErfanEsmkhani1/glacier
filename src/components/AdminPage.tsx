@@ -169,6 +169,7 @@ export default function AdminPage() {
   const [adminDialog, setAdminDialog] = useState<AdminDialogContent | null>(null)
   const [pendingDeleteTitleId, setPendingDeleteTitleId] = useState<string | null>(null)
   const closeAdminDialog = useCallback(() => setAdminDialog(null), [])
+  const showAdminDialog = useCallback((dialog: AdminDialogContent) => setAdminDialog(dialog), [])
   const [busy, setBusy] = useState(false)
   const [savingDownloadLinks, setSavingDownloadLinks] = useState(false)
   const isSaving = busy || savingDownloadLinks || savingPerson || fontUploading !== null
@@ -1177,7 +1178,7 @@ export default function AdminPage() {
           </div>)}</div>
           <button disabled={busy || (isPersianAdmin && !siteTranslationsReady)} type="button" onClick={() => void saveSeo()} className="admin-primary mt-6">{busy ? 'Saving…' : isPersianAdmin ? 'ذخیره تنظیمات سئو فارسی' : 'Save SEO settings'}</button>
         </section>}
-        {tab === 'experience' && <ExperienceDnaAdmin />}
+        {tab === 'experience' && <ExperienceDnaAdmin onFeedback={showAdminDialog} />}
         {tab === 'appearance' && <section className="mt-7 space-y-7">
           <section className="admin-panel">
             <h2 className="font-serif text-2xl text-[var(--text)]">Website identity</h2>
