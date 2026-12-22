@@ -168,11 +168,53 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
   const draftCount = records.filter((record) => record.status === 'draft').length
   const approvedCount = records.filter((record) => record.status === 'approved').length
 
-  const importFromWikipedia = async () => {
+  const debugSelectedLookup = async () => {
+    if (!selectedTitle || debugRunning) return
+    setDebugRunning(true)
+    setDebugLookupResult('Running a direct Wikipedia lookup for ' + selectedTitle.title + '…')
+    appendDebug({ stage: 'admin.selected-title-debug', message: 'Manual diagnostic started.', details: { title: selectedTitle.title, kind: selectedTitle.kind, releaseYear: selectedTitle.release_year } })
+    try {
+      const source = await findWikipediaSynopsisForTitle(selectedTitle, appendDebug)
+      if (source.found) {
+        const summary = 'Found "' + source.pageTitle + '" · exact title: ' + (source.titleExact ? 'yes' : 'no') + ' · year verified: ' + (source.yearVerified ? 'yes' : 'no') + ' · relevance: ' + source.relevance.toFixed(2)
+        setDebugLookupResult(summary + ' · ' + source.pageUrl)
+        onFeedback?.({ variant: 'success', title: 'Wikipedia title found', message: summary })
+      } else {
+        setDebugLookupResult('No accepted page for "' + selectedTitle.title + '": ' + source.reason)
+        onFeedback?.({ variant: 'error', title: 'Wikipedia title not matched', message: source.reason })
+      }
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : String(reason)
+      setDebugLookupResult('Lookup failed: ' + message)
+      appendDebug({ stage: 'admin.selected-title-debug-result', level: 'error', message, details: { title: selectedTitle.title } })
+      onFeedback?.({ variant: 'error', title: 'Wikipedia lookup failed', message })
+    } finally {
+      setDebugRunning(false)
+    }
+  }
+
+  const copyDebugLog = async () => {
+    const report = debugLogs.map((entry) => JSON.stringify({
+      at: entry.at,
+      stage: entry.stage,
+      level: entry.level ?? 'debug',
+      message: entry.message,
+      details: entry.details ?? {},
+    })).join('\n')
+    try {
+      await navigator.clipboard.writeText(report || 'No Experience diagnostic events yet.')
+      onFeedback?.({ variant: 'success', title: 'Debug log copied', message: 'The latest Experience diagnostics were copied to the clipboard.' })
+    } catch (reason) {
+      onFeedback?.({ variant: 'error', title: 'Could not copy debug log', message: reason instanceof Error ? reason.message : 'Clipboard access was denied by the browser.' })
+    }
+  }
+
+  const importFromWikipedia = async (manual = false) => {
     if (!supabase || working) return
     setWorking(true)
     setNotice('')
     setError('')
+    appendDebug({ stage: 'admin.import-start', message: manual ? 'Manual Wikipedia catalogue sync started.' : 'Automatic Wikipedia catalogue sync started.', details: { catalogueTitles: titles.length, existingDnaRecords: records.length } })
     let checked = 0
     let imported = 0
     let autoApproved = 0
@@ -206,6 +248,12 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
       })
       const batch = candidates
       const batchSize = 40
+      appendDebug({
+        stage: 'admin.import-candidates',
+        level: 'info',
+        message: 'Importer calculated the unresolved catalogue titles.',
+        details: { totalTitles: titles.length, existingDnaRecords: records.length, eligibleForLookup: candidates.length, completeApprovedProfiles: titles.length - candidates.length },
+      })
 
       if (batch.length === 0) {
         setImportRemaining(0)
@@ -214,7 +262,9 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
 
       for (let offset = 0; offset < batch.length; offset += batchSize) {
         const chunk = batch.slice(offset, offset + batchSize)
-        const sources = await findWikipediaSynopsesForTitles(chunk)
+        appendDebug({ stage: 'admin.import-batch', message: 'Starting a Wikipedia lookup batch.', details: { offset, batchSize: chunk.length, titles: chunk.map((title) => title.title) } })
+        const sources = await findWikipediaSynopsesForTitles(chunk, appendDebug)
+        appendDebug({ stage: 'admin.import-batch-results', level: 'info', message: 'Wikipedia lookup batch returned per-title results.', details: { offset, batchSize: chunk.length, resultCount: sources.size, found: [...sources.values()].filter((item) => item.found).length, notFound: [...sources.values()].filter((item) => !item.found).length } })
         let stopForRateLimit = false
 
         for (const title of chunk) {
@@ -223,6 +273,9 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
             const source = sources.get(title.id) ?? {
               found: false as const,
               reason: 'Wikipedia did not return a result for this batch. It will be retried automatically.',
+            }
+            if (!sources.has(title.id)) {
+              appendDebug({ stage: 'admin.title-result-missing', level: 'error', message: 'The bulk lookup returned no result entry for a title.', details: { title: title.title, titleId: title.id } })
             }
           if (source.found) {
             const strongMatch = source.titleExact && source.yearVerified
@@ -262,6 +315,7 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
             if (strongMatch) autoApproved += 1
             else needsReview += 1
           } else {
+            appendDebug({ stage: 'admin.title-not-found', level: 'warn', message: 'No accepted Wikipedia article was returned for a catalogue title.', details: { title: title.title, kind: title.kind, releaseYear: title.release_year, reason: source.reason } })
             const failureFields = {
               source_attempted_at: attemptedAt,
               source_error: (/rate-limit|temporarily rate-limiting|HTTP 429|HTTP 503/i.test(source.reason)
@@ -335,6 +389,12 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
         }
       }
 
+      appendDebug({
+        stage: 'admin.import-complete',
+        level: pausedForRateLimit || notFound ? 'warn' : 'info',
+        message: 'Wikipedia catalogue sync finished.',
+        details: { checked, imported, autoApproved, needsReview, notFound, remaining, pausedForRateLimit, failures },
+      })
       setNotice(
         pausedForRateLimit
           ? 'Wikipedia temporarily limited requests. Progress is saved: ' + checked + ' titles checked, ' + imported + ' summaries imported, ' + remaining + ' remain. The unresolved titles will retry automatically on a later visit.'
@@ -343,9 +403,19 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
             + notFound + ' without a reliable article. ' + remaining + ' remain.'
       )
       if (failures.length) setError(failures.join(' · '))
+      if (manual) {
+        onFeedback?.({
+          variant: pausedForRateLimit || notFound > 0 ? 'error' : 'success',
+          title: pausedForRateLimit ? 'Wikipedia temporarily limited requests' : 'Wikipedia sync completed',
+          message: checked + ' titles checked; ' + imported + ' source summaries imported; ' + notFound + ' not matched; ' + remaining + ' remain.',
+        })
+      }
       await loadData()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'The Wikipedia import could not be completed.')
+      const message = reason instanceof Error ? reason.message : 'The Wikipedia import could not be completed.'
+      appendDebug({ stage: 'admin.import-failed', level: 'error', message: 'The Wikipedia import operation failed.', details: { error: message } })
+      setError(message)
+      if (manual) onFeedback?.({ variant: 'error', title: 'Wikipedia sync failed', message })
     } finally {
       setWorking(false)
     }
