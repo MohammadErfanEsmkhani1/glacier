@@ -313,20 +313,38 @@ export async function searchWikipediaFromDescription(description: string, onDebu
         }
       }
     } catch (error) {
-      failures.push(error instanceof Error ? error.message : 'A Wikipedia search variant failed.')
+      const message = error instanceof Error ? error.message : 'A Wikipedia search variant failed.'
+      failures.push(message)
+      reportDebug(onDebug, { stage: 'wikipedia.clue-query-failed', level: 'error', message, details: { endpoint, query } })
     }
     if (queries.length > 1) await new Promise((resolve) => setTimeout(resolve, 250))
   }
 
-  if (!pagesById.size && failures.length) throw new Error(failures[0])
-  if (!pagesById.size) return []
+  if (!pagesById.size && failures.length) {
+    reportDebug(onDebug, { stage: 'wikipedia.clue-search-empty', level: 'error', message: 'Every Wikipedia clue-search request failed before returning any pages.', details: { failures } })
+    throw new Error(failures[0])
+  }
+  if (!pagesById.size) {
+    reportDebug(onDebug, { stage: 'wikipedia.clue-search-empty', level: 'warn', message: 'Wikipedia requests completed but returned no pages.', details: { queryCount: queries.length } })
+    return []
+  }
+
+  const rejectCluePage = (page: SearchPage, reason: string, details: Record<string, unknown> = {}) => {
+    reportDebug(onDebug, {
+      stage: 'wikipedia.clue-candidate-rejected',
+      level: 'warn',
+      message: reason,
+      details: { candidateTitle: page.title, pageId: page.pageid, ...details },
+    })
+    return [] as WikipediaArticle[]
+  }
 
   const results = [...pagesById.values()].flatMap((page) => {
-    if (page.pageprops?.disambiguation !== undefined) return []
+    if (page.pageprops?.disambiguation !== undefined) return rejectCluePage(page, 'Candidate is a disambiguation page.')
     const extract = page.extract?.trim() ?? ''
-    if (extract.length < 120) return []
+    if (extract.length < 120) return rejectCluePage(page, 'Candidate introduction is shorter than 120 characters.', { extractLength: extract.length })
     const kind = articleKind(page.title, extract, '')
-    if (!kind) return []
+    if (!kind) return rejectCluePage(page, 'Candidate is not recognizable as a film or television series from its title/introduction.')
 
     const titleText = normalizeText(page.title)
     const articleText = normalizeText(page.title + ' ' + extract)
@@ -342,7 +360,9 @@ export async function searchWikipediaFromDescription(description: string, onDebu
     // when its lead extract does not repeat every gameplay synonym.
     const minecraftTitleHit = concepts.some((concept) => concept.aliases.includes('minecraft'))
       && containsTerm(titleText, 'minecraft')
-    if (!matchedConcepts.length && !minecraftTitleHit) return []
+    if (!matchedConcepts.length && !minecraftTitleHit) {
+      return rejectCluePage(page, 'Candidate does not contain any expanded clue concepts.', { concepts: concepts.map((concept) => concept.token), matchedConcepts: [], title: page.title })
+    }
 
     const titleHits = concepts.filter((concept) =>
       (concept.token === 'minecraft' ? concept.aliases : concept.aliases.filter((alias) => alias !== 'minecraft'))
@@ -351,6 +371,12 @@ export async function searchWikipediaFromDescription(description: string, onDebu
     const conceptCoverage = matchedConcepts.length / concepts.length
     const bridgeBonus = minecraftTitleHit && matchedConcepts.length === 0 ? 0.12 : 0
     const score = Math.min(0.98, 0.42 + conceptCoverage * 0.42 + Math.min(titleHits, 2) * 0.07 + bridgeBonus)
+    reportDebug(onDebug, {
+      stage: 'wikipedia.clue-candidate-accepted',
+      level: 'info',
+      message: 'Candidate passed the clue and film/series checks.',
+      details: { candidateTitle: page.title, kind, matchedConcepts: matchedConcepts.map((concept) => concept.token), titleHits, relevance: score },
+    })
 
     return [{
       pageId: page.pageid,
