@@ -170,15 +170,17 @@ function articleKind(pageTitle: string, extract: string, snippet: string): 'Movi
   if (/tv series|television series|web series|miniseries/.test(descriptor)) return 'TV series'
   if (/film|movie/.test(descriptor)) return 'Movie'
 
+  // Classify the page from its first-sentence definition, not from any later
+  // mention of films in a person's biography or a company's description.
+  // This prevents actors, directors, and business pages from appearing as films.
   const opening = normalizeText((extract + ' ' + snippet).slice(0, 900))
-  const seriesPattern = /television series|tv series|web series|miniseries|مجموعه تلویزیونی|مجموعهٔ تلویزیونی|سریال/
-  const filmPattern = /\bfilm\b|\bmovie\b|feature film|فیلم سینمایی|فیلمی|فیلم/
-  const hasSeries = seriesPattern.test(opening)
-  const hasFilm = filmPattern.test(opening)
-  // Prefer an explicit series declaration over incidental mentions of films
-  // in the article lead (common for spin-offs and adaptations).
-  if (hasSeries) return 'TV series'
-  if (hasFilm) return 'Movie'
+  const firstSentence = opening.split(/[.!?](?:\s|$)/u)[0] ?? opening
+  const seriesDeclaration = /\b(?:is|was)\s+(?:a|an|the)\b[^.!?]{0,220}\b(?:television|tv|web)\s+series\b/.test(firstSentence)
+    || /(?:مجموعه تلویزیونی|مجموعهٔ تلویزیونی|سریال)\s+(?:است|بود)/.test(firstSentence)
+  const filmDeclaration = /\b(?:is|was)\s+(?:a|an|the)\b[^.!?]{0,220}\b(?:feature\s+film|film|movie)\b/.test(firstSentence)
+    || /(?:فیلم سینمایی|فیلم)\s+(?:است|بود)/.test(firstSentence)
+  if (seriesDeclaration) return 'TV series'
+  if (filmDeclaration) return 'Movie'
   return null
 }
 
