@@ -298,7 +298,11 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
                 .from('title_dna')
                 .update(sourceFields)
                 .eq('title_id', title.id)
-              if (saveError) throw saveError
+              if (saveError) {
+                appendDebug({ stage: 'supabase.dna-write', level: 'error', message: 'Could not update an existing source synopsis.', details: { title: title.title, code: saveError.code, message: saveError.message, details: saveError.details, hint: saveError.hint } })
+                throw saveError
+              }
+              appendDebug({ stage: 'supabase.dna-write', level: 'info', message: 'Updated an existing source synopsis.', details: { title: title.title, pageTitle: source.pageTitle, status: sourceFields.status } })
             } else {
               const { error: saveError } = await supabase
                 .from('title_dna')
@@ -308,7 +312,11 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
                   status: strongMatch ? 'approved' : 'draft',
                   reviewed_at: strongMatch ? attemptedAt : null,
                 })
-              if (saveError) throw saveError
+              if (saveError) {
+                appendDebug({ stage: 'supabase.dna-write', level: 'error', message: 'Could not insert a source synopsis.', details: { title: title.title, code: saveError.code, message: saveError.message, details: saveError.details, hint: saveError.hint } })
+                throw saveError
+              }
+              appendDebug({ stage: 'supabase.dna-write', level: 'info', message: 'Inserted a source synopsis.', details: { title: title.title, pageTitle: source.pageTitle, status: sourceFields.status } })
             }
 
             imported += 1
@@ -342,6 +350,13 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
           checked += 1
         } catch (reason) {
           const message = reason instanceof Error ? reason.message : 'The Wikipedia lookup failed.'
+          const dbFailure = reason as { code?: string; details?: string; hint?: string }
+          appendDebug({
+            stage: 'admin.title-process-failed',
+            level: 'error',
+            message: 'A title lookup or its Supabase save failed.',
+            details: { title: title.title, titleId: title.id, error: message, code: dbFailure?.code ?? null, details: dbFailure?.details ?? null, hint: dbFailure?.hint ?? null },
+          })
           const temporarilyBlocked = /rate-limit|HTTP 429|HTTP 503/i.test(message)
           failures.push(title.title + ': ' + message)
           const failureFields = {
@@ -362,7 +377,9 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
               if (saveError) throw saveError
             }
           } catch (saveReason) {
-            failures.push(title.title + ': could not record the failed attempt (' + (saveReason instanceof Error ? saveReason.message : 'database write failed') + ')')
+            const saveMessage = saveReason instanceof Error ? saveReason.message : 'database write failed'
+            appendDebug({ stage: 'supabase.dna-write', level: 'error', message: 'Could not persist a failed title lookup for a later retry.', details: { title: title.title, error: saveMessage } })
+            failures.push(title.title + ': could not record the failed attempt (' + saveMessage + ')')
           }
           checked += 1
           remaining = Math.max(0, candidates.length - checked)
