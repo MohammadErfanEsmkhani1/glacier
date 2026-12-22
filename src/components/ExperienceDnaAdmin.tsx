@@ -168,6 +168,39 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
   const draftCount = records.filter((record) => record.status === 'draft').length
   const approvedCount = records.filter((record) => record.status === 'approved').length
 
+  const debugClueSearch = async () => {
+    const clue = discoveryQuery.trim()
+    if (clue.length < 3 || debugRunning || working) return
+    setDebugRunning(true)
+    setDebugLookupResult('Testing Wikipedia clue search without saving any catalogue records…')
+    appendDebug({ stage: 'admin.clue-debug-start', message: 'Manual clue test started; no database writes will be performed.', details: { clue } })
+    try {
+      const articles = await searchWikipediaFromDescription(clue, appendDebug)
+      const resultSummary = articles.length
+        ? articles.map((article, index) => (index + 1) + '. ' + article.pageTitle + ' (' + article.kind + ', ' + article.relevance.toFixed(2) + ')').join(' · ')
+        : 'No confident movie or TV candidates were returned.'
+      setDebugLookupResult(resultSummary)
+      appendDebug({
+        stage: 'admin.clue-debug-result',
+        level: articles.length ? 'info' : 'warn',
+        message: articles.length ? 'Clue test returned candidate titles. No records were saved.' : 'Clue test returned no candidates. No records were saved.',
+        details: { clue, candidateCount: articles.length, candidates: articles.map((article) => ({ title: article.pageTitle, kind: article.kind, year: article.releaseYear, relevance: article.relevance, url: article.pageUrl })) },
+      })
+      onFeedback?.({
+        variant: articles.length ? 'success' : 'error',
+        title: articles.length ? 'Clue search returned candidates' : 'No clue-search candidates',
+        message: resultSummary,
+      })
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : String(reason)
+      setDebugLookupResult('Clue test failed: ' + message)
+      appendDebug({ stage: 'admin.clue-debug-result', level: 'error', message, details: { clue } })
+      onFeedback?.({ variant: 'error', title: 'Clue search failed', message })
+    } finally {
+      setDebugRunning(false)
+    }
+  }
+
   const debugSelectedLookup = async () => {
     if (!selectedTitle || debugRunning) return
     setDebugRunning(true)
@@ -642,9 +675,14 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
             />
           </label>
           <p className="mt-2 text-xs leading-5 text-[var(--muted)]">Searches Wikipedia's full-text index, adds matching films or series to the catalogue, and automatically publishes high-confidence article matches. Less certain matches remain private rather than being presented as verified.</p>
-          <button type="button" disabled={working || loading || discoveryQuery.trim().length < 3} onClick={() => void discoverFromWikipedia()} className="admin-secondary mt-3">
-            {working ? 'Searching Wikipedia…' : 'Discover and add titles'}
-          </button>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" disabled={working || loading || discoveryQuery.trim().length < 3} onClick={() => void discoverFromWikipedia()} className="admin-secondary">
+              {working ? 'Searching Wikipedia…' : 'Discover and add titles'}
+            </button>
+            <button type="button" disabled={working || debugRunning || loading || discoveryQuery.trim().length < 3} onClick={() => void debugClueSearch()} className="admin-secondary">
+              {debugRunning ? 'Testing…' : 'Test clue only (no save)'}
+            </button>
+          </div>
         </div>
 
         <div className="mt-6 grid grid-cols-3 gap-3">
