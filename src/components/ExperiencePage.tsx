@@ -626,6 +626,21 @@ export default function ExperiencePage() {
                           </div>
                           <div className="space-y-3">
                             <div>
+                              <div>
+                              <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">Curator-supplied approved tags</p>
+                              {([
+                                ['mood_tags', source.profile?.mood_tags ?? []],
+                                ['theme_tags', source.profile?.theme_tags ?? []],
+                                ['emotional_tags', source.profile?.emotional_tags ?? []],
+                                ['story_tags', source.profile?.story_tags ?? []],
+                                ['visual_tags', source.profile?.visual_tags ?? []],
+                                ['setting_tags', source.profile?.setting_tags ?? []],
+                                ['character_tags', source.profile?.character_tags ?? []],
+                              ] as Array<[string, string[]]>).map(([field, tags]) => (
+                                <p key={field} className="text-xs leading-5 text-[var(--muted)]"><strong className="text-[var(--text)]">{field}:</strong> {tags.length ? tags.join(', ') : '—'}</p>
+                              ))}
+                            </div>
+                            <div>
                               <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">Raw inferred signals</p>
                               {Object.entries(source.inferredSignals).map(([field, tags]) => (
                                 <p key={field} className="text-xs leading-5 text-[var(--muted)]"><strong className="text-[var(--text)]">{field}:</strong> {tags.length ? tags.join(', ') : '—'}</p>
@@ -684,13 +699,14 @@ export default function ExperiencePage() {
                       <select value={dnaDebugFilter} onChange={(event) => setDnaDebugFilter(event.target.value as 'all' | 'recommended' | 'excluded')} className="ml-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 py-2 text-xs text-[var(--text)]">
                         <option value="all">{translate('All')}</option>
                         <option value="recommended">{translate('Recommended')}</option>
-                        <option value="excluded">{translate('Excluded')}</option>
+                        <option value="excluded">{translate('Not shown')}</option>
                       </select>
                     </label>
                   </div>
                   <div className="mt-4 flex flex-wrap gap-2 text-[10px] text-[var(--muted)]">
                     <span>{filteredDnaDebugCandidates.length} {translate('evaluations')}</span>
-                    <span>·</span><span>{movieTaste.diagnostics.candidateEvaluations.filter((candidate) => candidate.status === 'recommended').length} {translate('qualifying candidates')}</span>
+                    <span>·</span><span>{movieTaste.diagnostics.candidateEvaluations.filter((candidate) => candidate.status === 'recommended').length} {translate('shown suggestions')}</span>
+                    <span>·</span><span>{movieTaste.diagnostics.candidateEvaluations.filter((candidate) => candidate.status === 'qualified_not_selected').length} {translate('qualified but below top six')}</span>
                     <span>·</span><span>{movieTaste.diagnostics.candidateEvaluations.filter((candidate) => candidate.status === 'already_saved').length} {translate('already saved')}</span>
                   </div>
                   <div className="mt-3 space-y-2">
