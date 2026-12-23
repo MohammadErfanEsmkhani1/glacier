@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
-import { getTitleUrl, useCatalog, useCatalogReady, type CatalogTitle } from '../lib/catalog'
+import { getTitleUrl, refreshCatalog, useCatalog, useCatalogReady, type CatalogTitle } from '../lib/catalog'
+import { fetchAllPages } from '../lib/paginatedQuery'
 import { useFavorites } from '../lib/favorites'
 import { supabase } from '../lib/supabase'
 import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
@@ -42,6 +43,7 @@ type DetectiveMatch = DnaProfile & {
 
 function signalsForTitle(title: CatalogTitle | undefined, profile: DnaProfile | undefined): MovieDnaSignals {
   const inferred = inferMovieDnaSignals({
+    title: title?.title,
     genre: title?.genre,
     short_description: title?.short_description,
     full_description: title?.full_description,
@@ -50,8 +52,16 @@ function signalsForTitle(title: CatalogTitle | undefined, profile: DnaProfile | 
     scene_clues_en: profile?.scene_clues_en,
   })
 
-  const preferCurated = (curated: string[] | null | undefined, fallback: string[]) =>
-    curated?.length ? [...new Set(curated.map((tag) => tag.trim()).filter(Boolean))] : fallback
+  const preferCurated = (curated: string[] | null | undefined, fallback: string[]) => {
+    const seen = new Set<string>()
+    return [...(curated ?? []), ...fallback].flatMap((rawTag) => {
+      const tag = rawTag.normalize('NFKC').replace(/\\s+/g, ' ').trim()
+      const key = tag.toLocaleLowerCase()
+      if (!tag || seen.has(key)) return []
+      seen.add(key)
+      return [tag]
+    })
+  }
 
   return {
     genre_tags: inferred.genre_tags,
@@ -111,18 +121,14 @@ export default function ExperiencePage() {
     }
 
     try {
-      const { data, error } = await supabase
+      const approvedRows = await fetchAllPages((from, to) => supabase
         .from('title_dna')
         .select('title_id,identity_summary_en,identity_summary_fa,mood_tags,theme_tags,emotional_tags,story_tags,visual_tags,setting_tags,character_tags,scene_clues_en,scene_clues_fa,source_summary_en')
         .eq('status', 'approved')
-
-      if (error) {
-        setDnaError('The Movie DNA library could not be loaded (' + error.code + '): ' + error.message)
-        setProfiles([])
-      } else {
-        setDnaError('')
-        setProfiles((data ?? []) as DnaProfile[])
-      }
+        .order('title_id', { ascending: true })
+        .range(from, to))
+      setDnaError('')
+      setProfiles(approvedRows as DnaProfile[])
     } catch (error) {
       setDnaError(error instanceof Error ? error.message : 'The Movie DNA library could not be loaded.')
       setProfiles([])
@@ -191,6 +197,7 @@ export default function ExperiencePage() {
       const title = titleById.get(id)
       const profile = profileByTitleId.get(id)
       const inferredSignals = inferMovieDnaSignals({
+        title: title?.title,
         genre: title?.genre,
         short_description: title?.short_description,
         full_description: title?.full_description,
@@ -240,9 +247,9 @@ export default function ExperiencePage() {
     setDnaDebugBusy(true)
     setDnaDebugStatus('Refreshing your private lists and approved Movie DNA records…')
     try {
-      await Promise.all([refreshPersonalLists(), loadApprovedDna()])
+      await Promise.all([refreshPersonalLists(), refreshCatalog(), loadApprovedDna()])
       setDnaDebugRunCount((count) => count + 1)
-      setDnaDebugStatus('Refresh complete. The next analysis uses the newest lists, catalogue and approved DNA records.')
+      setDnaDebugStatus('Refresh finished. The analysis now uses the latest data successfully loaded by each source.')
     } catch (error) {
       setDnaDebugStatus(error instanceof Error ? error.message : 'The diagnostic refresh failed.')
     } finally {
@@ -721,6 +728,7 @@ export default function ExperiencePage() {
                             <p><strong className="text-[var(--text)]">Decision:</strong> {candidate.reason}</p>
                             <p><strong className="text-[var(--text)]">Candidate signals ({candidate.candidateSignalCount}):</strong> {candidate.candidateSignals.map((signal) => signal.field + ': ' + signal.tag).join(' · ') || 'None'}</p>
                             <p><strong className="text-[var(--text)]">Matched signals:</strong> {candidate.matchedSignals.map((signal) => signal.field + ': ' + signal.tag).join(' · ') || 'None'}</p>
+                            <p><strong className="text-[var(--text)]">Independent evidence groups:</strong> {candidate.independentMatchCount} (minimum 2 to qualify)</p>
                             <p><strong className="text-[var(--text)]">Supported by favorite title IDs:</strong> {candidate.supportingFavorites} · <strong className="text-[var(--text)]">recent-only source IDs:</strong> {candidate.supportingRecent}</p>
                             <p><strong className="text-[var(--text)]">Score components:</strong> candidate coverage {(candidate.candidateCoverage * 100).toFixed(1)}% × 0.45 + profile coverage {(candidate.profileCoverage * 100).toFixed(1)}% × 0.20 + category breadth {(candidate.breadth * 100).toFixed(1)}% × 0.25 + favorite support {(candidate.repeatSupport * 100).toFixed(1)}% × 0.10.</p>
                             {candidate.matchedSignals.length > 0 && (
@@ -747,7 +755,7 @@ export default function ExperiencePage() {
                 </div>
 
                 <div className="rounded-xl border border-[var(--line)] bg-[var(--page)]/50 p-3 text-[10px] leading-5 text-[var(--muted)]">
-                  <strong className="text-[var(--text)]">{translate('Ranking rule')}:</strong> {translate('A candidate must share at least two traits from two different DNA categories. If you have favorites, at least one match must come from a favorite; recent-only matches do not qualify. Up to six qualifying titles are shown, ranked by the score components above.')}
+                  <strong className="text-[var(--text)]">{translate('Ranking rule')}:</strong> {translate('A candidate must share at least two genuinely distinct signals across two DNA categories. Equivalent clues (for example, Comedy genre and Funny mood) count as one, not two. When favorites exist, at least one qualifying match must be supported by a favorite; recent-only evidence cannot qualify by itself. Up to six eligible titles are shown.')}
                 </div>
               </div>
             )}
