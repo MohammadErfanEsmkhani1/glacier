@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { buildMovieTaste } from '../src/lib/movieTaste.ts'
+
+const emptySignals = () => ({
+  genre_tags: [],
+  mood_tags: [],
+  theme_tags: [],
+  emotional_tags: [],
+  story_tags: [],
+  visual_tags: [],
+  setting_tags: [],
+  character_tags: [],
+})
+
+function item(id, overrides = {}) {
+  return { id, signals: { ...emptySignals(), ...overrides } }
+}
+
+test('diagnostics explain every candidate outcome with source evidence and score components', () => {
+  const favorite = item('favorite-source', {
+    genre_tags: ['Science Fiction'],
+    theme_tags: ['Identity'],
+    story_tags: ['Time travel'],
+  })
+  const recent = item('recent-source', {
+    mood_tags: ['Scary'],
+    setting_tags: ['Prison'],
+  })
+  const qualifies = item('candidate-qualifies', {
+    genre_tags: ['Science Fiction'],
+    theme_tags: ['Identity'],
+  })
+  const alreadySaved = item('candidate-saved', { genre_tags: ['Science Fiction'], theme_tags: ['Identity'] })
+  const oneCategory = item('candidate-one-category', { genre_tags: ['Science Fiction'] })
+  const noOverlap = item('candidate-no-overlap', { genre_tags: ['Romance'], theme_tags: ['Family'] })
+  const noSignals = item('candidate-no-signals')
+  const recentOnly = item('candidate-recent-only', { mood_tags: ['Scary'], setting_tags: ['Prison'] })
+
+  const result = buildMovieTaste({
+    favorites: [favorite],
+    recent: [favorite, recent],
+    catalogue: [favorite, recent, qualifies, alreadySaved, oneCategory, noOverlap, noSignals, recentOnly],
+    limit: 6,
+  })
+  const byId = new Map(result.diagnostics.candidateEvaluations.map((entry) => [entry.titleId, entry]))
+
+  assert.equal(byId.get('candidate-qualifies')?.status, 'recommended')
+  assert.equal(byId.get('candidate-saved')?.status, 'already_saved')
+  assert.equal(byId.get('candidate-one-category')?.status, 'insufficient_independent_matches')
+  assert.equal(byId.get('candidate-no-overlap')?.status, 'no_profile_overlap')
+  assert.equal(byId.get('candidate-no-signals')?.status, 'no_candidate_signals')
+  assert.equal(byId.get('candidate-recent-only')?.status, 'no_favorite_support')
+  assert.ok(byId.get('candidate-qualifies')?.matchedSignals.some((signal) => signal.favoriteTitleIds.includes('favorite-source')))
+  assert.ok(byId.get('candidate-recent-only')?.matchedSignals.every((signal) => signal.recentTitleIds.includes('recent-source')))
+  assert.ok((byId.get('candidate-qualifies')?.candidateCoverage ?? 0) > 0)
+  assert.ok((byId.get('candidate-qualifies')?.profileCoverage ?? 0) > 0)
+})
+
+test('diagnostics expose catalogue rarity, affinity, and the final signal weight', () => {
+  const favorite = item('favorite', { theme_tags: ['Rare theme', 'Common genre'] })
+  const otherOne = item('other-one', { theme_tags: ['Common genre'] })
+  const otherTwo = item('other-two', { theme_tags: ['Common genre'] })
+
+  const result = buildMovieTaste({
+    favorites: [favorite],
+    recent: [],
+    catalogue: [favorite, otherOne, otherTwo],
+  })
+  const rare = result.diagnostics.profileSignals.find((signal) => signal.tag === 'Rare theme')
+  const common = result.diagnostics.profileSignals.find((signal) => signal.tag === 'Common genre')
+
+  assert.equal(rare?.documentFrequency, 1)
+  assert.equal(common?.documentFrequency, 3)
+  assert.ok((rare?.inverseDocumentFrequency ?? 0) > (common?.inverseDocumentFrequency ?? 0))
+  assert.equal(rare?.favoriteTitleIds[0], 'favorite')
+  assert.equal(rare?.affinity, 1)
+  assert.ok((rare?.finalWeight ?? 0) > 0)
+})
+
+test('diagnostics distinguish qualifying titles ranked outside the visible recommendation limit', () => {
+  const favorite = item('favorite', {
+    genre_tags: ['Science Fiction'],
+    theme_tags: ['Identity'],
+    story_tags: ['Time travel'],
+  })
+  const candidates = Array.from({ length: 8 }, (_, index) => item('candidate-' + index, {
+    genre_tags: ['Science Fiction'],
+    theme_tags: ['Identity'],
+    story_tags: ['Time travel'],
+  }))
+
+  const result = buildMovieTaste({
+    favorites: [favorite],
+    recent: [],
+    catalogue: [favorite, ...candidates],
+    limit: 3,
+  })
+  const statuses = result.diagnostics.candidateEvaluations.filter((entry) => entry.status === 'recommended' || entry.status === 'qualified_not_selected')
+
+  assert.equal(result.recommendations.length, 3)
+  assert.equal(statuses.filter((entry) => entry.status === 'recommended').length, 3)
+  assert.equal(statuses.filter((entry) => entry.status === 'qualified_not_selected').length, 5)
+})
