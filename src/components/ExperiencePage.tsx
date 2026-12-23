@@ -55,7 +55,7 @@ function signalsForTitle(title: CatalogTitle | undefined, profile: DnaProfile | 
   const preferCurated = (curated: string[] | null | undefined, fallback: string[]) => {
     const seen = new Set<string>()
     return [...(curated ?? []), ...fallback].flatMap((rawTag) => {
-      const tag = rawTag.normalize('NFKC').replace(/\\s+/g, ' ').trim()
+      const tag = rawTag.normalize('NFKC').replace(/\s+/g, ' ').trim()
       const key = tag.toLocaleLowerCase()
       if (!tag || seen.has(key)) return []
       seen.add(key)
