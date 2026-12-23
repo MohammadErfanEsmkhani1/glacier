@@ -387,5 +387,28 @@ const fa: Record<string, string> = {
   "LIVE WIKIPEDIA RESULT": "نتیجه زنده ویکی‌پدیا",
   "Glacier’s saved library was unavailable, but live Wikipedia results are shown below.": "کتابخانه ذخیره‌شده گلیشر در دسترس نبود، اما نتایج زنده ویکی‌پدیا در پایین نمایش داده می‌شوند.",
 
+  "AI Discovery": "کشف هوشمند",
+  "AI-powered discovery": "کشف با کمک هوش مصنوعی",
+  "Find your next story.": "داستان بعدی‌تان را پیدا کنید.",
+  "Describe a scene, a character, a plot detail, or simply the kind of story you want. Search works by meaning, not only exact words.": "یک صحنه، شخصیت یا جزئیات داستان را توصیف کنید؛ یا فقط از داستانی که می‌خواهید بگویید. جست‌وجو بر اساس معناست، نه فقط واژه‌های دقیق.",
+  "Describe what you remember": "آنچه به خاطر دارید توصیف کنید",
+  "For example: a film where a woman discovers that the town repeats the same day...": "مثلاً فیلمی که زنی متوجه می‌شود شهر هر روز یک روز را تکرار می‌کند...",
+  "The multilingual model is downloaded only when you search and is cached by the browser for later use.": "مدل چندزبانه فقط هنگام جست‌وجو دریافت می‌شود و مرورگر آن را برای استفاده بعدی ذخیره می‌کند.",
+  "Search with AI": "جست‌وجو با هوش مصنوعی",
+  "Searching…": "در حال جست‌وجو…",
+  "The local model could not load, so this search used keyword matching instead.": "مدل محلی بارگذاری نشد؛ بنابراین این جست‌وجو با تطبیق واژه‌ها انجام شد.",
+  "Search completed with the local multilingual model.": "جست‌وجو با مدل چندزبانه محلی انجام شد.",
+  "Search matches": "نتایج جست‌وجو",
+  "titles found": "عنوان پیدا شد",
+  "No approved AI knowledge matched this description yet. The AI Library can be enriched from Admin.": "هنوز دانش تأییدشده‌ای در کتابخانه هوشمند با این توصیف مطابقت ندارد. می‌توانید از بخش مدیریت اطلاعات بیشتری اضافه کنید.",
+  "Personalized": "شخصی‌سازی‌شده",
+  "Picked around your taste": "پیشنهادهایی بر اساس سلیقه شما",
+  "Recommendations use the movies you saved and recently explored. Your viewing history is used only for your own suggestions.": "پیشنهادها بر اساس فیلم‌هایی هستند که ذخیره کرده‌اید یا اخیراً بررسی کرده‌اید. تاریخچه تماشای شما فقط برای پیشنهادهای خودتان استفاده می‌شود.",
+  "Sign in and save a few favourites to start building personal recommendations.": "برای دریافت پیشنهادهای شخصی وارد شوید و چند عنوان را به علاقه‌مندی‌ها اضافه کنید.",
+  "Save favourites or visit a few title pages, and recommendations will appear here.": "چند عنوان را ذخیره کنید یا صفحه آن‌ها را ببینید تا پیشنهادها اینجا نمایش داده شوند.",
+  "Finding titles that match your taste…": "در حال یافتن عنوان‌های متناسب با سلیقه شما…",
+  "There are not enough approved AI descriptions to recommend titles yet.": "هنوز توضیحات هوشمند تأییدشده کافی برای پیشنهاد عنوان‌ها وجود ندارد.",
+  "AI Discovery uses a free browser model and Glacier-approved knowledge sources. Search snippets show their original sources.": "کشف هوشمند از مدل رایگان مرورگر و منابع دانشی تأییدشده گلیشر استفاده می‌کند. منابع اصلی در نتایج جست‌وجو نمایش داده می‌شوند."
+
 }
 export default fa
