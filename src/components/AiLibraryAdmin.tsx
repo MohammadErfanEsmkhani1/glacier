@@ -236,7 +236,13 @@ export default function AiLibraryAdmin() {
 
       const titleById = new Map(catalogue.map((title) => [title.id, title] as const))
 
-      const jobs = catalogue.map((title) => {
+      const jobs: Array<{
+        title_id: string
+        document_title: string
+        content: string
+        language_code: 'en' | 'fa'
+        source_external_id: string
+      }> = catalogue.map((title) => {
         const content = [
           'Title: ' + title.title,
           'Format: ' + title.kind,
