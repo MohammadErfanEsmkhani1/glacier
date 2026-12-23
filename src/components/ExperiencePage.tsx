@@ -7,6 +7,7 @@ import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
 import { getPosterImageUrl } from '../lib/imagekit'
 import LocalizedTitle from './LocalizedTitle'
 import { buildDetectiveSearchPlan } from '../lib/detectiveSearch'
+import { inferMovieDnaSignals, type MovieDnaSignals } from '../lib/movieDnaSignals'
 
 type DnaProfile = {
   title_id: string
@@ -21,6 +22,7 @@ type DnaProfile = {
   character_tags: string[]
   scene_clues_en: string[]
   scene_clues_fa: string[]
+  source_summary_en: string
 }
 
 type DetectiveMatch = DnaProfile & {
@@ -37,7 +39,7 @@ type DetectiveMatch = DnaProfile & {
   similarity: number
 }
 
-const profileFields: Array<{ key: keyof Pick<DnaProfile, 'mood_tags' | 'theme_tags' | 'emotional_tags' | 'story_tags' | 'visual_tags' | 'setting_tags' | 'character_tags'>; label: string; weight: number }> = [
+const profileFields: Array<{ key: Exclude<keyof MovieDnaSignals, 'genre_tags'>; label: string; weight: number }> = [
   { key: 'theme_tags', label: 'Themes', weight: 3 },
   { key: 'mood_tags', label: 'Moods', weight: 2.4 },
   { key: 'emotional_tags', label: 'Emotional impact', weight: 2 },
@@ -47,8 +49,31 @@ const profileFields: Array<{ key: keyof Pick<DnaProfile, 'mood_tags' | 'theme_ta
   { key: 'character_tags', label: 'Character patterns', weight: 1 },
 ]
 
-function tagsFor(profile: DnaProfile) {
-  return profileFields.flatMap(({ key }) => profile[key] as string[])
+const dnaDisplayFields: Array<{ key: keyof MovieDnaSignals; label: string; weight: number }> = [
+  { key: 'genre_tags', label: 'Genres', weight: 2.6 },
+  ...profileFields,
+]
+
+function signalsForTitle(title: CatalogTitle | undefined, profile: DnaProfile | undefined): MovieDnaSignals {
+  const inferred = inferMovieDnaSignals({
+    genre: title?.genre,
+    short_description: title?.short_description,
+    full_description: title?.full_description,
+    identity_summary_en: profile?.identity_summary_en,
+    source_summary_en: profile?.source_summary_en,
+    scene_clues_en: profile?.scene_clues_en,
+  })
+
+  return {
+    genre_tags: inferred.genre_tags,
+    mood_tags: profile?.mood_tags.length ? profile.mood_tags : inferred.mood_tags,
+    theme_tags: profile?.theme_tags.length ? profile.theme_tags : inferred.theme_tags,
+    emotional_tags: profile?.emotional_tags.length ? profile.emotional_tags : inferred.emotional_tags,
+    story_tags: profile?.story_tags.length ? profile.story_tags : inferred.story_tags,
+    visual_tags: profile?.visual_tags.length ? profile.visual_tags : inferred.visual_tags,
+    setting_tags: profile?.setting_tags.length ? profile.setting_tags : inferred.setting_tags,
+    character_tags: profile?.character_tags.length ? profile.character_tags : inferred.character_tags,
+  }
 }
 
 function posterFor(item: Pick<CatalogTitle, 'poster_url'>) {
@@ -92,12 +117,12 @@ export default function ExperiencePage() {
 
       const { data, error } = await supabase
         .from('title_dna')
-        .select('title_id,identity_summary_en,identity_summary_fa,mood_tags,theme_tags,emotional_tags,story_tags,visual_tags,setting_tags,character_tags,scene_clues_en,scene_clues_fa')
+        .select('title_id,identity_summary_en,identity_summary_fa,mood_tags,theme_tags,emotional_tags,story_tags,visual_tags,setting_tags,character_tags,scene_clues_en,scene_clues_fa,source_summary_en')
         .eq('status', 'approved')
 
       if (!active) return
       if (error) {
-        setDnaError('The Movie DNA library is not ready yet. Apply the Experience database migration first.')
+        setDnaError('The Movie DNA library could not be loaded (' + error.code + '): ' + error.message)
         setProfiles([])
       } else {
         setDnaError('')
@@ -120,47 +145,59 @@ export default function ExperiencePage() {
     [favoriteIds, recentIds],
   )
 
+  const titleById = useMemo(
+    () => new Map(titles.map((title) => [title.id, title] as const)),
+    [titles],
+  )
+
   const personalDNA = useMemo(() => {
-    return profileFields.map((field) => {
-      const values = new Map<string, number>()
-      for (const titleId of favoriteIds) {
-        const profile = profileByTitleId.get(titleId)
-        for (const tag of profile?.[field.key] ?? []) values.set(tag, (values.get(tag) ?? 0) + field.weight * 3)
+    const valuesByField = new Map<keyof MovieDnaSignals, Map<string, number>>(
+      dnaDisplayFields.map((field) => [field.key, new Map<string, number>()]),
+    )
+
+    const addTitleSignals = (titleId: string, multiplier: number) => {
+      const signals = signalsForTitle(titleById.get(titleId), profileByTitleId.get(titleId))
+      for (const field of dnaDisplayFields) {
+        const values = valuesByField.get(field.key)
+        for (const tag of signals[field.key]) {
+          values?.set(tag, (values.get(tag) ?? 0) + field.weight * multiplier)
+        }
       }
-      for (const titleId of recentIds) {
-        const profile = profileByTitleId.get(titleId)
-        for (const tag of profile?.[field.key] ?? []) values.set(tag, (values.get(tag) ?? 0) + field.weight)
-      }
-      return {
-        label: field.label,
-        tags: [...values.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([tag]) => tag),
-      }
-    }).filter((field) => field.tags.length > 0)
-  }, [favoriteIds, recentIds, profileByTitleId])
+    }
+
+    favoriteIds.forEach((titleId) => addTitleSignals(titleId, 3))
+    recentIds.forEach((titleId) => addTitleSignals(titleId, 1))
+
+    return dnaDisplayFields.map((field) => ({
+      label: field.label,
+      tags: [...(valuesByField.get(field.key) ?? new Map()).entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 4)
+        .map(([tag]) => tag),
+    })).filter((field) => field.tags.length > 0)
+  }, [favoriteIds, recentIds, profileByTitleId, titleById])
 
   const recommendations = useMemo(() => {
     const weightedTags = new Map<string, number>()
-    const addWeighted = (profile: DnaProfile | undefined, multiplier: number) => {
-      if (!profile) return
-      for (const tag of profile.theme_tags) weightedTags.set(tag, (weightedTags.get(tag) ?? 0) + 3 * multiplier)
-      for (const tag of profile.mood_tags) weightedTags.set(tag, (weightedTags.get(tag) ?? 0) + 2.4 * multiplier)
-      for (const tag of profile.emotional_tags) weightedTags.set(tag, (weightedTags.get(tag) ?? 0) + 2 * multiplier)
-      for (const tag of profile.story_tags) weightedTags.set(tag, (weightedTags.get(tag) ?? 0) + 1.8 * multiplier)
-      for (const tag of profile.visual_tags) weightedTags.set(tag, (weightedTags.get(tag) ?? 0) + 1.2 * multiplier)
-      for (const tag of profile.setting_tags) weightedTags.set(tag, (weightedTags.get(tag) ?? 0) + multiplier)
-      for (const tag of profile.character_tags) weightedTags.set(tag, (weightedTags.get(tag) ?? 0) + multiplier)
+    const addWeighted = (titleId: string, multiplier: number) => {
+      const signals = signalsForTitle(titleById.get(titleId), profileByTitleId.get(titleId))
+      for (const field of dnaDisplayFields) {
+        for (const tag of signals[field.key]) {
+          weightedTags.set(tag, (weightedTags.get(tag) ?? 0) + field.weight * multiplier)
+        }
+      }
     }
 
-    favoriteIds.forEach((id) => addWeighted(profileByTitleId.get(id), 1))
-    recentIds.forEach((id) => addWeighted(profileByTitleId.get(id), 0.34))
+    favoriteIds.forEach((id) => addWeighted(id, 1))
+    recentIds.forEach((id) => addWeighted(id, 0.34))
     if (!weightedTags.size) return []
 
-    return profiles.flatMap((profile) => {
-      if (ownedIds.has(profile.title_id)) return []
-      const title = titles.find((item) => item.id === profile.title_id)
-      if (!title) return []
-
-      const sharedTags = tagsFor(profile)
+    return titles.flatMap((title) => {
+      if (ownedIds.has(title.id)) return []
+      const profile = profileByTitleId.get(title.id)
+      const signals = signalsForTitle(title, profile)
+      const candidateTags = dnaDisplayFields.flatMap((field) => signals[field.key])
+      const sharedTags = candidateTags
         .filter((tag, index, list) => list.indexOf(tag) === index && weightedTags.has(tag))
         .sort((a, b) => (weightedTags.get(b) ?? 0) - (weightedTags.get(a) ?? 0))
         .slice(0, 3)
@@ -171,7 +208,7 @@ export default function ExperiencePage() {
     })
       .sort((a, b) => b.score - a.score)
       .slice(0, 6)
-  }, [favoriteIds, recentIds, profiles, profileByTitleId, ownedIds, titles])
+  }, [favoriteIds, recentIds, profileByTitleId, ownedIds, titleById, titles])
 
   const handleDetectiveSearch = async () => {
     if (description.trim().length < 8) {
@@ -242,7 +279,6 @@ export default function ExperiencePage() {
   }
 
   const signedIn = Boolean(userId)
-  const dnaReady = !dnaLoading && !dnaError && profiles.length > 0
   const sourceCount = new Set([...favoriteIds, ...recentIds]).size
   const hasPersonalDNA = personalDNA.length > 0
 
@@ -289,10 +325,10 @@ export default function ExperiencePage() {
                 <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{translate('Sign in to connect your favorites and recently watched titles to a personal Movie DNA. Movie Detective can search Glacier’s saved public catalogue without signing in.')}</p>
                 <a href={localizePath('/login')} className="mt-5 inline-flex rounded-full bg-[var(--accent)] px-5 py-3 text-sm font-semibold text-[#101628]">{translate('Sign in')}</a>
               </div>
-            ) : !dnaReady || !hasPersonalDNA ? (
+            ) : !hasPersonalDNA ? (
               <div className="relative z-10 mt-8 rounded-2xl border border-[var(--line)] bg-[var(--page)]/60 p-5">
-                <h3 className="font-serif text-xl text-[var(--text)]">{translate('Your DNA is taking shape.')}</h3>
-                <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{translate('Save or open a few titles, and Glacier will start finding the patterns in your taste.')}</p>
+                <h3 className="font-serif text-xl text-[var(--text)]">{translate(sourceCount > 0 ? 'Your saved titles need more detail.' : 'Your DNA is taking shape.')}</h3>
+                <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{translate(sourceCount > 0 ? 'Your lists are connected, but those catalogue entries do not yet contain enough genre or story information to identify taste signals.' : 'Save or open a few titles, and Glacier will start finding the patterns in your taste.')}</p>
                 <p className="mt-4 text-xs text-[var(--muted)]">{translate('Titles contributing to your profile')}: {sourceCount}</p>
               </div>
             ) : (
@@ -315,7 +351,7 @@ export default function ExperiencePage() {
                     </div>
                   ))}
                 </div>
-                <p className="border-t border-[var(--line)] pt-4 text-xs text-[var(--muted)]">{translate('Built from your favorites and recently watched titles. Your lists stay private to your account.')}</p>
+                <p className="border-t border-[var(--line)] pt-4 text-xs text-[var(--muted)]">{translate('Built from your favorites and recently watched titles. Your lists stay private to your account. Early signals use catalogue genres and summaries; approved curator tags take priority.')}</p>
               </div>
             )}
 
@@ -388,7 +424,7 @@ export default function ExperiencePage() {
             <a href={localizePath('/categories')} className="text-xs font-semibold text-[var(--accent)] hover:underline">{translate('Explore all titles')} ↗</a>
           </div>
 
-          {dnaReady && recommendations.length > 0 ? (
+          {recommendations.length > 0 ? (
             <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
               {recommendations.map(({ profile, sharedTags, title }, index) => (
                 <motion.article key={title.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: Math.min(index * 0.04, 0.2) }} className="group min-w-0">
@@ -398,7 +434,7 @@ export default function ExperiencePage() {
                     </div>
                     <h3 className="mt-3 break-words font-serif text-sm leading-snug text-[var(--text)] group-hover:text-[var(--accent)] sm:text-base"><LocalizedTitle title={title} /></h3>
                   </a>
-                  <p className="mt-1 line-clamp-2 text-[10px] leading-5 text-[var(--muted)]">{(getCurrentLocale() === 'fa' ? profile.identity_summary_fa : profile.identity_summary_en) || title.short_description}</p>
+                  <p className="mt-1 line-clamp-2 text-[10px] leading-5 text-[var(--muted)]">{(getCurrentLocale() === 'fa' ? profile?.identity_summary_fa : profile?.identity_summary_en) || profile?.source_summary_en || title.short_description}</p>
                   <div className="mt-2 flex flex-wrap gap-1">
                     {sharedTags.slice(0, 2).map((tag) => <span key={tag} className="rounded-full border border-[var(--line)] px-2 py-1 text-[9px] text-[var(--muted)]">{translate(tag)}</span>)}
                   </div>
