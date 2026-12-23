@@ -242,7 +242,7 @@ as $glacier_semantic_search$
                 when numnode(usable_groups.simple_query) > 0
                   and documents.search_document @@ usable_groups.simple_query
                 then ts_rank_cd(
-                  array[0.20, 0.45, 0.90, 1.40]::real[],
+                  array[0.10, 0.25, 0.60, 1.00]::real[],
                   documents.search_document,
                   usable_groups.simple_query,
                   32
@@ -253,7 +253,7 @@ as $glacier_semantic_search$
                 when numnode(usable_groups.english_query) > 0
                   and documents.english_search_document @@ usable_groups.english_query
                 then ts_rank_cd(
-                  array[0.20, 0.45, 0.90, 1.40]::real[],
+                  array[0.10, 0.25, 0.60, 1.00]::real[],
                   documents.english_search_document,
                   usable_groups.english_query,
                   32
