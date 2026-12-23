@@ -73,7 +73,8 @@ test('does not infer a dark mood from the title phrase The Dark Knight', () => {
 
 test('recognizes dark tone language in True Detective-like crime descriptions', () => {
   const signals = inferMovieDnaSignals({
-    short_description: 'A dark, atmospheric crime mystery follows two investigators through a grim case.',
+    title: 'True Detective',
+    short_description: 'True Detective is a dark, atmospheric crime mystery following two investigators through a grim case.',
   })
 
   assert.ok(signals.mood_tags.includes('Dark'))
