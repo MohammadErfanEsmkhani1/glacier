@@ -57,7 +57,7 @@ const CONCEPTS: ConceptDefinition[] = [
   { key: 'character-animal', weight: 1.1, triggers: ['animal', 'dog', 'cat', 'horse', 'pet'], aliases: ['animal', 'animals', 'dog', 'dogs', 'cat', 'cats', 'horse', 'horses', 'pet', 'pets', 'creature companion', 'talking animal'] },
   { key: 'character-clown', weight: 1.0, triggers: ['clown', 'circus performer'], aliases: ['clown', 'clowns', 'circus performer', 'jester', 'harlequin'] },
 
-  { key: 'age-older-person', weight: 1.05, triggers: ['grandpa', 'grandfather', 'granddad', 'grandad', 'grandmother', 'grandma', 'elderly', 'elderly person', 'senior', 'senior citizen', 'old man', 'old woman', 'older man', 'older woman', 'retired', 'retired man', 'retired woman', 'pensioner', 'widower', 'widow', 'aged', 'پدربزرگ', 'مادربزرگ', 'پیرمرد', 'پیرزن'], aliases: ['grandpa', 'grandfather', 'granddad', 'grandad', 'grandma', 'grandmother', 'elderly', 'elder', 'older', 'old man', 'old woman', 'senior', 'retired', 'pensioner', 'widower', 'widow', 'aged', 'پدربزرگ', 'مادربزرگ', 'پیرمرد', 'پیرزن', 'سالمند'] },
+  { key: 'age-older-person', weight: 1.05, triggers: ['grandpa', 'grandfather', 'granddad', 'grandad', 'grandmother', 'grandma', 'elderly', 'elderly person', 'senior', 'senior citizen', 'old man', 'old woman', 'older man', 'older woman', 'retired', 'retired man', 'retired woman', 'pensioner', 'widower', 'widow', 'aged', 'پدربزرگ', 'مادربزرگ', 'پیرمرد', 'پیرزن'], aliases: ['grandpa', 'grandfather', 'granddad', 'grandad', 'grandma', 'grandmother', 'elderly', 'elder', 'older', 'old man', 'old woman', 'senior', 'retired', 'pensioner', 'widower', 'widow', 'aged', 'grandparent', 'grandparents', 'grandchild', 'grandchildren', 'grandson', 'grandsons', 'granddaughter', 'granddaughters', 'grandkid', 'grandkids', 'پدربزرگ', 'مادربزرگ', 'پیرمرد', 'پیرزن', 'سالمند'] },
   { key: 'age-young-person', weight: 1.05, triggers: ['son', 'daughter', 'boy', 'girl', 'child', 'kid', 'baby', 'toddler', 'infant', 'teenager', 'teen', 'teenage boy', 'teenage girl', 'young boy', 'young girl', 'youngster', 'grandson', 'granddaughter', 'grandchild', 'grandchildren', 'scout', 'explorer', 'کودک', 'بچه', 'پسر', 'دختر', 'نوجوان'], aliases: ['boy', 'girl', 'child', 'children', 'kid', 'kids', 'baby', 'babies', 'toddler', 'infant', 'grandchild', 'grandchildren', 'teenager', 'teenagers', 'teen', 'youngster', 'scout', 'explorer', 'youth', 'young person', 'young people', 'کودک', 'بچه', 'پسر', 'دختر', 'نوجوان'] },
   { key: 'relationship-parent-child', weight: 1.25, triggers: ['father and son', 'father and daughter', 'mother and son', 'mother and daughter', 'parent and child', 'parent child', 'father son relationship', 'mother daughter relationship'], aliases: ['parent child', 'father son', 'father daughter', 'mother child', 'mother daughter', 'family bond', 'parenting', 'raising a child', 'child custody'] },
   { key: 'relationship-friends', weight: 1.15, triggers: ['best friends', 'unlikely friends', 'two friends', 'friendship', 'become friends', 'bonds with'], aliases: ['friendship', 'friends', 'best friends', 'unlikely friends', 'companionship', 'buddy', 'buddies', 'sidekick', 'partners', 'unlikely pair', 'odd couple'] },
@@ -105,6 +105,22 @@ const CONCEPTS: ConceptDefinition[] = [
   { key: 'object-treasure', weight: 1.0, triggers: ['treasure', 'hidden treasure', 'buried treasure', 'treasure hunt'], aliases: ['treasure', 'treasure hunt', 'hidden treasure', 'buried treasure', 'gold', 'artifact', 'artefact', 'map', 'map to treasure'] },
   { key: 'object-magic', weight: 1.0, triggers: ['magical object', 'magic object', 'cursed object', 'magic item'], aliases: ['magic object', 'magical object', 'cursed object', 'artifact', 'amulet', 'ring', 'wand', 'relic', 'talisman'] },
 ];
+
+// A specific relationship clue keeps a grandparent/grandchild story distinct
+// from any story that merely pairs an older character with a child.
+const GRANDPARENT_RELATIONSHIP: ConceptDefinition = {
+  key: 'relationship-grandparent-grandchild',
+  weight: 1.75,
+  triggers: [],
+  aliases: ['grandson', 'grandsons', 'granddaughter', 'granddaughters', 'grandchild', 'grandchildren', 'grandkid', 'grandkids'],
+};
+
+const GRANDPARENT_ROLE_TOKENS = new Set([
+  'grandpa', 'grandfather', 'granddad', 'grandad', 'grandma', 'grandmother', 'grandparent',
+]);
+const GRANDPARENT_DESCENDANT_TOKENS = new Set([
+  'son', 'daughter', 'grandson', 'granddaughter', 'grandchild', 'grandchildren', 'grandkid', 'grandkids',
+]);
 
 const STOP_WORDS = new Set((
   'a an the and or but if then than so because as at by for from in into of on onto to with without about after before during over under through across around against between among is are was were be been being am do does did have has had having can could will would should may might must it its this that these those there here who whom whose which what when where why how i me my mine we us our you your he him his she her hers they them their theirs someone somebody anyone anybody something anything someone s one movie movies film films flick picture cinema story stories tale kind type called named titled looking find searching remember remembered forget forgot forgotten another some any all many much more most very quite just really own his her their my as if than then too not no any without except excluding avoid minus please looking for about genre genres از به با در را و یا که این آن برای یک من تو او ما شما آنها هست است بود شد می های درباره روی تا اگر اما هم هر چه کجا چرا چگونه فیلم فیلمی داستان'
@@ -256,6 +272,28 @@ function matchingConcepts(tokens: string[]) {
     }
   });
 
+  // When the user says "grandpa and son" (or a similar family pairing),
+  // retain the explicit descendant relationship as its own clue. Exclude
+  // son-in-law/daughter-in-law so those phrases are not mistaken for a
+  // grandchild relationship.
+  const grandparentIndexes = tokens.flatMap((token, index) =>
+    GRANDPARENT_ROLE_TOKENS.has(singularForm(token)) ? [index] : []
+  );
+  const descendantIndexes = tokens.flatMap((token, index) => {
+    const inLaw = (tokens[index + 1] === 'in' && tokens[index + 2] === 'law')
+      || (tokens[index - 1] === 'in' && tokens[index + 1] === 'law');
+    return GRANDPARENT_DESCENDANT_TOKENS.has(singularForm(token)) && !inLaw ? [index] : [];
+  });
+
+  if (grandparentIndexes.length && descendantIndexes.length) {
+    const relationshipIsNegated = [...grandparentIndexes, ...descendantIndexes]
+      .some((index) => tokenIsNegated(tokens, index));
+    matches.set(GRANDPARENT_RELATIONSHIP.key, {
+      concept: GRANDPARENT_RELATIONSHIP,
+      negated: relationshipIsNegated,
+    });
+  }
+
   return { matches, consumed };
 }
 
@@ -281,8 +319,11 @@ function expandAliasForms(alias: string) {
 }
 
 export function buildDetectiveSearchPlan(description: string): DetectiveSearchPlan {
-  const queryText = description.trim().slice(0, 700);
-  const tokens = normalize(description).split(' ').filter(Boolean);
+  // Normalize common title abbreviations before both parsing and direct-title
+  // lookup, so "Dr. Doom" and "Doctor Doom" produce the same search terms.
+  const normalizedQuery = normalize(description).replace(/\bdr\b/g, 'doctor');
+  const queryText = normalizedQuery.slice(0, 700);
+  const tokens = normalizedQuery.split(' ').filter(Boolean);
   const { matches, consumed } = matchingConcepts(tokens);
   const positive = new Map<string, { aliases: string[]; weight: number }>();
   const excluded = new Map<string, { aliases: string[]; weight: number }>();
