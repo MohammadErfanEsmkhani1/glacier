@@ -1,13 +1,14 @@
 -- General semantic Movie Detective search for Glacier's saved catalogue.
 --
--- This replaces the earlier hand-expanded OR matcher with a compositional
--- concept query. The browser sends synonym groups, their relative weights,
--- optional excluded concepts, and the original description. Each synonym
--- group is one independent clue: a result must match enough different groups,
--- not merely one incidental word from a long sentence.
+-- Query clues are grouped by a free, compositional parser. Synonyms within one
+-- group are alternatives; different groups are independent clues. Results must
+-- cover enough independent clues to avoid being returned for one incidental
+-- word. Field weights favor title and catalogue metadata over incidental DNA.
 --
--- Results still come exclusively from public Glacier titles and approved
--- Movie DNA/source summaries. Draft profiles are never joined or returned.
+-- English and simple-language vectors are both searched: the English stemmer
+-- improves ordinary verb/plural matching, while "simple" preserves exact
+-- English tokens and Persian text. Only public titles and approved DNA/source
+-- summaries are searched. Draft profiles are never joined or returned.
 
 create or replace function public.search_title_dna_semantic(
   p_query_text text,
@@ -70,21 +71,29 @@ as $glacier_semantic_search$
       websearch_to_tsquery(
         'simple',
         regexp_replace(raw_groups.group_text, '[|]+', ' OR ', 'g')
-      ) as query
+      ) as simple_query,
+      websearch_to_tsquery(
+        'english',
+        regexp_replace(raw_groups.group_text, '[|]+', ' OR ', 'g')
+      ) as english_query
     from raw_groups
   ),
   usable_groups as (
-    select query_groups.group_id, query_groups.group_weight, query_groups.query
+    select
+      query_groups.group_id,
+      query_groups.group_weight,
+      query_groups.simple_query,
+      query_groups.english_query
     from query_groups
-    where numnode(query_groups.query) > 0
+    where numnode(query_groups.simple_query) > 0
+       or numnode(query_groups.english_query) > 0
   ),
   group_summary as (
     select count(*)::integer as group_count
     from usable_groups
   ),
   raw_exclusions as (
-    select
-      left(btrim(input.group_text), 1800) as group_text
+    select left(btrim(input.group_text), 1800) as group_text
     from unnest(coalesce(p_excluded_groups, array[]::text[]))
       with ordinality as input(group_text, group_order)
     where nullif(btrim(input.group_text), '') is not null
@@ -92,17 +101,27 @@ as $glacier_semantic_search$
     limit 8
   ),
   excluded_groups as (
-    select websearch_to_tsquery(
-      'simple',
-      regexp_replace(raw_exclusions.group_text, '[|]+', ' OR ', 'g')
-    ) as query
+    select
+      websearch_to_tsquery(
+        'simple',
+        regexp_replace(raw_exclusions.group_text, '[|]+', ' OR ', 'g')
+      ) as simple_query,
+      websearch_to_tsquery(
+        'english',
+        regexp_replace(raw_exclusions.group_text, '[|]+', ' OR ', 'g')
+      ) as english_query
     from raw_exclusions
   ),
   title_query as (
-    select websearch_to_tsquery(
-      'simple',
-      left(btrim(coalesce(p_query_text, '')), 700)
-    ) as query
+    select
+      websearch_to_tsquery(
+        'simple',
+        left(btrim(coalesce(p_query_text, '')), 700)
+      ) as simple_query,
+      websearch_to_tsquery(
+        'english',
+        left(btrim(coalesce(p_query_text, '')), 700)
+      ) as english_query
   ),
   documents as (
     select
@@ -128,43 +147,8 @@ as $glacier_semantic_search$
       coalesce(d.source_summary_en, '') as source_summary_en,
       d.source_page_title,
       d.source_url,
-      setweight(
-        to_tsvector('simple', coalesce(t.title, '')),
-        'A'
-      ) as title_document,
-      setweight(
-        to_tsvector('simple', concat_ws(' ',
-          t.kind::text,
-          t.genre
-        )),
-        'B'
-      ) as category_document,
-      setweight(
-        to_tsvector('simple', concat_ws(' ',
-          t.short_description,
-          t.full_description,
-          t.actors,
-          t.director,
-          d.source_summary_en
-        )),
-        'C'
-      ) as synopsis_document,
-      setweight(
-        to_tsvector('simple', concat_ws(' ',
-          d.identity_summary_en,
-          d.identity_summary_fa,
-          array_to_string(d.mood_tags, ' '),
-          array_to_string(d.theme_tags, ' '),
-          array_to_string(d.emotional_tags, ' '),
-          array_to_string(d.story_tags, ' '),
-          array_to_string(d.visual_tags, ' '),
-          array_to_string(d.setting_tags, ' '),
-          array_to_string(d.character_tags, ' '),
-          array_to_string(d.scene_clues_en, ' '),
-          array_to_string(d.scene_clues_fa, ' ')
-        )),
-        'D'
-      ) as dna_document,
+      to_tsvector('simple', coalesce(t.title, '')) as title_document,
+      to_tsvector('english', coalesce(t.title, '')) as english_title_document,
       (
         setweight(to_tsvector('simple', coalesce(t.title, '')), 'A')
         || setweight(to_tsvector('simple', concat_ws(' ', t.kind::text, t.genre)), 'B')
@@ -188,7 +172,31 @@ as $glacier_semantic_search$
           array_to_string(d.scene_clues_en, ' '),
           array_to_string(d.scene_clues_fa, ' ')
         )), 'D')
-      ) as search_document
+      ) as search_document,
+      (
+        setweight(to_tsvector('english', coalesce(t.title, '')), 'A')
+        || setweight(to_tsvector('english', concat_ws(' ', t.kind::text, t.genre)), 'B')
+        || setweight(to_tsvector('english', concat_ws(' ',
+          t.short_description,
+          t.full_description,
+          t.actors,
+          t.director,
+          d.source_summary_en
+        )), 'C')
+        || setweight(to_tsvector('english', concat_ws(' ',
+          d.identity_summary_en,
+          d.identity_summary_fa,
+          array_to_string(d.mood_tags, ' '),
+          array_to_string(d.theme_tags, ' '),
+          array_to_string(d.emotional_tags, ' '),
+          array_to_string(d.story_tags, ' '),
+          array_to_string(d.visual_tags, ' '),
+          array_to_string(d.setting_tags, ' '),
+          array_to_string(d.character_tags, ' '),
+          array_to_string(d.scene_clues_en, ' '),
+          array_to_string(d.scene_clues_fa, ' ')
+        )), 'D')
+      ) as english_search_document
     from public.titles t
     left join public.title_dna d
       on d.title_id = t.id
@@ -198,24 +206,58 @@ as $glacier_semantic_search$
     select
       documents.title_id,
       count(*) filter (
-        where documents.search_document @@ usable_groups.query
+        where (
+          numnode(usable_groups.simple_query) > 0
+          and documents.search_document @@ usable_groups.simple_query
+        ) or (
+          numnode(usable_groups.english_query) > 0
+          and documents.english_search_document @@ usable_groups.english_query
+        )
       )::integer as matched_group_count,
       count(*) filter (
-        where documents.title_document @@ usable_groups.query
+        where (
+          numnode(usable_groups.simple_query) > 0
+          and documents.title_document @@ usable_groups.simple_query
+        ) or (
+          numnode(usable_groups.english_query) > 0
+          and documents.english_title_document @@ usable_groups.english_query
+        )
       )::integer as title_group_count,
       sum(
         case
-          when documents.search_document @@ usable_groups.query then
-            usable_groups.group_weight
-            * (
-              1.0
-              + ts_rank_cd(
-                array[0.20, 0.45, 0.90, 1.40]::real[],
-                documents.search_document,
-                usable_groups.query,
-                32
-              )
+          when (
+            numnode(usable_groups.simple_query) > 0
+            and documents.search_document @@ usable_groups.simple_query
+          ) or (
+            numnode(usable_groups.english_query) > 0
+            and documents.english_search_document @@ usable_groups.english_query
+          )
+          then usable_groups.group_weight * (
+            1.0 + greatest(
+              case
+                when numnode(usable_groups.simple_query) > 0
+                  and documents.search_document @@ usable_groups.simple_query
+                then ts_rank_cd(
+                  array[0.20, 0.45, 0.90, 1.40]::real[],
+                  documents.search_document,
+                  usable_groups.simple_query,
+                  32
+                )
+                else 0.0
+              end,
+              case
+                when numnode(usable_groups.english_query) > 0
+                  and documents.english_search_document @@ usable_groups.english_query
+                then ts_rank_cd(
+                  array[0.20, 0.45, 0.90, 1.40]::real[],
+                  documents.english_search_document,
+                  usable_groups.english_query,
+                  32
+                )
+                else 0.0
+              end
             )
+          )
           else 0.0
         end
       )::double precision as weighted_score
@@ -238,8 +280,16 @@ as $glacier_semantic_search$
       (
         (
           group_summary.group_count = 0
-          and numnode(title_query.query) > 0
-          and documents.title_document @@ title_query.query
+          and (
+            (
+              numnode(title_query.simple_query) > 0
+              and documents.title_document @@ title_query.simple_query
+            )
+            or (
+              numnode(title_query.english_query) > 0
+              and documents.english_title_document @@ title_query.english_query
+            )
+          )
         )
         or
         (
@@ -255,8 +305,13 @@ as $glacier_semantic_search$
       and not exists (
         select 1
         from excluded_groups
-        where numnode(excluded_groups.query) > 0
-          and documents.search_document @@ excluded_groups.query
+        where (
+          numnode(excluded_groups.simple_query) > 0
+          and documents.search_document @@ excluded_groups.simple_query
+        ) or (
+          numnode(excluded_groups.english_query) > 0
+          and documents.english_search_document @@ excluded_groups.english_query
+        )
       )
   )
   select
@@ -313,6 +368,6 @@ grant execute on function public.search_title_dna_semantic(text, text[], real[],
   to anon, authenticated, service_role;
 
 comment on function public.search_title_dna_semantic(text, text[], real[], text[], integer) is
-  'Compositional, weighted full-text search of Glacier public catalogue titles and approved Movie DNA/source summaries. Requires independent clue-group coverage and supports excluded concepts.';
+  'Compositional, weighted full-text search of Glacier public catalogue titles and approved Movie DNA/source summaries. Uses English stemming plus simple multilingual token matching, independent clue coverage, and exclusions.';
 
 notify pgrst, 'reload schema';
