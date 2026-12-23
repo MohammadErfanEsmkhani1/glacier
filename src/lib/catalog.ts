@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { isSupabaseConfigured, supabase } from './supabase'
 import { getCurrentLocale, localizePath, normalizeSearchText } from './i18n'
+import { fetchAllPages } from './paginatedQuery'
 
 export type CatalogKind = 'movie' | 'series'
 export type CatalogTitle = {
@@ -93,35 +94,29 @@ async function loadCatalog(force = false) {
 
   catalogRequest = (async () => {
     try {
-      const { data, error } = await supabase
+      const catalogRows = await fetchAllPages((from, to) => supabase
         .from('titles')
         .select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured,created_at')
         .order('sort_order', { ascending: true })
         .order('title', { ascending: true })
-
-      if (error) {
-        console.error('Glacier catalogue could not be loaded:', error.message)
-        // Keep previously cached data visible if a background refresh fails.
-        catalogHasLoaded = true
-        notifyCatalogChange()
-        markCatalogLoaded()
-        return
-      }
+        .range(from, to))
 
       let translationsByTitle = new Map<string, { display_title: string; display_mode: 'persian_only' | 'original_and_persian'; short_description: string; full_description: string }>()
       if (getCurrentLocale() === 'fa') {
-        const { data: translationRows, error: translationError } = await supabase
-          .from('title_translations')
-          .select('title_id,display_title,display_mode,short_description,full_description')
-          .eq('language_code', 'fa')
-        if (!translationError) {
-          translationsByTitle = new Map((translationRows ?? []).map((row) => [row.title_id, row] as const))
-        } else {
-          console.info('Persian title translations are not available yet:', translationError.message)
+        try {
+          const translationRows = await fetchAllPages((from, to) => supabase
+            .from('title_translations')
+            .select('title_id,display_title,display_mode,short_description,full_description')
+            .eq('language_code', 'fa')
+            .order('title_id', { ascending: true })
+            .range(from, to))
+          translationsByTitle = new Map(translationRows.map((row) => [row.title_id, row] as const))
+        } catch (error) {
+          console.info('Persian title translations are not available yet:', error instanceof Error ? error.message : error)
         }
       }
 
-      cachedTitles = (data ?? []).map((item) => {
+      cachedTitles = catalogRows.map((item) => {
         const translation = translationsByTitle.get(item.id)
         return {
         id: item.id,
@@ -198,6 +193,11 @@ export function getTitleUrl(item: Pick<CatalogTitle, 'title' | 'slug'>) {
 export { normalizeSearchText }
 
 export function readCatalog(): CatalogTitle[] {
+  return cachedTitles
+}
+
+export async function refreshCatalog(): Promise<CatalogTitle[]> {
+  await loadCatalog(true)
   return cachedTitles
 }
 
