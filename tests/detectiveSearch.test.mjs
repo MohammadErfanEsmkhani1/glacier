@@ -10,14 +10,36 @@ test('understands genres and spelling variants as one broad concept', () => {
   assert.equal(plan.excludedGroups.length, 0)
 })
 
-test('keeps independent character clues separate', () => {
+test('distinguishes a grandparent-descendant relationship from a generic older person and child pair', () => {
   const plan = buildDetectiveSearchPlan('a grandpa and his son')
-  assert.equal(plan.queryGroups.length, 2)
+  assert.equal(plan.queryGroups.length, 3)
   assert.ok(plan.conceptKeys.includes('age-older-person'))
   assert.ok(plan.conceptKeys.includes('age-young-person'))
-  assert.ok(plan.queryGroups.some((group) => group.includes('explorer')))
-  assert.ok(plan.queryGroups.some((group) => group.includes('grandchild')))
+  assert.ok(plan.conceptKeys.includes('relationship-grandparent-grandchild'))
+
+  const relationshipIndex = plan.conceptKeys.indexOf('relationship-grandparent-grandchild')
+  const relationshipGroup = plan.queryGroups[relationshipIndex]
+  assert.ok(relationshipGroup.includes('grandson'))
+  assert.ok(relationshipGroup.includes('grandchild'))
+  assert.ok(!relationshipGroup.includes('explorer'))
+  assert.ok(!relationshipGroup.includes('scout'))
   assert.ok(plan.queryGroups.every((group) => !group.split('|').includes('son')))
+})
+
+test('does not mistake a son-in-law for a grandchild relationship', () => {
+  const plan = buildDetectiveSearchPlan('a grandpa and his son-in-law')
+  assert.ok(plan.conceptKeys.includes('age-older-person'))
+  assert.ok(!plan.conceptKeys.includes('relationship-grandparent-grandchild'))
+})
+
+test('normalizes Dr. title abbreviations for direct catalogue title matching', () => {
+  const abbreviated = buildDetectiveSearchPlan('Dr. Doom')
+  const expanded = buildDetectiveSearchPlan('Doctor Doom')
+  assert.equal(abbreviated.queryText, 'doctor doom')
+  assert.equal(abbreviated.queryText, expanded.queryText)
+  assert.deepEqual(abbreviated.queryGroups, expanded.queryGroups)
+  assert.ok(abbreviated.conceptKeys.includes('character-doctor'))
+  assert.ok(abbreviated.queryGroups.some((group) => group.split('|').includes('doom')))
 })
 
 test('recognizes objects and game-world clues without a special whole-query rule', () => {
