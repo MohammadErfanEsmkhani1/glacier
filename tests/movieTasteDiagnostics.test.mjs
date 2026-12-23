@@ -38,7 +38,7 @@ test('diagnostics explain every candidate outcome with source evidence and score
   const recentOnly = item('candidate-recent-only', { mood_tags: ['Scary'], setting_tags: ['Prison'] })
 
   const result = buildMovieTaste({
-    favorites: [favorite],
+    favorites: [favorite, alreadySaved],
     recent: [favorite, recent],
     catalogue: [favorite, recent, qualifies, alreadySaved, oneCategory, noOverlap, noSignals, recentOnly],
     limit: 6,
