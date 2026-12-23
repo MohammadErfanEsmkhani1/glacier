@@ -247,7 +247,7 @@ as $glacier_semantic_search$
           and coalesce(grouped_scores.matched_group_count, 0) >= case
             when group_summary.group_count <= 2 then group_summary.group_count
             when group_summary.group_count <= 4
-              then greatest(2, ceil(group_summary.group_count * 0.67)::integer)
+              then greatest(2, ceil(group_summary.group_count * 0.60)::integer)
             else greatest(3, ceil(group_summary.group_count * 0.60)::integer)
           end
         )
