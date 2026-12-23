@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { inferMovieDnaSignals } from '../src/lib/movieDnaSignals.ts'
+
+test('extracts distinct signals from catalogue synopsis text', () => {
+  const signals = inferMovieDnaSignals({
+    genre: 'Science Fiction, Adventure / Drama',
+    short_description: 'A young detective investigates a disappearance in a quiet small town.',
+    source_summary_en: 'The journey becomes a test of friendship, courage, and identity.',
+  })
+
+  assert.deepEqual(signals.genre_tags, ['Science Fiction', 'Adventure', 'Drama'])
+  assert.ok(signals.character_tags.includes('Detective'))
+  assert.ok(signals.story_tags.includes('Investigation'))
+  assert.ok(signals.setting_tags.includes('Small town'))
+  assert.ok(signals.theme_tags.includes('Friendship'))
+  assert.ok(signals.theme_tags.includes('Identity'))
+  assert.ok(signals.theme_tags.includes('Courage'))
+})
+
+test('recognizes story and setting alternatives in imported source summaries', () => {
+  const signals = inferMovieDnaSignals({
+    source_summary_en: 'A spaceship crew travels through a time loop to rescue a stranded astronaut.',
+  })
+
+  assert.ok(signals.setting_tags.includes('Outer space'))
+  assert.ok(signals.story_tags.includes('Time travel'))
+  assert.ok(signals.story_tags.includes('Rescue mission'))
+  assert.ok(signals.character_tags.includes('Astronaut'))
+})
+
+test('keeps empty or generic catalogue metadata from inventing signals', () => {
+  const signals = inferMovieDnaSignals({
+    genre: '',
+    short_description: 'A story about a person and their day.',
+  })
+
+  assert.deepEqual(signals.genre_tags, [])
+  assert.deepEqual(signals.mood_tags, [])
+  assert.deepEqual(signals.theme_tags, [])
+  assert.deepEqual(signals.story_tags, [])
+  assert.deepEqual(signals.visual_tags, [])
+  assert.deepEqual(signals.setting_tags, [])
+  assert.deepEqual(signals.character_tags, [])
+})
