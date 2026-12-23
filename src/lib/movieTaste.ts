@@ -286,7 +286,12 @@ export function buildMovieTaste({
     return { key: field.key, label: field.label, tags }
   }).filter((group) => group.tags.length > 0)
 
-  const totalProfileWeight = profileSignals.reduce((total, signal) => total + signal.finalWeight, 0)
+  const profileWeightByGroup = new Map<string, number>()
+  for (const signal of profileSignals) {
+    const group = independentSignalGroup(signal.field, signal.tag)
+    profileWeightByGroup.set(group, Math.max(profileWeightByGroup.get(group) ?? 0, signal.finalWeight))
+  }
+  const totalProfileWeight = [...profileWeightByGroup.values()].reduce((total, weight) => total + weight, 0)
   const ownedIds = new Set([...favoriteIds, ...recentOnlyItems.map((item) => item.id)])
 
   const candidateEvaluations: MovieTasteCandidateDiagnostic[] = catalogueItems.map((candidate) => {
@@ -328,7 +333,8 @@ export function buildMovieTaste({
     const matchedWeightByGroup = new Map<string, number>()
     for (const match of matches) {
       const group = independentSignalGroup(match.field, match.tag)
-      matchedWeightByGroup.set(group, Math.max(matchedWeightByGroup.get(group) ?? 0, match.contribution))
+      const groupWeight = profileWeightByGroup.get(group) ?? match.contribution
+      matchedWeightByGroup.set(group, Math.max(matchedWeightByGroup.get(group) ?? 0, groupWeight))
     }
     const independentMatchCount = matchedWeightByGroup.size
     const supportingFavoriteIds = new Set(matches.flatMap((match) => match.favoriteTitleIds))
