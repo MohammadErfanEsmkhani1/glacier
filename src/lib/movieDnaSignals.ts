@@ -157,7 +157,9 @@ function removeTitleMentions(text: string, title?: string | null) {
   if (titleWords.length < 2) return text
 
   const tokens = text.match(/[\p{L}\p{N}]+|[^\p{L}\p{N}]+/gu) ?? []
-  const wordTokenIndices = tokens.flatMap((token, index) => /^[\p{L}\p{N}]+$/u.test(token) ? [index] : [])
+  const wordTokenIndices = tokens.flatMap((token, index) =>
+    /^[\p{L}\p{N}]+$/u.test(token) ? [index] : [],
+  )
   for (let start = 0; start <= wordTokenIndices.length - titleWords.length; start += 1) {
     const matches = titleWords.every((word, offset) =>
       tokens[wordTokenIndices[start + offset]]?.toLocaleLowerCase() === word.toLocaleLowerCase(),
