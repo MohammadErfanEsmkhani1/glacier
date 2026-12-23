@@ -173,6 +173,29 @@ function removeTitleMentions(text: string, title?: string | null) {
   return tokens.join('')
 }
 
+/**
+ * Removes a one-word curated tag when that word appears in the title but
+ * the independent description-based inference did not support the tag.
+ * This prevents a title word like "Dark" becoming mood evidence by itself,
+ * while preserving Dark when the synopsis contains separate tone evidence.
+ */
+export function filterTitleWordCollisions(
+  title: string | null | undefined,
+  curatedAndInferredTags: string[],
+  inferredTags: string[],
+) {
+  const titleWords = new Set(
+    (title?.normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? [])
+      .map((word) => word.toLocaleLowerCase()),
+  )
+  const inferred = new Set(inferredTags.map((tag) => tag.normalize('NFKC').toLocaleLowerCase()))
+
+  return curatedAndInferredTags.filter((tag) => {
+    const normalized = tag.normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase()
+    return normalized.includes(' ') || !titleWords.has(normalized) || inferred.has(normalized)
+  })
+}
+
 export function inferMovieDnaSignals(input: MovieDnaSignalInput): MovieDnaSignals {
   const text = removeTitleMentions([
     input.short_description,
