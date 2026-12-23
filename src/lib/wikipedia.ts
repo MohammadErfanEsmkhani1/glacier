@@ -305,8 +305,8 @@ const DETECTIVE_GROUPS: Array<{ key: string; tokens: string[]; aliases: string[]
 export function buildDetectiveQueryGroups(description: string) {
   const tokens = tokensFor(description).filter((token) => !GENERIC_CLUE_WORDS.has(token))
   const normalized = normalizeText(description)
-  const explicitUpTitle = /(?:^|[^\\p{L}\\p{N}])up(?:$|[^\\p{L}\\p{N}])/u.test(normalized)
-    && (tokens.length === 0 || /\\b(?:animation|animated|pixar|balloon|wilderness|carl|russell)\\b/u.test(normalized))
+  const explicitUpTitle = /(?:^|[^\p{L}\p{N}])up(?:$|[^\p{L}\p{N}])/u.test(normalized)
+    && (tokens.length === 0 || /\b(?:animation|animated|pixar|balloon|wilderness|carl|russell)\b/u.test(normalized))
   if (explicitUpTitle && !tokens.includes('up')) tokens.push('up')
 
   const grouped = new Map<string, Set<string>>()
