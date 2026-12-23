@@ -15,7 +15,9 @@ test('keeps independent character clues separate', () => {
   assert.equal(plan.queryGroups.length, 2)
   assert.ok(plan.conceptKeys.includes('age-older-person'))
   assert.ok(plan.conceptKeys.includes('age-young-person'))
-  assert.ok(plan.queryGroups.some((group) => group.includes('wilderness explorer')))
+  assert.ok(plan.queryGroups.some((group) => group.includes('explorer')))
+  assert.ok(plan.queryGroups.some((group) => group.includes('grandchild')))
+  assert.ok(plan.queryGroups.every((group) => !group.split('|').includes('son')))
 })
 
 test('recognizes objects and game-world clues without a special whole-query rule', () => {
@@ -63,4 +65,37 @@ test('uses typo correction only when there is a clear concept match', () => {
 test('does not turn filler-only queries into broad catalogue searches', () => {
   const plan = buildDetectiveSearchPlan('a movie about a story')
   assert.equal(plan.queryGroups.length, 0)
+})
+
+test('preserves unknown story details as searchable clues', () => {
+  const plan = buildDetectiveSearchPlan('a lighthouse keeper receives strange radio messages')
+  assert.ok(plan.queryGroups.some((group) => group.includes('lighthouse')))
+  assert.ok(plan.queryGroups.some((group) => group.includes('radio')))
+  assert.ok(plan.queryGroups.some((group) => group.includes('message')))
+})
+
+test('combines a setting, character, and plot without requiring one exact sentence', () => {
+  const plan = buildDetectiveSearchPlan('a detective investigates a murder in a small town')
+  assert.ok(plan.conceptKeys.includes('character-detective'))
+  assert.ok(plan.conceptKeys.includes('plot-investigation') || plan.conceptKeys.includes('genre-crime'))
+  assert.ok(plan.conceptKeys.includes('setting-small-town'))
+  assert.ok(plan.queryGroups.length >= 3)
+})
+
+test('recognizes alternative phrasing for a journey and rescue story', () => {
+  const plan = buildDetectiveSearchPlan('a group goes on a quest to protect a village')
+  assert.ok(plan.conceptKeys.includes('plot-journey') || plan.queryGroups.some((group) => group.includes('quest')))
+  assert.ok(plan.conceptKeys.includes('plot-rescue') || plan.queryGroups.some((group) => group.includes('protect')))
+})
+
+test('keeps a family word from becoming a duplicate concept clue', () => {
+  const plan = buildDetectiveSearchPlan('a funny family comedy')
+  assert.equal(plan.queryGroups.filter((group) => group.includes('comedy')).length, 1)
+  assert.ok(plan.conceptKeys.includes('genre-comedy'))
+})
+
+test('recognizes common Persian genre and character clues', () => {
+  const plan = buildDetectiveSearchPlan('یک فیلم ترسناک درباره ربات')
+  assert.ok(plan.conceptKeys.includes('genre-horror'))
+  assert.ok(plan.conceptKeys.includes('character-robot-ai'))
 })
