@@ -1,4 +1,5 @@
 export type MovieDnaSignalInput = {
+  title?: string | null
   genre?: string | null
   short_description?: string | null
   full_description?: string | null
@@ -27,14 +28,18 @@ type SignalRule = {
 // Small, transparent vocabulary-based fallbacks. These are deliberately
 // conservative: curated admin DNA remains authoritative when present.
 const SIGNAL_RULES: SignalRule[] = [
-  { field: 'mood_tags', tag: 'Dark', patterns: [/\bdark\b/i, /\bgrim\b/i, /\bbleak\b/i, /\bgritty\b/i] },
+  { field: 'mood_tags', tag: 'Dark', patterns: [
+    /\bdark\s+(?:and\s+)?(?:atmosphere|tone|mood|world|setting|themes?|story|subject matter|comedy|fantasy|drama|thriller|crime|mystery|secrets?|humou?r)\b/i,
+    /\bdark\s*,?\s*(?:brooding|gritty|grim|bleak|sinister|haunting|moody|atmospheric|disturbing)\b/i,
+    /\b(?:grim|bleak|gritty|noir|sinister|brooding|somber|oppressive|macabre)\b/i,
+  ] },
   { field: 'mood_tags', tag: 'Funny', patterns: [/\bcomedy\b/i, /\bfunny\b/i, /\bhilarious\b/i, /\bhumou?r\b/i, /\bsatire\b/i] },
   { field: 'mood_tags', tag: 'Scary', patterns: [/\bhorror\b/i, /\bscary\b/i, /\bterrifying\b/i, /\bhaunted\b/i] },
   { field: 'mood_tags', tag: 'Suspenseful', patterns: [/\bsuspense\b/i, /\bthriller\b/i, /\bhigh stakes\b/i, /\bcat and mouse\b/i] },
   { field: 'mood_tags', tag: 'Emotional', patterns: [/\bemotional\b/i, /\bheartwarming\b/i, /\bheartbreaking\b/i, /\btearjerker\b/i] },
   { field: 'mood_tags', tag: 'Hopeful', patterns: [/\bhopeful\b/i, /\binspiring\b/i, /\buplifting\b/i, /\boptimistic\b/i] },
-  { field: 'mood_tags', tag: 'Romantic', patterns: [/\bromance\b/i, /\bromantic\b/i, /\blove story\b/i] },
-  { field: 'mood_tags', tag: 'Mysterious', patterns: [/\bmystery\b/i, /\bmysterious\b/i, /\bunsolved\b/i, /\bhidden truth\b/i] },
+  { field: 'mood_tags', tag: 'Romantic', patterns: [/\bromance\b/i, /\bromantic comedy\b/i, /\bromantic tone\b/i, /\bromantic atmosphere\b/i] },
+  { field: 'mood_tags', tag: 'Mysterious', patterns: [/\bmysterious\b/i, /\benigmatic\b/i, /\bcryptic\b/i, /\beerie\b/i, /\bpuzzling\b/i, /\buncanny\b/i] },
 
   { field: 'theme_tags', tag: 'Family', patterns: [/\bfamily\b/i, /\bparent(?:s|hood)?\b/i, /\bgrand(?:father|mother|parent|son|daughter|child)\b/i] },
   { field: 'theme_tags', tag: 'Friendship', patterns: [/\bfriends?\b/i, /\bfriendship\b/i, /\bbuddy\b/i, /\bcompanionship\b/i] },
@@ -42,10 +47,10 @@ const SIGNAL_RULES: SignalRule[] = [
   { field: 'theme_tags', tag: 'Justice', patterns: [/\bjustice\b/i, /\btrial\b/i, /\blegal system\b/i, /\binjustice\b/i] },
   { field: 'theme_tags', tag: 'Courage', patterns: [/\bcourage\b/i, /\bbrave\b/i, /\bbravery\b/i, /\bface their fears\b/i] },
   { field: 'theme_tags', tag: 'Freedom', patterns: [/\bfreedom\b/i, /\bliberation\b/i, /\boppression\b/i, /\besca(?:pe|ping) captivity\b/i] },
-  { field: 'theme_tags', tag: 'Love', patterns: [/\bromance\b/i, /\bromantic relationship\b/i, /\blove story\b/i, /\bfall(?:s|ing)? in love\b/i] },
+  { field: 'theme_tags', tag: 'Love', patterns: [/\bromantic relationship\b/i, /\blove story\b/i, /\bfall(?:s|ing)? in love\b/i] },
   { field: 'theme_tags', tag: 'Sacrifice', patterns: [/\bsacrifice\b/i, /\bsacrifices\b/i, /\bselfless\b/i, /\brisk(?:s|ing)? everything\b/i] },
   { field: 'theme_tags', tag: 'Revenge', patterns: [/\brevenge\b/i, /\bvengeance\b/i, /\bavenge\b/i, /\bpayback\b/i] },
-  { field: 'theme_tags', tag: 'Survival', patterns: [/\bsurvival\b/i, /\bsurvive\b/i, /\bstay alive\b/i, /\bstranded\b/i] },
+  { field: 'theme_tags', tag: 'Survival', patterns: [/\bsurvival\b/i, /\bsurvive\b/i, /\bstay alive\b/i] },
   { field: 'theme_tags', tag: 'Power and corruption', patterns: [/\bcorruption\b/i, /\babuse of power\b/i, /\bpower struggle\b/i, /\bdictator\b/i] },
   { field: 'theme_tags', tag: 'Memory', patterns: [/\bmemory loss\b/i, /\bamnesia\b/i, /\berased memories\b/i, /\bregain(?:s|ed)? (?:their )?memories\b/i, /\bforgotten past\b/i] },
   { field: 'theme_tags', tag: 'Coming of age', patterns: [/\bcoming of age\b/i, /\bgrowing up\b/i, /\badolescen(?:t|ce)\b/i] },
@@ -56,16 +61,19 @@ const SIGNAL_RULES: SignalRule[] = [
   { field: 'emotional_tags', tag: 'Hope', patterns: [/\bhope\b/i, /\bnew beginning\b/i, /\bsecond chance\b/i, /\bredemption\b/i] },
 
   { field: 'story_tags', tag: 'Time travel', patterns: [/\btime travel\b/i, /\btime machine\b/i, /\btime loop\b/i, /\btemporal paradox\b/i] },
-  { field: 'story_tags', tag: 'Survival story', patterns: [/\bsurvival\b/i, /\bstruggle to survive\b/i, /\bstranded\b/i, /\blast survivor\b/i] },
+  { field: 'story_tags', tag: 'Survival story', patterns: [/\bstruggle to survive\b/i, /\bstranded\b/i, /\blast survivor\b/i] },
   { field: 'story_tags', tag: 'Rescue mission', patterns: [/\brescue\b/i, /\bsave(?:s|d|ing)? (?:the|his|her|their|a|an)\b/i, /\bmission to save\b/i] },
   { field: 'story_tags', tag: 'Journey', patterns: [/\bjourney\b/i, /\broad trip\b/i, /\bquest\b/i, /\bexpedition\b/i, /\bvoyage\b/i] },
-  { field: 'story_tags', tag: 'Investigation', patterns: [/\binvestigat(?:e|es|ed|ing|ion)\b/i, /\bdetective\b/i, /\bsolve(?:s|d)? (?:the )?(?:mystery|crime)\b/i] },
+  { field: 'story_tags', tag: 'Investigation', patterns: [
+    /\binvestigat(?:e|es|ed|ing|ion|ions)\b/i,
+    /\bsolve(?:s|d)? (?:the )?(?:mystery|crime|case)\b/i,
+    /\b(?:murder|criminal|police) investigation\b/i,
+    /\bcold case\b/i,
+  ] },
   { field: 'story_tags', tag: 'Heist', patterns: [/\bheist\b/i, /\brob(?:bery|s|bed)\b/i, /\bstolen treasure\b/i] },
   { field: 'story_tags', tag: 'Escape', patterns: [/\bescape\b/i, /\bbreak out\b/i, /\bprison break\b/i, /\bon the run\b/i] },
-  { field: 'story_tags', tag: 'Revenge', patterns: [/\brevenge\b/i, /\bvengeance\b/i, /\bseeking revenge\b/i] },
   { field: 'story_tags', tag: 'Mystery', patterns: [/\bmystery\b/i, /\bwhodunit\b/i, /\bunsolved\b/i, /\bhidden secret\b/i] },
   { field: 'story_tags', tag: 'Found family', patterns: [/\bfound family\b/i, /\bchosen family\b/i, /\bunlikely family\b/i] },
-  { field: 'story_tags', tag: 'Coming of age', patterns: [/\bcoming of age\b/i, /\bgrowing up\b/i, /\badolescen(?:t|ce)\b/i] },
 
   { field: 'visual_tags', tag: 'Animated', patterns: [/\banimat(?:ed|ion)\b/i, /\bcartoon\b/i, /\bstop motion\b/i] },
   { field: 'visual_tags', tag: 'Black and white', patterns: [/\bblack and white\b/i, /\bmonochrome\b/i] },
@@ -99,18 +107,115 @@ const SIGNAL_RULES: SignalRule[] = [
   { field: 'character_tags', tag: 'Animal companion', patterns: [/\btalking animal\b/i, /\banimal companion\b/i, /\bpet\b/i] },
 ]
 
+const GENRE_NAMES: Record<string, string> = {
+  action: 'Action',
+  adventure: 'Adventure',
+  animation: 'Animation',
+  biography: 'Biography',
+  comedy: 'Comedy',
+  crime: 'Crime',
+  documentary: 'Documentary',
+  drama: 'Drama',
+  family: 'Family',
+  fantasy: 'Fantasy',
+  'film noir': 'Film-Noir',
+  history: 'History',
+  horror: 'Horror',
+  music: 'Music',
+  musical: 'Musical',
+  mystery: 'Mystery',
+  romance: 'Romance',
+  'science fiction': 'Science Fiction',
+  sport: 'Sport',
+  sports: 'Sport',
+  thriller: 'Thriller',
+  war: 'War',
+  western: 'Western',
+}
+
+const GENRE_ALIASES: Record<string, string> = {
+  'sci fi': 'Science Fiction',
+  scifi: 'Science Fiction',
+  'science fiction': 'Science Fiction',
+  'science fiction film': 'Science Fiction',
+  'film noir': 'Film-Noir',
+  'rom com': 'Romantic Comedy',
+  'romantic comedy': 'Romantic Comedy',
+}
+
+function genreLookupKey(value: string) {
+  return value
+    .normalize('NFKC')
+    .toLocaleLowerCase()
+    .replace(/[\p{P}\p{S}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function normalizeGenreTag(value: string) {
+  const cleaned = value.normalize('NFKC').replace(/\s+/g, ' ').trim()
+  const key = genreLookupKey(cleaned)
+  return GENRE_ALIASES[key] ?? GENRE_NAMES[key] ?? cleaned
+}
+
+function escapeRegExp(value: string) {
+  const special = new Set(['.', '*', '+', '?', '^', '
+
+  const signals: MovieDnaSignals = {
+    genre_tags: uniqueNonEmpty((input.genre ?? '').split(/[,;|/&·•∙⋅.،؛۔\n\r]+/u).map(normalizeGenreTag)),
+    mood_tags: [],
+    theme_tags: [],
+    emotional_tags: [],
+    story_tags: [],
+    visual_tags: [],
+    setting_tags: [],
+    character_tags: [],
+  }
+
+  for (const rule of SIGNAL_RULES) {
+    if (rule.patterns.some((pattern) => pattern.test(text))) {
+      signals[rule.field].push(rule.tag)
+    }
+  }
+
+  for (const key of Object.keys(signals) as Array<keyof MovieDnaSignals>) {
+    signals[key] = uniqueNonEmpty(signals[key])
+  }
+
+  return signals
+}
+, '{', '}', '(', ')', '|', '[', ']', '\\'])
+  return [...value].map((character) => special.has(character) ? '\\' + character : character).join('')
+}
+
+/**
+ * Remove a multi-word title when a synopsis repeats it as its opening subject.
+ * This prevents names such as "The Dark Knight" from becoming mood evidence.
+ */
+function removeTitleMentions(text: string, title?: string | null) {
+  const words = title?.normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? []
+  if (words.length < 2) return text
+
+  const titlePattern = words.map(escapeRegExp).join('[\\s\\p{P}]+')
+  const boundaryPattern = new RegExp(
+    '(^|[^\\p{L}\\p{N}])' + titlePattern + '(?=$|[^\\p{L}\\p{N}])',
+    'giu',
+  )
+  return text.replace(boundaryPattern, '$1 ')
+}
+
 function uniqueNonEmpty(values: string[]) {
-  return [...new Set(values.map((value) => value.trim()).filter(Boolean))]
+  return [...new Set(values.map((value) => value.normalize('NFKC').replace(/\s+/g, ' ').trim()).filter(Boolean))]
 }
 
 export function inferMovieDnaSignals(input: MovieDnaSignalInput): MovieDnaSignals {
-  const text = [
+  const text = removeTitleMentions([
     input.short_description,
     input.full_description,
     input.identity_summary_en,
     input.source_summary_en,
     ...(input.scene_clues_en ?? []),
-  ].filter((value): value is string => Boolean(value?.trim())).join(' ').normalize('NFKC')
+  ].filter((value): value is string => Boolean(value?.trim())).join(' ').normalize('NFKC'), input.title)
 
   const signals: MovieDnaSignals = {
     genre_tags: uniqueNonEmpty((input.genre ?? '').split(/[,;|/&]+/)),
