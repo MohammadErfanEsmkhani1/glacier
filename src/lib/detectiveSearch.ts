@@ -296,7 +296,10 @@ export function buildDetectiveSearchPlan(description: string): DetectiveSearchPl
     const aliases = destination.get(concept.key)?.aliases ?? [];
     // Include both synonyms and the phrase that activated the concept.
     // Phrase variants cover plural and common verb forms in the saved synopsis.
-    for (const alias of [...concept.aliases, ...concept.triggers]) {
+    const searchableAliases = concept.key === 'age-young-person'
+      ? [...concept.aliases, ...concept.triggers.filter((trigger) => !['son', 'daughter'].includes(trigger))]
+      : [...concept.aliases, ...concept.triggers]
+    for (const alias of searchableAliases) {
       for (const normalizedAlias of expandAliasForms(alias)) {
         if (!aliases.includes(normalizedAlias)) aliases.push(normalizedAlias);
       }
