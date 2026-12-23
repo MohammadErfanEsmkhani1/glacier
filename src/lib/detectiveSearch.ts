@@ -31,7 +31,7 @@ const CONCEPTS: ConceptDefinition[] = [
   { key: 'genre-action', weight: 1.2, triggers: ['action', 'action packed', 'fight', 'fighting'], aliases: ['action', 'action packed', 'fight', 'fighting', 'combat', 'battle', 'battles', 'chase', 'chases', 'explosion', 'explosions', 'martial arts'] },
   { key: 'genre-adventure', weight: 1.2, triggers: ['adventure', 'adventurous'], aliases: ['adventure', 'adventurous', 'expedition', 'exploration', 'explore', 'journey', 'quest', 'voyage', 'trek', 'unexplored'] },
   { key: 'genre-animation', weight: 1.15, triggers: ['animation', 'animated', 'cartoon', 'pixar'], aliases: ['animation', 'animated', 'cartoon', 'cartoons', 'computer animated', 'animated film', 'stop motion', 'pixar', 'anime', 'animes'] },
-  { key: 'genre-family', weight: 1.1, triggers: ['family movie', 'family film', 'for children', 'kids movie'], aliases: ['family', 'children', 'childrens', 'kids', 'young audience', 'all ages', 'family friendly'] },
+  { key: 'genre-family', weight: 1.1, triggers: ['family', 'family friendly', 'family movie', 'family film', 'for children', 'kids movie'], aliases: ['family', 'children', 'childrens', 'kids', 'young audience', 'all ages', 'family friendly'] },
   { key: 'genre-war', weight: 1.2, triggers: ['war movie', 'war film', 'war'], aliases: ['war', 'battlefield', 'soldier', 'soldiers', 'military', 'army', 'combat', 'frontline', 'invasion', 'occupation'] },
   { key: 'genre-western', weight: 1.1, triggers: ['western', 'wild west', 'cowboy'], aliases: ['western', 'wild west', 'cowboy', 'cowboys', 'gunslinger', 'frontier', 'saloon'] },
   { key: 'genre-musical', weight: 1.1, triggers: ['musical', 'music movie', 'song and dance'], aliases: ['musical', 'music', 'singing', 'song', 'songs', 'dance', 'dancing', 'choreography'] },
@@ -65,10 +65,10 @@ const CONCEPTS: ConceptDefinition[] = [
   { key: 'relationship-couple', weight: 1.1, triggers: ['married couple', 'husband and wife', 'boyfriend and girlfriend', 'fall in love'], aliases: ['couple', 'married', 'marriage', 'husband', 'wife', 'boyfriend', 'girlfriend', 'fiance', 'fiancee', 'romance', 'love'] },
   { key: 'relationship-mentor', weight: 1.05, triggers: ['mentor and student', 'mentor student', 'teacher and student', 'master and apprentice'], aliases: ['mentor', 'mentorship', 'apprentice', 'student', 'master', 'protege', 'training'] },
 
-  { key: 'plot-time-travel', weight: 1.3, triggers: ['time travel', 'time traveller', 'time traveler', 'travels through time', 'travel through time', 'go back in time', 'time loop', 'relive the same day', 'groundhog day'], aliases: ['time travel', 'time traveller', 'time traveler', 'time machine', 'time loop', 'temporal paradox', 'past and future', 'future and past', 'go back in time', 'repeating day', 'relive the same day', 'alternate timeline', 'time warp'] },
+  { key: 'plot-time-travel', weight: 1.3, triggers: ['time travel', 'time traveller', 'time traveler', 'travels through time', 'travel through time', 'traveling through time', 'travelling through time', 'go back in time', 'time loop', 'relive the same day', 'groundhog day'], aliases: ['time travel', 'time traveller', 'time traveler', 'time machine', 'time loop', 'temporal paradox', 'past and future', 'future and past', 'go back in time', 'repeating day', 'relive the same day', 'alternate timeline', 'time warp'] },
   { key: 'plot-survival', weight: 1.25, triggers: ['survival', 'trying to survive', 'struggle to survive', 'fight for survival', 'stranded', 'lost in the wilderness'], aliases: ['survival', 'survive', 'struggle to survive', 'fight for survival', 'stranded', 'isolated', 'alone', 'wilderness', 'endurance', 'last survivor', 'fight to stay alive'] },
   { key: 'plot-revenge', weight: 1.25, triggers: ['revenge', 'revenge story', 'vengeance', 'seeking revenge', 'out for revenge'], aliases: ['revenge', 'vengeance', 'revenge plot', 'seeking revenge', 'avenge', 'avenging', 'payback', 'retribution'] },
-  { key: 'plot-rescue', weight: 1.2, triggers: ['rescue', 'save someone', 'saving someone', 'rescue mission', 'save the world', 'save humanity'], aliases: ['rescue', 'rescue mission', 'save', 'saving', 'saved', 'protect', 'protection', 'mission to save', 'rescue operation', 'humanity'] },
+  { key: 'plot-rescue', weight: 1.2, triggers: ['rescue', 'save', 'saving', 'save someone', 'saving someone', 'rescue mission', 'save the world', 'save humanity'], aliases: ['rescue', 'rescue mission', 'save', 'saving', 'saved', 'protect', 'protection', 'mission to save', 'rescue operation', 'humanity'] },
   { key: 'plot-escape', weight: 1.2, triggers: ['escape', 'break out', 'prison break', 'escape from prison', 'on the run'], aliases: ['escape', 'break out', 'prison break', 'fugitive', 'on the run', 'pursuit', 'flee', 'run away', 'getaway'] },
   { key: 'plot-heist', weight: 1.2, triggers: ['heist', 'steal a', 'stealing', 'robbery', 'rob a bank'], aliases: ['heist', 'steal', 'stealing', 'stolen', 'robbery', 'robber', 'bank job', 'con', 'con artist', 'safecracker'] },
   { key: 'plot-investigation', weight: 1.15, triggers: ['investigation', 'investigating', 'solve a mystery', 'solve the crime', 'find out who'], aliases: ['investigation', 'investigating', 'investigate', 'solve', 'solving', 'mystery', 'clue', 'evidence', 'uncover', 'discover the truth'] },
@@ -83,16 +83,16 @@ const CONCEPTS: ConceptDefinition[] = [
   { key: 'plot-redemption', weight: 1.1, triggers: ['redemption', 'redeem himself', 'second chance', 'seeking forgiveness'], aliases: ['redemption', 'redeem', 'second chance', 'forgiveness', 'atonement', 'reform', 'change for the better'] },
   { key: 'plot-found-family', weight: 1.1, triggers: ['found family', 'chosen family', 'makes a new family'], aliases: ['found family', 'chosen family', 'makes a new family', 'adopted family', 'unlikely family', 'community'] },
 
-  { key: 'setting-outer-space', weight: 1.1, triggers: ['outer space', 'in space', 'another planet', 'alien planet', 'space station', 'spaceship'], aliases: ['outer space', 'space', 'planet', 'planets', 'alien planet', 'space station', 'spaceship', 'starship', 'galaxy', 'universe', 'astronaut', 'cosmic'] },
+  { key: 'setting-outer-space', weight: 1.1, triggers: ['space', 'outer space', 'in space', 'another planet', 'alien planet', 'space station', 'spaceship'], aliases: ['outer space', 'space', 'planet', 'planets', 'alien planet', 'space station', 'spaceship', 'starship', 'galaxy', 'universe', 'astronaut', 'cosmic'] },
   { key: 'setting-future', weight: 1.05, triggers: ['in the future', 'far future', 'distant future', 'future world'], aliases: ['future', 'futuristic', 'dystopian future', 'advanced technology', 'cyberpunk', 'post human'] },
   { key: 'setting-past', weight: 1.0, triggers: ['in the past', 'ancient times', 'long ago', 'historical setting'], aliases: ['past', 'ancient', 'medieval', 'historical', 'period', 'century', 'old west'] },
-  { key: 'setting-school', weight: 1.05, triggers: ['at school', 'in school', 'high school', 'boarding school', 'school setting'], aliases: ['school', 'high school', 'boarding school', 'classroom', 'campus', 'student', 'students', 'teacher'] },
-  { key: 'setting-prison', weight: 1.1, triggers: ['in prison', 'inside prison', 'prison setting', 'jail'], aliases: ['prison', 'jail', 'prisoner', 'inmate', 'cell', 'incarceration', 'detention'] },
-  { key: 'setting-city', weight: 0.95, triggers: ['big city', 'large city', 'urban setting', 'in the city'], aliases: ['city', 'urban', 'metropolis', 'streets', 'downtown', 'skyscraper'] },
+  { key: 'setting-school', weight: 1.05, triggers: ['school', 'at school', 'in school', 'high school', 'boarding school', 'school setting'], aliases: ['school', 'high school', 'boarding school', 'classroom', 'campus', 'student', 'students', 'teacher'] },
+  { key: 'setting-prison', weight: 1.1, triggers: ['prison', 'jail', 'in prison', 'inside prison', 'prison setting'], aliases: ['prison', 'jail', 'prisoner', 'inmate', 'cell', 'incarceration', 'detention'] },
+  { key: 'setting-city', weight: 0.95, triggers: ['city', 'big city', 'large city', 'urban setting', 'in the city'], aliases: ['city', 'urban', 'metropolis', 'streets', 'downtown', 'skyscraper'] },
   { key: 'setting-small-town', weight: 1.05, triggers: ['small town', 'quiet town', 'village', 'rural town'], aliases: ['small town', 'quiet town', 'village', 'rural', 'countryside', 'isolated town'] },
-  { key: 'setting-forest', weight: 1.0, triggers: ['in the forest', 'in a forest', 'jungle', 'woods', 'woodland'], aliases: ['forest', 'woods', 'woodland', 'jungle', 'wilderness', 'trees', 'rainforest'] },
-  { key: 'setting-ocean', weight: 1.0, triggers: ['at sea', 'underwater', 'deep sea', 'ocean', 'on a ship'], aliases: ['ocean', 'sea', 'underwater', 'submarine', 'ship', 'boat', 'island', 'marine'] },
-  { key: 'setting-desert', weight: 1.0, triggers: ['in the desert', 'deserted land', 'arid wasteland'], aliases: ['desert', 'wasteland', 'dunes', 'arid', 'desolate'] },
+  { key: 'setting-forest', weight: 1.0, triggers: ['forest', 'jungle', 'woods', 'woodland', 'in the forest', 'in a forest'], aliases: ['forest', 'woods', 'woodland', 'jungle', 'wilderness', 'trees', 'rainforest'] },
+  { key: 'setting-ocean', weight: 1.0, triggers: ['sea', 'underwater', 'deep sea', 'ocean', 'on a ship'], aliases: ['ocean', 'sea', 'underwater', 'submarine', 'ship', 'boat', 'island', 'marine'] },
+  { key: 'setting-desert', weight: 1.0, triggers: ['desert', 'in the desert', 'deserted land', 'arid wasteland'], aliases: ['desert', 'wasteland', 'dunes', 'arid', 'desolate'] },
   { key: 'setting-haunted-place', weight: 1.05, triggers: ['haunted house', 'haunted hotel', 'haunted mansion', 'abandoned house'], aliases: ['haunted house', 'haunted hotel', 'haunted mansion', 'abandoned house', 'old mansion', 'haunting'] },
 
   { key: 'mood-dark', weight: 0.8, triggers: ['dark', 'grim', 'gritty', 'bleak'], aliases: ['dark', 'grim', 'gritty', 'bleak', 'disturbing', 'morbid', 'brutal'] },
@@ -260,6 +260,12 @@ export function buildDetectiveSearchPlan(description: string): DetectiveSearchPl
   const { matches, consumed } = matchingConcepts(tokens);
   const positive = new Map<string, { aliases: string[]; weight: number }>();
   const excluded = new Map<string, { aliases: string[]; weight: number }>();
+
+  // Very short catalogue titles ("Up", "It", etc.) can consist entirely of
+  // ordinary stop words. Retain the complete one-word query for title lookup.
+  if (tokens.length === 1 && STOP_WORDS.has(tokens[0])) {
+    positive.set('literal-title:' + tokens[0], { aliases: [tokens[0]], weight: 2.0 });
+  }
 
   for (const { concept, negated } of matches.values()) {
     const destination = negated ? excluded : positive;
