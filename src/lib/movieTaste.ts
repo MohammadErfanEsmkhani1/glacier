@@ -216,7 +216,7 @@ export function buildMovieTaste({
     if (favoriteItems.length > 0 && supportingFavoriteIds.size === 0) return []
 
     const matchedWeight = matches.reduce((total, match) => total + match.contribution, 0)
-    const candidateCoverage = candidateWeight > 0 ? matchedWeight / candidateWeight : 0
+    const candidateCoverage = candidateWeight > 0 ? Math.min(1, matchedWeight / candidateWeight) : 0
     const profileCoverage = totalProfileWeight > 0 ? Math.min(1, matchedWeight / totalProfileWeight) : 0
     const breadth = Math.min(matchedFields.length / 4, 1)
     const repeatSupport = Math.min(supportingFavoriteIds.size / 3, 1)
