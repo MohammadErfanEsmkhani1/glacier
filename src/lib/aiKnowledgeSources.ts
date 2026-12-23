@@ -303,14 +303,27 @@ export async function importKnowledgeSource(hit: KnowledgeSourceHit): Promise<Im
     }
   }
 
-  const endpoint = 'https://' + hit.language + '.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(hit.title.replace(/ /g, '_'))
-  const response = await fetch(endpoint, { headers: { Accept: 'application/json' } })
-  if (!response.ok) throw new Error('Wikipedia could not provide this article summary (HTTP ' + response.status + ').')
-  const summary = await response.json() as { title?: string; description?: string; extract?: string; content_urls?: { desktop?: { page?: string } } }
-  const pageTitle = summary.title ?? hit.title
-  const sourceUrl = summary.content_urls?.desktop?.page ?? hit.url
-  const content = [summary.description, summary.extract].filter((part) => Boolean(part?.trim())).join('\n\n')
-  if (!content.trim()) throw new Error('This Wikipedia page does not have a usable summary.')
+  const params = new URLSearchParams({
+    action: 'query',
+    prop: 'extracts',
+    titles: hit.title,
+    redirects: '1',
+    explaintext: '1',
+    exsectionformat: 'plain',
+    exchars: '12000',
+    format: 'json',
+    origin: '*',
+  })
+  const response = await fetch('https://' + hit.language + '.wikipedia.org/w/api.php?' + params)
+  if (!response.ok) throw new Error('Wikipedia could not provide this article (HTTP ' + response.status + ').')
+  const payload = await response.json() as {
+    query?: { pages?: Record<string, { pageid?: number; title?: string; extract?: string }> }
+  }
+  const page = Object.values(payload.query?.pages ?? {})[0]
+  const pageTitle = page?.title ?? hit.title
+  const sourceUrl = 'https://' + hit.language + '.wikipedia.org/wiki/' + encodeURIComponent(pageTitle.replace(/ /g, '_'))
+  const content = (page?.extract ?? '').trim().slice(0, 12000)
+  if (!content) throw new Error('This Wikipedia page does not have a usable article extract.')
 
   return {
     content,
