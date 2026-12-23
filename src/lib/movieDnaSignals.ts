@@ -1,4 +1,5 @@
 export type MovieDnaSignalInput = {
+  title?: string | null
   genre?: string | null
   short_description?: string | null
   full_description?: string | null
@@ -28,8 +29,7 @@ type SignalRule = {
 // conservative: curated admin DNA remains authoritative when present.
 const SIGNAL_RULES: SignalRule[] = [
   { field: 'mood_tags', tag: 'Dark', patterns: [
-    /\bdark\s+(?:and\s+)?(?:atmosphere|tone|mood|world|setting|themes?|story|subject matter|comedy|fantasy|drama|thriller|crime|mystery|secrets?|humou?r|past|underworld|truth|side)\b/i,
-    /\bdark\s*,?\s*(?:brooding|gritty|grim|bleak|sinister|haunting|moody|atmospheric|disturbing|violent)\b/i,
+    /\bdark\b/i,
     /\b(?:grim|bleak|gritty|noir|sinister|brooding|somber|oppressive|macabre)\b/i,
   ] },
   { field: 'mood_tags', tag: 'Funny', patterns: [/\bcomedy\b/i, /\bfunny\b/i, /\bhilarious\b/i, /\bhumou?r\b/i, /\bsatire\b/i] },
@@ -64,7 +64,7 @@ const SIGNAL_RULES: SignalRule[] = [
   { field: 'story_tags', tag: 'Rescue mission', patterns: [/\brescue\b/i, /\bsave(?:s|d|ing)? (?:the|his|her|their|a|an)\b/i, /\bmission to save\b/i] },
   { field: 'story_tags', tag: 'Journey', patterns: [/\bjourney\b/i, /\broad trip\b/i, /\bquest\b/i, /\bexpedition\b/i, /\bvoyage\b/i] },
   { field: 'story_tags', tag: 'Investigation', patterns: [
-    /\binvestigat(?:e|es|ed|ing|ion|ions)\b/i,
+    /\binvestigat(?:e|es|ed|ing|ion|ions|or|ors)\b/i,
     /\bsolve(?:s|d)? (?:the )?(?:mystery|crime|case)\b/i,
     /\b(?:murder|criminal|police) investigation\b/i,
     /\bcold case\b/i,
@@ -146,6 +146,63 @@ function normalizeGenreTag(value: string) {
     'film noir': 'Film-Noir',
   }
   return aliases[key] ?? GENRE_NAMES[key] ?? cleaned
+}
+
+function escapeTitlePart(value: string) {
+  const special = new Set(['.', '*', '+', '?', '^', '
+  return [...new Set(values.map((value) => value.trim()).filter(Boolean))]
+}
+
+export function inferMovieDnaSignals(input: MovieDnaSignalInput): MovieDnaSignals {
+  const text = removeTitleMentions([
+    input.short_description,
+    input.full_description,
+    input.identity_summary_en,
+    input.source_summary_en,
+    ...(input.scene_clues_en ?? []),
+  ].filter((value): value is string => Boolean(value?.trim())).join(' ').normalize('NFKC'), input.title)
+
+  const signals: MovieDnaSignals = {
+    genre_tags: uniqueNonEmpty((input.genre ?? '').split(/[,;|/&·•∙⋅.،؛۔\n\r]+/u).map(normalizeGenreTag)),
+    mood_tags: [],
+    theme_tags: [],
+    emotional_tags: [],
+    story_tags: [],
+    visual_tags: [],
+    setting_tags: [],
+    character_tags: [],
+  }
+
+  for (const rule of SIGNAL_RULES) {
+    if (rule.patterns.some((pattern) => pattern.test(text))) {
+      signals[rule.field].push(rule.tag)
+    }
+  }
+
+  for (const key of Object.keys(signals) as Array<keyof MovieDnaSignals>) {
+    signals[key] = uniqueNonEmpty(signals[key])
+  }
+
+  return signals
+}
+, '{', '}', '(', ')', '|', '[', ']', '\\'])
+  return [...value].map((character) => special.has(character) ? '\\' + character : character).join('')
+}
+
+/**
+ * Remove a multi-word catalogue title from synopsis text before extracting
+ * descriptive signals. Single-word titles are intentionally left untouched.
+ */
+function removeTitleMentions(text: string, title?: string | null) {
+  const words = title?.normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? []
+  if (words.length < 2) return text
+
+  const titlePattern = words.map(escapeTitlePart).join('[\\s\\p{P}]+')
+  const matcher = new RegExp(
+    '(^|[^\\p{L}\\p{N}])' + titlePattern + '(?=$|[^\\p{L}\\p{N}])',
+    'giu',
+  )
+  return text.replace(matcher, '$1 ')
 }
 
 function uniqueNonEmpty(values: string[]) {
