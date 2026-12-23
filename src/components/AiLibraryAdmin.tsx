@@ -92,8 +92,9 @@ export default function AiLibraryAdmin() {
     }
 
     let active = true
-    void client.from('titles').select('id,title,kind,release_year').order('title', { ascending: true })
-      .then(({ data, error: queryError }) => {
+    void Promise.resolve(
+      client.from('titles').select('id,title,kind,release_year').order('title', { ascending: true }),
+    ).then(({ data, error: queryError }) => {
         if (!active) return
         if (queryError) setError(queryError.message)
         else {
@@ -117,11 +118,12 @@ export default function AiLibraryAdmin() {
 
     let active = true
     setLoadingDocuments(true)
-    void client.from('ai_title_documents')
-      .select('id,title_id,document_type,document_title,content,language_code,source_name,source_url,source_license,source_attribution,source_external_id,status,embedding_model,created_at')
-      .eq('title_id', selectedTitleId)
-      .order('created_at', { ascending: false })
-      .then(({ data, error: queryError }) => {
+    void Promise.resolve(
+      client.from('ai_title_documents')
+        .select('id,title_id,document_type,document_title,content,language_code,source_name,source_url,source_license,source_attribution,source_external_id,status,embedding_model,created_at')
+        .eq('title_id', selectedTitleId)
+        .order('created_at', { ascending: false }),
+    ).then(({ data, error: queryError }) => {
         if (!active) return
         if (queryError) setError(queryError.message)
         else setDocuments((data ?? []) as AiDocument[])
