@@ -104,3 +104,24 @@ test('keeps a title-colliding curated tag when the description independently sup
     ['Dark'],
   )
 })
+
+
+test('does not infer Dark from a partial title phrase without tone context', () => {
+  const signals = inferMovieDnaSignals({
+    title: 'The Dark Knight',
+    source_summary_en: 'The vigilante is widely known as the Dark Knight.',
+  })
+
+  assert.ok(!signals.mood_tags.includes('Dark'))
+})
+
+test('does not confuse dark hair with a dark story mood', () => {
+  const signals = inferMovieDnaSignals({
+    title: 'True Detective',
+    short_description: 'A dark-haired detective protects a quiet town.',
+  })
+
+  assert.ok(!signals.mood_tags.includes('Dark'))
+  assert.ok(signals.character_tags.includes('Detective'))
+  assert.ok(!signals.story_tags.includes('Investigation'))
+})
