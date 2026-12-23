@@ -29,7 +29,9 @@ type SignalRule = {
 // conservative: curated admin DNA remains authoritative when present.
 const SIGNAL_RULES: SignalRule[] = [
   { field: 'mood_tags', tag: 'Dark', patterns: [
-    /\bdark\b/i,
+    /\bdark\s*(?:,|and|with)?\s*(?:atmosphere|tone|mood|world|setting|themes?|story|comedy|fantasy|drama|thriller|crime|mystery|secrets?|humou?r|past|underworld|truth|side|environment|aesthetic)\b/i,
+    /\bdark\s*,?\s*(?:brooding|gritty|grim|bleak|sinister|haunting|moody|atmospheric|disturbing|violent)\b/i,
+    /\b(?:film|movie|series|story|world)\s+(?:is|was|feels|felt|remains|becomes|seems)\s+dark\b/i,
     /\b(?:grim|bleak|gritty|noir|sinister|brooding|somber|oppressive|macabre)\b/i,
   ] },
   { field: 'mood_tags', tag: 'Funny', patterns: [/\bcomedy\b/i, /\bfunny\b/i, /\bhilarious\b/i, /\bhumou?r\b/i, /\bsatire\b/i] },
@@ -154,20 +156,33 @@ function uniqueNonEmpty(values: string[]) {
  */
 function removeTitleMentions(text: string, title?: string | null) {
   const titleWords = title?.normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? []
+  if (titleWords[0]?.toLocaleLowerCase() === 'the'
+    || titleWords[0]?.toLocaleLowerCase() === 'a'
+    || titleWords[0]?.toLocaleLowerCase() === 'an') {
+    titleWords.shift()
+  }
   if (titleWords.length < 2) return text
 
   const tokens = text.match(/[\p{L}\p{N}]+|[^\p{L}\p{N}]+/gu) ?? []
   const wordTokenIndices = tokens.flatMap((token, index) =>
     /^[\p{L}\p{N}]+$/u.test(token) ? [index] : [],
   )
-  for (let start = 0; start <= wordTokenIndices.length - titleWords.length; start += 1) {
-    const matches = titleWords.every((word, offset) =>
-      tokens[wordTokenIndices[start + offset]]?.toLocaleLowerCase() === word.toLocaleLowerCase(),
-    )
-    if (!matches) continue
-    for (let offset = 0; offset < titleWords.length; offset += 1) {
-      const index = wordTokenIndices[start + offset]
-      tokens[index] = ' '.repeat(tokens[index].length)
+
+  // Mask any multi-word phrase from the title, not just the full title.
+  // This catches descriptions that call the film "Dark Knight" without "The".
+  for (let titleStart = 0; titleStart < titleWords.length; titleStart += 1) {
+    for (let phraseEnd = titleWords.length; phraseEnd >= titleStart + 2; phraseEnd -= 1) {
+      const phrase = titleWords.slice(titleStart, phraseEnd)
+      for (let start = 0; start <= wordTokenIndices.length - phrase.length; start += 1) {
+        const matches = phrase.every((word, offset) =>
+          tokens[wordTokenIndices[start + offset]]?.toLocaleLowerCase() === word.toLocaleLowerCase(),
+        )
+        if (!matches) continue
+        for (let offset = 0; offset < phrase.length; offset += 1) {
+          const index = wordTokenIndices[start + offset]
+          tokens[index] = ' '.repeat(tokens[index].length)
+        }
+      }
     }
   }
   return tokens.join('')
