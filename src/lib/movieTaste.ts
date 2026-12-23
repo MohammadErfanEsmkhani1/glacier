@@ -227,7 +227,7 @@ export function buildMovieTaste({
 
     const supportingFavorites = supportingFavoriteIds.size
     const supportingRecent = supportingRecentIds.size
-    const confidence = favoriteItems.length === 0
+    const confidence: MovieTasteRecommendation['confidence'] = favoriteItems.length === 0
       ? 'early'
       : supportingFavorites >= 2 && matchedFields.length >= 3
         ? 'strong'
