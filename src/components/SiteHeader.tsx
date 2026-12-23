@@ -34,6 +34,10 @@ export default function SiteHeader({ mode, onToggleMode }: Props) {
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M12 2.8 14.2 9.8 21.2 12l-7 2.2-2.2 7-2.2-7L2.8 12l7-2.2L12 2.8Z" /></svg>
           <span className="experience-header-label">{translate('Experience')}</span>
         </a>
+        <a href={localizePath('/ai-discovery')} aria-label={translate('AI Discovery')} className="home-header-link">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M12 2.8 14.2 9.8 21.2 12l-7 2.2-2.2 7-2.2-7L2.8 12l7-2.2L12 2.8Z" /></svg>
+          <span>{translate('AI Discovery')}</span>
+        </a>
       </nav>
       <div className="glacier-homebar-utilities">
         <LanguageSwitch />
