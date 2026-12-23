@@ -348,18 +348,14 @@ as $glacier_semantic_search$
       else 0::real
     end as similarity
   from ranked
-  where ranked.group_count <> 1
-     or ranked.title_group_count > 0
+  where ranked.title_group_count > 0
      or not exists (
        select 1
        from ranked as direct_title_hits
        where direct_title_hits.title_group_count > 0
      )
   order by
-    case
-      when ranked.group_count = 1 and ranked.title_group_count > 0 then 1
-      else 0
-    end desc,
+    ranked.title_group_count desc,
     ranked.matched_group_count desc,
     ranked.weighted_score desc,
     ranked.title asc
