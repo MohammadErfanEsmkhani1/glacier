@@ -14,6 +14,7 @@ export type AiSearchResult = {
   document_type: string
   document_title: string
   content: string
+  matched_excerpt: string
   language_code: string
   source_name: string
   source_url: string | null
