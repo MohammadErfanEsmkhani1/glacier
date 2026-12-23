@@ -167,7 +167,7 @@ function phraseMatches(tokens: string[], phrase: string[]) {
   if (!phrase.length || phrase.length > tokens.length) return false;
   outer: for (let start = 0; start <= tokens.length - phrase.length; start += 1) {
     for (let offset = 0; offset < phrase.length; offset += 1) {
-      if (!tokenForms(tokens[start + offset]).includes(phrase[offset])) continue outer;
+      if (!tokenForms(tokens[start + offset]).some((form) => tokenForms(phrase[offset]).includes(form))) continue outer;
     }
     return true;
   }
