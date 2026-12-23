@@ -30,11 +30,64 @@ export type MovieTasteRecommendation = {
   confidence: 'strong' | 'good' | 'early'
 }
 
+export type MovieTasteSignalDiagnostic = {
+  field: SignalField
+  label: string
+  tag: string
+  favoriteTitleIds: string[]
+  recentTitleIds: string[]
+  documentFrequency: number
+  inverseDocumentFrequency: number
+  fieldWeight: number
+  affinity: number
+  finalWeight: number
+}
+
+export type MovieTasteCandidateDiagnostic = {
+  titleId: string
+  status:
+    | 'recommended'
+    | 'already_saved'
+    | 'no_candidate_signals'
+    | 'no_profile_overlap'
+    | 'insufficient_independent_matches'
+    | 'no_favorite_support'
+  reason: string
+  candidateSignalCount: number
+  candidateSignals: Array<{ field: SignalField; tag: string }>
+  matchedSignals: Array<{
+    field: SignalField
+    tag: string
+    contribution: number
+    favoriteTitleIds: string[]
+    recentTitleIds: string[]
+  }>
+  matchedFields: SignalField[]
+  supportingFavorites: number
+  supportingRecent: number
+  candidateCoverage: number
+  profileCoverage: number
+  breadth: number
+  repeatSupport: number
+  score: number
+}
+
+export type MovieTasteDiagnostics = {
+  catalogueCount: number
+  catalogueWithSignals: number
+  uniqueFavoriteCount: number
+  recentOnlyCount: number
+  profileSignalCount: number
+  profileSignals: MovieTasteSignalDiagnostic[]
+  candidateEvaluations: MovieTasteCandidateDiagnostic[]
+}
+
 export type MovieTasteResult = {
   groups: MovieTasteGroup[]
   recommendations: MovieTasteRecommendation[]
   favoriteCount: number
   recentOnlyCount: number
+  diagnostics: MovieTasteDiagnostics
 }
 
 const SIGNAL_FIELDS: Array<{ key: SignalField; label: string; weight: number }> = [
@@ -84,11 +137,38 @@ function inverseDocumentFrequency(documentCount: number, frequency: number) {
   return Math.log(1 + (documentCount + 1) / (frequency + 1))
 }
 
+function emptyCandidateDiagnostic(
+  candidate: MovieTasteItem,
+  status: MovieTasteCandidateDiagnostic['status'],
+  reason: string,
+  candidateSignals: Array<{ field: SignalField; tag: string }>,
+): MovieTasteCandidateDiagnostic {
+  return {
+    titleId: candidate.id,
+    status,
+    reason,
+    candidateSignalCount: candidateSignals.length,
+    candidateSignals,
+    matchedSignals: [],
+    matchedFields: [],
+    supportingFavorites: 0,
+    supportingRecent: 0,
+    candidateCoverage: 0,
+    profileCoverage: 0,
+    breadth: 0,
+    repeatSupport: 0,
+    score: 0,
+  }
+}
+
 /**
  * Builds a private, local taste profile from the signed-in user's lists.
  * Favorites are explicit positive feedback; recently opened titles are only
  * weak interest signals because opening a detail page does not prove a title
  * was enjoyed.
+ *
+ * diagnostics is a transparent trace of the same calculations used to create
+ * the visible DNA profile and recommendations. It contains no account ID.
  */
 export function buildMovieTaste({
   favorites,
@@ -141,51 +221,61 @@ export function buildMovieTaste({
 
   const evidenceWeight = (field: SignalField, evidence: TagEvidence) => {
     const affinity = evidence.favoriteTitleIds.size + evidence.recentTitleIds.size * 0.18
-    const idf = inverseDocumentFrequency(
-      documentCount,
-      documentFrequency.get(signalKey(field, evidence.tag)) ?? 0,
-    )
-    return (SIGNAL_FIELDS.find((entry) => entry.key === field)?.weight ?? 1) * idf * Math.log1p(affinity)
+    const frequency = documentFrequency.get(signalKey(field, evidence.tag)) ?? 0
+    const idf = inverseDocumentFrequency(documentCount, frequency)
+    const fieldWeight = SIGNAL_FIELDS.find((entry) => entry.key === field)?.weight ?? 1
+    return fieldWeight * idf * Math.log1p(affinity)
   }
 
+  const profileSignals: MovieTasteSignalDiagnostic[] = [...evidenceBySignal.entries()].flatMap(([key, evidence]) => {
+    const field = SIGNAL_FIELDS.find((entry) => key.startsWith(entry.key + ':'))
+    if (!field) return []
+    const frequency = documentFrequency.get(key) ?? 0
+    const affinity = evidence.favoriteTitleIds.size + evidence.recentTitleIds.size * 0.18
+    return [{
+      field: field.key,
+      label: field.label,
+      tag: evidence.tag,
+      favoriteTitleIds: [...evidence.favoriteTitleIds],
+      recentTitleIds: [...evidence.recentTitleIds],
+      documentFrequency: frequency,
+      inverseDocumentFrequency: inverseDocumentFrequency(documentCount, frequency),
+      fieldWeight: field.weight,
+      affinity,
+      finalWeight: evidenceWeight(field.key, evidence),
+    }]
+  }).sort((a, b) => b.finalWeight - a.finalWeight)
+
   const groups = SIGNAL_FIELDS.map((field) => {
-    const tags = [...evidenceBySignal.entries()]
-      .filter(([key]) => key.startsWith(field.key + ':'))
-      .map(([, evidence]) => ({
-        tag: evidence.tag,
-        supportCount: evidence.favoriteTitleIds.size + evidence.recentTitleIds.size,
-        favoriteSupport: evidence.favoriteTitleIds.size,
-        recentSupport: evidence.recentTitleIds.size,
-        strength: evidenceWeight(field.key, evidence),
-      }))
-      .sort((a, b) => b.strength - a.strength || b.supportCount - a.supportCount)
+    const tags = profileSignals
+      .filter((signal) => signal.field === field.key)
       .slice(0, 4)
-      .map(({ tag, supportCount, favoriteSupport, recentSupport }) => ({
-        tag,
-        supportCount,
-        favoriteSupport,
-        recentSupport,
+      .map((signal) => ({
+        tag: signal.tag,
+        supportCount: signal.favoriteTitleIds.length + signal.recentTitleIds.length,
+        favoriteSupport: signal.favoriteTitleIds.length,
+        recentSupport: signal.recentTitleIds.length,
       }))
 
     return { key: field.key, label: field.label, tags }
   }).filter((group) => group.tags.length > 0)
 
-  const totalProfileWeight = [...evidenceBySignal.entries()].reduce((total, [key, evidence]) => {
-    const field = SIGNAL_FIELDS.find((entry) => key.startsWith(entry.key + ':'))
-    return total + (field ? evidenceWeight(field.key, evidence) : 0)
-  }, 0)
-
+  const totalProfileWeight = profileSignals.reduce((total, signal) => total + signal.finalWeight, 0)
   const ownedIds = new Set([...favoriteIds, ...recentOnlyItems.map((item) => item.id)])
-  const recommendations = catalogueItems.flatMap((candidate) => {
-    if (ownedIds.has(candidate.id)) return []
 
-    const matches: Array<{
-      tag: string
-      field: SignalField
-      contribution: number
-      favoriteTitleIds: Set<string>
-      recentTitleIds: Set<string>
-    }> = []
+  const candidateEvaluations: MovieTasteCandidateDiagnostic[] = catalogueItems.map((candidate) => {
+    const candidateSignals = SIGNAL_FIELDS.flatMap((field) =>
+      uniqueTags(candidate.signals[field.key] ?? []).map((tag) => ({ field: field.key, tag })),
+    )
+
+    if (ownedIds.has(candidate.id)) {
+      return emptyCandidateDiagnostic(candidate, 'already_saved', 'This title is already in your favorites or recent list, so it is not suggested again.', candidateSignals)
+    }
+    if (!candidateSignals.length) {
+      return emptyCandidateDiagnostic(candidate, 'no_candidate_signals', 'No genre or descriptive DNA signals were extracted for this catalogue title.', candidateSignals)
+    }
+
+    const matches: MovieTasteCandidateDiagnostic['matchedSignals'] = []
     let candidateWeight = 0
 
     for (const field of SIGNAL_FIELDS) {
@@ -197,24 +287,18 @@ export function buildMovieTaste({
         const evidence = evidenceBySignal.get(key)
         if (!evidence) continue
         matches.push({
-          tag: evidence.tag,
           field: field.key,
+          tag: evidence.tag,
           contribution: evidenceWeight(field.key, evidence),
-          favoriteTitleIds: evidence.favoriteTitleIds,
-          recentTitleIds: evidence.recentTitleIds,
+          favoriteTitleIds: [...evidence.favoriteTitleIds],
+          recentTitleIds: [...evidence.recentTitleIds],
         })
       }
     }
 
     const matchedFields = [...new Set(matches.map((match) => match.field))]
-    if (matches.length < 2 || matchedFields.length < 2) return []
-
-    const supportingFavoriteIds = new Set(matches.flatMap((match) => [...match.favoriteTitleIds]))
-    const supportingRecentIds = new Set(matches.flatMap((match) => [...match.recentTitleIds]))
-    // When the user has explicitly favorited titles, a recommendation must
-    // connect to at least one of those favorites, not just to a page visit.
-    if (favoriteItems.length > 0 && supportingFavoriteIds.size === 0) return []
-
+    const supportingFavoriteIds = new Set(matches.flatMap((match) => match.favoriteTitleIds))
+    const supportingRecentIds = new Set(matches.flatMap((match) => match.recentTitleIds))
     const matchedWeight = matches.reduce((total, match) => total + match.contribution, 0)
     const candidateCoverage = candidateWeight > 0 ? Math.min(1, matchedWeight / candidateWeight) : 0
     const profileCoverage = totalProfileWeight > 0 ? Math.min(1, matchedWeight / totalProfileWeight) : 0
@@ -225,36 +309,85 @@ export function buildMovieTaste({
       + breadth * 0.25
       + repeatSupport * 0.1
 
-    const supportingFavorites = supportingFavoriteIds.size
-    const supportingRecent = supportingRecentIds.size
-    const confidence: MovieTasteRecommendation['confidence'] = favoriteItems.length === 0
-      ? 'early'
-      : supportingFavorites >= 2 && matchedFields.length >= 3
-        ? 'strong'
-        : 'good'
+    let status: MovieTasteCandidateDiagnostic['status'] = 'recommended'
+    let reason = 'Matches at least two independent DNA categories and has support from your favorites.'
 
-    const sharedTags = [...matches]
-      .sort((a, b) => b.contribution - a.contribution)
-      .filter((match, index, list) => list.findIndex((entry) => normalizeTag(entry.tag) === normalizeTag(match.tag)) === index)
-      .slice(0, 3)
-      .map((match) => match.tag)
+    if (!matches.length) {
+      status = 'no_profile_overlap'
+      reason = 'None of this title’s extracted signals appears in your personal taste profile.'
+    } else if (matches.length < 2 || matchedFields.length < 2) {
+      status = 'insufficient_independent_matches'
+      reason = 'It shares only one signal or one DNA category. The recommendation rule requires at least two matching signals from two different categories.'
+    } else if (favoriteItems.length > 0 && supportingFavoriteIds.size === 0) {
+      status = 'no_favorite_support'
+      reason = 'Its matches come only from recently explored titles. Since you have favorites, recent views alone cannot qualify a recommendation.'
+    }
 
-    return [{
+    return {
       titleId: candidate.id,
-      score,
-      sharedTags,
+      status,
+      reason,
+      candidateSignalCount: candidateSignals.length,
+      candidateSignals,
+      matchedSignals: matches,
       matchedFields,
-      supportingFavorites,
-      supportingRecent,
-      confidence,
-    }]
-  }).sort((a, b) => b.score - a.score || b.supportingFavorites - a.supportingFavorites)
+      supportingFavorites: supportingFavoriteIds.size,
+      supportingRecent: supportingRecentIds.size,
+      candidateCoverage,
+      profileCoverage,
+      breadth,
+      repeatSupport,
+      score,
+    }
+  })
+
+  const recommendations: MovieTasteRecommendation[] = candidateEvaluations
+    .filter((candidate) => candidate.status === 'recommended')
+    .sort((a, b) => b.score - a.score || b.supportingFavorites - a.supportingFavorites)
     .slice(0, Math.max(0, limit))
+    .map((candidate) => {
+      const supportingFavorites = candidate.supportingFavorites
+      const confidence: MovieTasteRecommendation['confidence'] = favoriteItems.length === 0
+        ? 'early'
+        : supportingFavorites >= 2 && candidate.matchedFields.length >= 3
+          ? 'strong'
+          : 'good'
+      const sharedTags = [...candidate.matchedSignals]
+        .sort((a, b) => b.contribution - a.contribution)
+        .filter((match, index, list) => list.findIndex((entry) => normalizeTag(entry.tag) === normalizeTag(match.tag)) === index)
+        .slice(0, 3)
+        .map((match) => match.tag)
+
+      return {
+        titleId: candidate.titleId,
+        score: candidate.score,
+        sharedTags,
+        matchedFields: candidate.matchedFields,
+        supportingFavorites: candidate.supportingFavorites,
+        supportingRecent: candidate.supportingRecent,
+        confidence,
+      }
+    })
 
   return {
     groups,
     recommendations,
     favoriteCount: favoriteItems.length,
     recentOnlyCount: recentOnlyItems.length,
+    diagnostics: {
+      catalogueCount: catalogueItems.length,
+      catalogueWithSignals: catalogueItems.filter((item) =>
+        SIGNAL_FIELDS.some((field) => uniqueTags(item.signals[field.key] ?? []).length > 0),
+      ).length,
+      uniqueFavoriteCount: favoriteItems.length,
+      recentOnlyCount: recentOnlyItems.length,
+      profileSignalCount: profileSignals.length,
+      profileSignals,
+      candidateEvaluations: candidateEvaluations.sort((a, b) => {
+        if (a.status === 'recommended' && b.status !== 'recommended') return -1
+        if (b.status === 'recommended' && a.status !== 'recommended') return 1
+        return b.score - a.score
+      }),
+    },
   }
 }
