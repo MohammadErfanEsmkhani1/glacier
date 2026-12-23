@@ -985,9 +985,9 @@ export default function ExperienceDnaAdmin({ onFeedback }: ExperienceDnaAdminPro
       <div className="admin-panel">
         <h2 className="font-serif text-xl text-[var(--text)]">Free database setup</h2>
         <ol className="mt-4 list-decimal space-y-2 pl-5 text-xs leading-6 text-[var(--muted)]">
-          <li>Apply <code>supabase/migrations/202612190001_experience_movie_dna.sql</code> and then <code>supabase/migrations/202612220001_experience_catalogue_only_detective.sql</code> in the Supabase SQL Editor. The latest migration enables direct, public read-only search of Glacier's own catalogue, uses synced Wikipedia summaries and approved Movie DNA, and prioritizes title-name matches. It replaces the earlier Detective search migration.</li>
+          <li>Apply <code>supabase/migrations/202612190001_experience_movie_dna.sql</code>, then <code>supabase/migrations/202612220001_experience_catalogue_only_detective.sql</code>, then <code>supabase/migrations/202612230001_experience_detective_execute_grant.sql</code> in the Supabase SQL Editor. The last migration grants the public read-only Detective RPC permission to the <code>anon</code> and <code>authenticated</code> roles. If the first two migrations are already applied, run only the final permission migration to repair error <code>42501</code>.</li>
           <li>Keep the project on its existing Supabase Free plan. No OpenAI key, external AI account, or separate AI billing is used.</li>
-          <li>The Detective now searches Wikipedia directly from the page, and the admin importer uses the public Wikipedia API from this panel. Neither Wikipedia path depends on a separate Edge Function deployment.</li>
+          <li>Movie Detective searches only Glacier's saved catalogue through the database RPC; it does not fetch or mix live Wikipedia results. The admin importer and clue-discovery tool still use the public Wikipedia read API from this panel.</li>
           <li>Opening this admin page starts the catalogue sync automatically. Exact title/type matches with no conflicting known year are approved and searchable without creating or approving individual profiles.</li>
         </ol>
       </div>
