@@ -366,7 +366,7 @@ export default function ExperiencePage() {
               <button
                 type="button"
                 onClick={() => void handleDetectiveSearch()}
-                disabled={detecting || description.trim().length < 8}
+                disabled={detecting || description.trim().length < 2}
                 className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628] transition hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {detecting ? translate('Searching Glacier’s saved catalogue…') : translate('Investigate this memory')}
