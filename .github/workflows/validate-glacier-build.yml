@@ -6,6 +6,7 @@ on:
       - feature/glacier-pages-admin-foundation
     paths:
       - "src/**"
+      - "tests/**"
       - "public/**"
       - "index.html"
       - "package.json"
@@ -44,3 +45,6 @@ jobs:
 
       - name: Build application
         run: pnpm build
+
+      - name: Test Movie Detective query understanding
+        run: pnpm test:detective
