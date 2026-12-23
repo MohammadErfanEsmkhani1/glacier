@@ -43,3 +43,12 @@ test('keeps empty or generic catalogue metadata from inventing signals', () => {
   assert.deepEqual(signals.setting_tags, [])
   assert.deepEqual(signals.character_tags, [])
 })
+
+test('does not infer core Love or Memory themes from casual mentions', () => {
+  const signals = inferMovieDnaSignals({
+    source_summary_en: 'He loves his brother and remembers the day they first met.',
+  })
+
+  assert.ok(!signals.theme_tags.includes('Love'))
+  assert.ok(!signals.theme_tags.includes('Memory'))
+})
