@@ -41,6 +41,11 @@ create index if not exists ai_title_documents_status_idx
   on public.ai_title_documents (status);
 create index if not exists ai_title_documents_search_idx
   on public.ai_title_documents using gin (search_document);
+create index if not exists titles_ai_search_idx
+  on public.titles using gin (
+    to_tsvector('simple', concat_ws(' ', title, genre, short_description, full_description, actors, director))
+  );
+
 create index if not exists ai_title_documents_embedding_hnsw_idx
   on public.ai_title_documents using hnsw (embedding vector_cosine_ops)
   where embedding is not null and status = 'approved';
@@ -112,6 +117,45 @@ as $function$
       left(btrim(coalesce(p_query_text, '')), 1000)
     ) as query
   ),
+  vector_candidates as (
+    -- Keep this nearest-neighbour ordering direct so the HNSW index can be used.
+    select d.id as document_id
+    from public.ai_title_documents d
+    where p_query_embedding is not null
+      and d.status = 'approved'
+      and d.embedding is not null
+    order by d.embedding <=> p_query_embedding
+    limit 120
+  ),
+  keyword_candidates as (
+    -- GIN indexes cover document text and the existing catalogue metadata.
+    select d.id as document_id
+    from public.ai_title_documents d
+    join public.titles t on t.id = d.title_id
+    cross join query_data
+    where d.status = 'approved'
+      and numnode(query_data.query) > 0
+      and (
+        d.search_document @@ query_data.query
+        or to_tsvector('simple', concat_ws(' ',
+          t.title, t.genre, t.short_description, t.full_description, t.actors, t.director
+        )) @@ query_data.query
+      )
+    order by ts_rank_cd(
+      d.search_document
+      || to_tsvector('simple', concat_ws(' ',
+        t.title, t.genre, t.short_description, t.full_description, t.actors, t.director
+      )),
+      query_data.query,
+      32
+    ) desc
+    limit 120
+  ),
+  candidate_ids as (
+    select document_id from vector_candidates
+    union
+    select document_id from keyword_candidates
+  ),
   candidates as (
     select
       d.id as document_id,
@@ -154,22 +198,11 @@ as $function$
           )
         else 0.0
       end as keyword_score
-    from public.ai_title_documents d
+    from candidate_ids
+    join public.ai_title_documents d on d.id = candidate_ids.document_id
     join public.titles t on t.id = d.title_id
     cross join query_data
     where d.status = 'approved'
-      and (
-        (p_query_embedding is not null and d.embedding is not null)
-        or (
-          numnode(query_data.query) > 0
-          and (
-            d.search_document @@ query_data.query
-            or to_tsvector('simple', concat_ws(' ',
-              t.title, t.genre, t.short_description, t.full_description, t.actors, t.director
-            )) @@ query_data.query
-          )
-        )
-      )
   ),
   ranked_documents as (
     select
@@ -245,6 +278,21 @@ as $function$
       and doc.embedding is not null
       and doc.embedding_model = 'Xenova/multilingual-e5-small'
   ),
+  nearest_documents as (
+    -- Use the same HNSW index as semantic search to avoid scoring the full library.
+    select
+      doc.title_id,
+      doc.embedding
+    from public.ai_title_documents doc
+    cross join seed_vector
+    where seed_vector.embedding is not null
+      and doc.status = 'approved'
+      and doc.embedding is not null
+      and doc.embedding_model = 'Xenova/multilingual-e5-small'
+      and not (doc.title_id = any(coalesce(p_excluded_title_ids, array[]::uuid[])))
+    order by doc.embedding <=> seed_vector.embedding
+    limit 300
+  ),
   candidate_scores as (
     select
       title.id as title_id,
@@ -255,17 +303,12 @@ as $function$
       coalesce(title.genre, '') as genre,
       coalesce(title.short_description, '') as short_description,
       title.poster_url,
-      max(greatest(0.0, least(1.0, 1.0 - (doc.embedding <=> seed_vector.embedding))))::real as similarity
-    from seed_vector
-    join public.ai_title_documents doc
-      on doc.status = 'approved'
-      and doc.embedding is not null
-      and doc.embedding_model = 'Xenova/multilingual-e5-small'
-    join public.titles title on title.id = doc.title_id
-    where seed_vector.embedding is not null
-      and not (title.id = any(coalesce(p_excluded_title_ids, array[]::uuid[])))
+      max(greatest(0.0, least(1.0, 1.0 - (nearest_documents.embedding <=> seed_vector.embedding))))::real as similarity
+    from nearest_documents
+    cross join seed_vector
+    join public.titles title on title.id = nearest_documents.title_id
     group by title.id, title.title, title.slug, title.kind, title.release_year,
-      title.genre, title.short_description, title.poster_url
+      title.genre, title.short_description, title.poster_url, seed_vector.embedding
   )
   select
     candidate_scores.title_id,
@@ -294,5 +337,24 @@ comment on function public.search_ai_title_documents(extensions.vector, text, in
   'Hybrid semantic and full-text search over approved AI Discovery knowledge documents. Uses 384-dimensional multilingual-e5-small embeddings.';
 comment on function public.recommend_ai_titles(uuid[], uuid[], integer) is
   'Content-based recommendations from approved AI Discovery embeddings, using only the supplied seed and exclusion title IDs.';
+
+
+-- Register a dedicated SEO record for the independent AI Discovery page.
+insert into public.site_pages (slug, seo_title, seo_description)
+values (
+  'ai-discovery',
+  'AI Discovery — Glacier',
+  'Search movies and series by scenes, characters, plot details, and meaning. Discover recommendations based on your taste.'
+)
+on conflict (slug) do nothing;
+
+insert into public.site_page_translations (page_slug, language_code, seo_title, seo_description)
+values (
+  'ai-discovery',
+  'fa',
+  'کشف هوشمند — گلیشر',
+  'فیلم‌ها و سریال‌ها را بر اساس صحنه‌ها، شخصیت‌ها و جزئیات داستان جست‌وجو کنید و پیشنهادهای متناسب با سلیقه خود بیابید.'
+)
+on conflict (page_slug, language_code) do nothing;
 
 notify pgrst, 'reload schema';
