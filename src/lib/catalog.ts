@@ -84,7 +84,8 @@ async function loadCatalog(force = false) {
   if (!force && catalogHasLoaded) return
   if (catalogRequest) return catalogRequest
 
-  if (!isSupabaseConfigured || !supabase) {
+  const client = supabase
+  if (!isSupabaseConfigured || !client) {
     cachedTitles = readLocalCatalog()
     catalogHasLoaded = true
     notifyCatalogChange()
@@ -94,7 +95,7 @@ async function loadCatalog(force = false) {
 
   catalogRequest = (async () => {
     try {
-      const catalogRows = await fetchAllPages((from, to) => supabase
+      const catalogRows = await fetchAllPages((from, to) => client
         .from('titles')
         .select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured,created_at')
         .order('sort_order', { ascending: true })
@@ -104,7 +105,7 @@ async function loadCatalog(force = false) {
       let translationsByTitle = new Map<string, { display_title: string; display_mode: 'persian_only' | 'original_and_persian'; short_description: string; full_description: string }>()
       if (getCurrentLocale() === 'fa') {
         try {
-          const translationRows = await fetchAllPages((from, to) => supabase
+          const translationRows = await fetchAllPages((from, to) => client
             .from('title_translations')
             .select('title_id,display_title,display_mode,short_description,full_description')
             .eq('language_code', 'fa')
