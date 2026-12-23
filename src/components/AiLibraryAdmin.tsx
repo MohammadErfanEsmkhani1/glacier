@@ -25,12 +25,6 @@ type TranslationRow = {
   short_description: string
   full_description: string
 }
-type ExistingBaseline = {
-  id: string
-  title_id: string
-  language_code: 'en' | 'fa'
-  source_external_id: string | null
-}
 type AiDocument = {
   id: string
   title_id: string
@@ -240,15 +234,6 @@ export default function AiLibraryAdmin() {
         console.info('Persian baseline documents are skipped because title translations are unavailable:', translationError)
       }
 
-      const existing = await fetchAllPages<ExistingBaseline>((from, to) => client
-        .from('ai_title_documents')
-        .select('id,title_id,language_code,source_external_id')
-        .eq('source_name', 'Glacier catalogue')
-        .order('id', { ascending: true })
-        .range(from, to))
-      const existingBySourceId = new Map(
-        existing.flatMap((document) => document.source_external_id ? [[document.source_external_id, document.id] as const] : []),
-      )
       const titleById = new Map(catalogue.map((title) => [title.id, title] as const))
 
       const jobs = catalogue.map((title) => {
@@ -379,9 +364,12 @@ export default function AiLibraryAdmin() {
         updated_at: new Date().toISOString(),
       }
 
-      const { error: saveError } = await client.from('ai_title_documents').upsert(payload, {
-        onConflict: 'title_id,document_type,language_code,source_external_id',
-      })
+      const saveRequest = draft.id
+        ? client.from('ai_title_documents').upsert(payload)
+        : client.from('ai_title_documents').upsert(payload, {
+            onConflict: 'title_id,document_type,language_code,source_external_id',
+          })
+      const { error: saveError } = await saveRequest
       if (saveError) throw saveError
       setDraft({ ...emptyDraft, language_code: getCurrentLocale() })
       setSourceHits([])
