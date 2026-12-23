@@ -52,3 +52,38 @@ test('does not infer core Love or Memory themes from casual mentions', () => {
   assert.ok(!signals.theme_tags.includes('Love'))
   assert.ok(!signals.theme_tags.includes('Memory'))
 })
+
+
+test('splits dot and middle-dot genre separators and canonicalizes science fiction aliases', () => {
+  const signals = inferMovieDnaSignals({
+    genre: 'Animation · Adventure . SCI-FI / Fantasy',
+  })
+
+  assert.deepEqual(signals.genre_tags, ['Animation', 'Adventure', 'Science Fiction', 'Fantasy'])
+})
+
+test('does not infer a dark mood from the title phrase The Dark Knight', () => {
+  const signals = inferMovieDnaSignals({
+    source_summary_en: 'The Dark Knight is a superhero film about a masked hero protecting Gotham.',
+  })
+
+  assert.ok(!signals.mood_tags.includes('Dark'))
+})
+
+test('recognizes dark tone language in True Detective-like crime descriptions', () => {
+  const signals = inferMovieDnaSignals({
+    short_description: 'A dark, atmospheric crime mystery follows two investigators through a grim case.',
+  })
+
+  assert.ok(signals.mood_tags.includes('Dark'))
+  assert.ok(signals.story_tags.includes('Investigation'))
+})
+
+test('a detective mention alone does not create an Investigation story signal', () => {
+  const signals = inferMovieDnaSignals({
+    short_description: 'A detective works to protect a small town from a looming threat.',
+  })
+
+  assert.ok(signals.character_tags.includes('Detective'))
+  assert.ok(!signals.story_tags.includes('Investigation'))
+})
