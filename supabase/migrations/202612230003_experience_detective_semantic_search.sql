@@ -214,14 +214,18 @@ as $glacier_semantic_search$
           and documents.english_search_document @@ usable_groups.english_query
         )
       )::integer as matched_group_count,
-      count(*) filter (
-        where (
-          numnode(usable_groups.simple_query) > 0
-          and documents.title_document @@ usable_groups.simple_query
-        ) or (
-          numnode(usable_groups.english_query) > 0
-          and documents.english_title_document @@ usable_groups.english_query
-        )
+      max(
+        case
+          when (
+            numnode(title_query.simple_query) > 0
+            and documents.title_document @@ title_query.simple_query
+          ) or (
+            numnode(title_query.english_query) > 0
+            and documents.english_title_document @@ title_query.english_query
+          )
+          then 1
+          else 0
+        end
       )::integer as title_group_count,
       sum(
         case
@@ -263,6 +267,7 @@ as $glacier_semantic_search$
       )::double precision as weighted_score
     from documents
     cross join usable_groups
+    cross join title_query
     group by documents.title_id
   ),
   ranked as (
@@ -368,6 +373,6 @@ grant execute on function public.search_title_dna_semantic(text, text[], real[],
   to anon, authenticated, service_role;
 
 comment on function public.search_title_dna_semantic(text, text[], real[], text[], integer) is
-  'Compositional, weighted full-text search of Glacier public catalogue titles and approved Movie DNA/source summaries. Uses English stemming plus simple multilingual token matching, independent clue coverage, and exclusions.';
+  'Compositional, weighted full-text search of Glacier public catalogue titles and approved Movie DNA/source summaries. Uses English stemming plus simple multilingual token matching, independent clue coverage, and exclusions. Direct-title priority uses the original query text rather than expanded synonyms.';
 
 notify pgrst, 'reload schema';
