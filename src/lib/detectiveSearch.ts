@@ -58,7 +58,7 @@ const CONCEPTS: ConceptDefinition[] = [
   { key: 'character-clown', weight: 1.0, triggers: ['clown', 'circus performer'], aliases: ['clown', 'clowns', 'circus performer', 'jester', 'harlequin'] },
 
   { key: 'age-older-person', weight: 1.05, triggers: ['grandpa', 'grandfather', 'granddad', 'grandad', 'grandmother', 'grandma', 'elderly person', 'old man', 'old woman', 'older man', 'older woman', 'senior citizen', 'retired man', 'retired woman', 'widower', 'widow', 'پدربزرگ', 'مادربزرگ', 'پیرمرد', 'پیرزن'], aliases: ['grandpa', 'grandfather', 'granddad', 'grandad', 'grandma', 'grandmother', 'elderly', 'elder', 'older', 'old man', 'old woman', 'senior', 'retired', 'pensioner', 'widower', 'widow', 'aged', 'پدربزرگ', 'مادربزرگ', 'پیرمرد', 'پیرزن', 'سالمند'] },
-  { key: 'age-young-person', weight: 1.05, triggers: ['son', 'daughter', 'boy', 'girl', 'child', 'kid', 'teenager', 'teen', 'young boy', 'young girl', 'youngster', 'scout', 'explorer', 'کودک', 'بچه', 'پسر', 'دختر', 'نوجوان'], aliases: ['son', 'daughter', 'boy', 'girl', 'child', 'children', 'kid', 'kids', 'teenager', 'teenagers', 'teen', 'youngster', 'scout', 'explorer', 'youth', 'young person', 'young people', 'explorer', 'کودک', 'بچه', 'پسر', 'دختر', 'نوجوان'] },
+  { key: 'age-young-person', weight: 1.05, triggers: ['son', 'daughter', 'boy', 'girl', 'child', 'kid', 'teenager', 'teen', 'young boy', 'young girl', 'youngster', 'scout', 'explorer', 'کودک', 'بچه', 'پسر', 'دختر', 'نوجوان'], aliases: ['boy', 'girl', 'child', 'children', 'kid', 'kids', 'grandchild', 'grandchildren', 'teenager', 'teenagers', 'teen', 'youngster', 'scout', 'explorer', 'youth', 'young person', 'young people', 'کودک', 'بچه', 'پسر', 'دختر', 'نوجوان'] },
   { key: 'relationship-parent-child', weight: 1.25, triggers: ['father and son', 'father and daughter', 'mother and son', 'mother and daughter', 'parent and child', 'parent child', 'father son relationship', 'mother daughter relationship'], aliases: ['parent child', 'father son', 'father daughter', 'mother child', 'mother daughter', 'family bond', 'parenting', 'raising a child', 'child custody'] },
   { key: 'relationship-friends', weight: 1.15, triggers: ['best friends', 'unlikely friends', 'two friends', 'friendship', 'become friends', 'bonds with'], aliases: ['friendship', 'friends', 'best friends', 'unlikely friends', 'companionship', 'buddy', 'buddies', 'sidekick', 'partners', 'unlikely pair', 'odd couple'] },
   { key: 'relationship-siblings', weight: 1.15, triggers: ['brothers', 'sisters', 'siblings', 'brother and sister', 'brothers and sisters', 'twin siblings'], aliases: ['brother', 'brothers', 'sister', 'sisters', 'siblings', 'twins', 'twin brother', 'twin sister', 'family'] },
@@ -257,6 +257,27 @@ function matchingConcepts(tokens: string[]) {
   return { matches, consumed };
 }
 
+function expandAliasForms(alias: string) {
+  const normalized = normalize(alias)
+  if (!normalized) return []
+  const words = normalized.split(' ')
+  const variants = new Set([normalized])
+
+  // PostgreSQL uses the "simple" dictionary alongside the English stemmer.
+  // Emit small singular/plural variants so the same clue can match common
+  // synopsis inflections without changing Persian words.
+  words.forEach((word, index) => {
+    for (const form of tokenForms(word)) {
+      if (form === word) continue
+      const expanded = [...words]
+      expanded[index] = form
+      variants.add(expanded.join(' '))
+    }
+  })
+
+  return [...variants]
+}
+
 export function buildDetectiveSearchPlan(description: string): DetectiveSearchPlan {
   const queryText = description.trim().slice(0, 700);
   const tokens = normalize(description).split(' ').filter(Boolean);
@@ -273,9 +294,12 @@ export function buildDetectiveSearchPlan(description: string): DetectiveSearchPl
   for (const { concept, negated } of matches.values()) {
     const destination = negated ? excluded : positive;
     const aliases = destination.get(concept.key)?.aliases ?? [];
-    for (const alias of concept.aliases) {
-      const normalizedAlias = normalize(alias);
-      if (normalizedAlias && !aliases.includes(normalizedAlias)) aliases.push(normalizedAlias);
+    // Include both synonyms and the phrase that activated the concept.
+    // Phrase variants cover plural and common verb forms in the saved synopsis.
+    for (const alias of [...concept.aliases, ...concept.triggers]) {
+      for (const normalizedAlias of expandAliasForms(alias)) {
+        if (!aliases.includes(normalizedAlias)) aliases.push(normalizedAlias);
+      }
     }
     destination.set(concept.key, { aliases, weight: concept.weight });
   }
