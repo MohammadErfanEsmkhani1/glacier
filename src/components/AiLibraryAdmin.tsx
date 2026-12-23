@@ -41,7 +41,7 @@ type AiDocument = {
   embedding_model: string
   created_at: string
 }
-type Draft = Omit<AiDocument, 'id' | 'title_id' | 'created_at' | 'embedding_model'> & { id?: string }
+type Draft = Omit<AiDocument, 'id' | 'title_id' | 'created_at' | 'embedding_model' | 'status'> & { id?: string }
 
 const emptyDraft: Draft = {
   document_type: 'overview',
@@ -53,7 +53,6 @@ const emptyDraft: Draft = {
   source_license: 'Original',
   source_attribution: '',
   source_external_id: null,
-  status: 'draft',
 }
 
 export default function AiLibraryAdmin() {
@@ -147,7 +146,6 @@ export default function AiLibraryAdmin() {
       source_license: document.source_license,
       source_attribution: document.source_attribution,
       source_external_id: document.source_external_id,
-      status: document.status,
     })
     setNotice('')
     setError('')
@@ -196,7 +194,6 @@ export default function AiLibraryAdmin() {
         source_license: imported.source_license,
         source_attribution: imported.source_attribution,
         source_external_id: imported.source_external_id,
-        status: 'draft',
       }))
       setNotice('Source content loaded as a draft. Review it before publishing.')
     } catch (sourceError) {
@@ -491,21 +488,16 @@ export default function AiLibraryAdmin() {
                     <option value="overview">Overview</option><option value="plot">Plot detail</option><option value="scene">Scene description</option><option value="character">Character</option><option value="theme">Theme</option><option value="setting">Setting</option><option value="cast">Cast detail</option><option value="other">Other facts</option>
                   </select>
                 </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="admin-label">Language
-                    <select value={draft.language_code} onChange={(event) => updateDraft('language_code', event.target.value as 'en' | 'fa')} className="admin-field"><option value="en">English</option><option value="fa">Persian</option></select>
-                  </label>
-                  <label className="admin-label">Publication status
-                    <select value={draft.status} onChange={(event) => updateDraft('status', event.target.value as AiDocumentStatus)} className="admin-field"><option value="draft">Draft</option><option value="approved">Approved</option></select>
-                  </label>
-                </div>
+                <label className="admin-label">Language
+                  <select value={draft.language_code} onChange={(event) => updateDraft('language_code', event.target.value as 'en' | 'fa')} className="admin-field"><option value="en">English</option><option value="fa">Persian</option></select>
+                </label>
                 <label className="admin-label">Document heading<input value={draft.document_title} onChange={(event) => updateDraft('document_title', event.target.value)} className="admin-field" placeholder="e.g. The first contact scene" /></label>
                 <label className="admin-label">Content<textarea rows={8} value={draft.content} onChange={(event) => updateDraft('content', event.target.value)} className="admin-field" placeholder="Describe the plot, scene, character, or other useful detail…" /></label>
                 <label className="admin-label">Source name<input value={draft.source_name} onChange={(event) => updateDraft('source_name', event.target.value)} className="admin-field" /></label>
                 <label className="admin-label">Source URL<input type="url" value={draft.source_url ?? ''} onChange={(event) => updateDraft('source_url', event.target.value || null)} className="admin-field" placeholder="https://…" /></label>
                 <label className="admin-label">Source licence<input value={draft.source_license} onChange={(event) => updateDraft('source_license', event.target.value)} className="admin-field" placeholder="CC0, CC BY-SA 4.0, Original…" /></label>
                 <label className="admin-label">Attribution<textarea rows={2} value={draft.source_attribution} onChange={(event) => updateDraft('source_attribution', event.target.value)} className="admin-field" placeholder="Attribution shown with public search results" /></label>
-                <p className="text-[11px] leading-5 text-[var(--muted)]">Wikidata structured data is CC0. Wikipedia article text is CC BY-SA 4.0 and requires attribution and share-alike treatment. Verify every source before approval.</p>
+                <p className="text-[11px] leading-5 text-[var(--muted)]">Wikidata structured data is CC0. Wikipedia and TVmaze text use CC BY-SA terms and require attribution and share-alike treatment. Verify the source, title match, and licence before approval.</p>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" disabled={saving || !draft.content.trim()} onClick={() => void saveDocument('draft')} className="admin-secondary">{saving ? 'Saving…' : 'Save as draft'}</button>
                   <button type="button" disabled={saving || !draft.content.trim()} onClick={() => void saveDocument('approved')} className="admin-primary">{saving ? 'Indexing…' : 'Approve & index'}</button>
