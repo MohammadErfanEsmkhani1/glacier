@@ -302,13 +302,15 @@ export function buildMovieTaste({
     }
 
     const matches: MovieTasteCandidateDiagnostic['matchedSignals'] = []
-    let candidateWeight = 0
+    const candidateWeightByGroup = new Map<string, number>()
 
     for (const field of SIGNAL_FIELDS) {
       for (const tag of uniqueTags(candidate.signals[field.key] ?? [])) {
         const key = signalKey(field.key, tag)
+        const group = independentSignalGroup(field.key, tag)
         const idf = inverseDocumentFrequency(documentCount, documentFrequency.get(key) ?? 0)
-        candidateWeight += field.weight * idf
+        const signalWeight = field.weight * idf
+        candidateWeightByGroup.set(group, Math.max(candidateWeightByGroup.get(group) ?? 0, signalWeight))
 
         const evidence = evidenceBySignal.get(key)
         if (!evidence) continue
@@ -323,10 +325,16 @@ export function buildMovieTaste({
     }
 
     const matchedFields = [...new Set(matches.map((match) => match.field))]
-    const independentMatchCount = new Set(matches.map((match) => independentSignalGroup(match.field, match.tag))).size
+    const matchedWeightByGroup = new Map<string, number>()
+    for (const match of matches) {
+      const group = independentSignalGroup(match.field, match.tag)
+      matchedWeightByGroup.set(group, Math.max(matchedWeightByGroup.get(group) ?? 0, match.contribution))
+    }
+    const independentMatchCount = matchedWeightByGroup.size
     const supportingFavoriteIds = new Set(matches.flatMap((match) => match.favoriteTitleIds))
     const supportingRecentIds = new Set(matches.flatMap((match) => match.recentTitleIds))
-    const matchedWeight = matches.reduce((total, match) => total + match.contribution, 0)
+    const candidateWeight = [...candidateWeightByGroup.values()].reduce((total, weight) => total + weight, 0)
+    const matchedWeight = [...matchedWeightByGroup.values()].reduce((total, weight) => total + weight, 0)
     const candidateCoverage = candidateWeight > 0 ? Math.min(1, matchedWeight / candidateWeight) : 0
     const profileCoverage = totalProfileWeight > 0 ? Math.min(1, matchedWeight / totalProfileWeight) : 0
     const breadth = Math.min(independentMatchCount / 4, 1)
