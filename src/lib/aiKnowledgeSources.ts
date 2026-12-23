@@ -99,13 +99,100 @@ export async function searchKnowledgeSources(query: string, language: 'en' | 'fa
   return results
 }
 
+type WikidataClaim = {
+  mainsnak?: {
+    datavalue?: {
+      value?: { id?: string; time?: string }
+    }
+  }
+}
+
+type WikidataEntity = {
+  labels?: Record<string, { value: string }>
+  descriptions?: Record<string, { value: string }>
+  claims?: Record<string, WikidataClaim[]>
+}
+
+function claimEntityIds(claims: Record<string, WikidataClaim[]> | undefined, property: string) {
+  return (claims?.[property] ?? []).flatMap((claim) => {
+    const id = claim.mainsnak?.datavalue?.value?.id
+    return typeof id === 'string' ? [id] : []
+  })
+}
+
+async function loadWikidataFacts(hit: KnowledgeSourceHit) {
+  const entityParams = new URLSearchParams({
+    action: 'wbgetentities',
+    ids: hit.id,
+    props: 'labels|descriptions|claims',
+    languages: 'en|fa',
+    format: 'json',
+    origin: '*',
+  })
+  const response = await fetch('https://www.wikidata.org/w/api.php?' + entityParams)
+  if (!response.ok) throw new Error('Wikidata entity lookup returned HTTP ' + response.status)
+  const payload = await response.json() as { entities?: Record<string, WikidataEntity> }
+  const entity = payload.entities?.[hit.id]
+  if (!entity) return []
+
+  const claims = entity.claims ?? {}
+  const propertyLabels: Array<[string, string, number]> = [
+    ['P136', 'Genres', 8],
+    ['P57', 'Directors', 5],
+    ['P161', 'Cast', 12],
+    ['P495', 'Country of origin', 4],
+    ['P272', 'Production companies', 5],
+    ['P364', 'Original language', 3],
+  ]
+
+  const entityIds = [...new Set(propertyLabels.flatMap(([property]) => claimEntityIds(claims, property)))]
+  let labels: Record<string, WikidataEntity> = {}
+  if (entityIds.length > 0) {
+    const labelsParams = new URLSearchParams({
+      action: 'wbgetentities',
+      ids: entityIds.slice(0, 40).join('|'),
+      props: 'labels',
+      languages: 'en|fa',
+      format: 'json',
+      origin: '*',
+    })
+    const labelsResponse = await fetch('https://www.wikidata.org/w/api.php?' + labelsParams)
+    if (labelsResponse.ok) {
+      const labelsPayload = await labelsResponse.json() as { entities?: Record<string, WikidataEntity> }
+      labels = labelsPayload.entities ?? {}
+    }
+  }
+
+  const language = hit.language
+  const lines: string[] = []
+  const title = entity.labels?.[language]?.value ?? entity.labels?.en?.value ?? hit.title
+  const description = entity.descriptions?.[language]?.value ?? entity.descriptions?.en?.value
+  lines.push('Title: ' + title)
+  if (description) lines.push('Description: ' + description)
+
+  for (const [property, label, limit] of propertyLabels) {
+    const values = claimEntityIds(claims, property)
+      .slice(0, limit)
+      .map((id) => labels[id]?.labels?.[language]?.value ?? labels[id]?.labels?.en?.value ?? id)
+    if (values.length > 0) lines.push(label + ': ' + [...new Set(values)].join(', '))
+  }
+
+  const publicationDates = (claims.P577 ?? []).flatMap((claim) => {
+    const time = claim.mainsnak?.datavalue?.value?.time
+    return typeof time === 'string' ? [time.replace(/^\+/, '').slice(0, 10)] : []
+  })
+  if (publicationDates.length > 0) lines.push('Publication date: ' + publicationDates.slice(0, 3).join(', '))
+
+  return lines
+}
+
 export async function importKnowledgeSource(hit: KnowledgeSourceHit): Promise<ImportedKnowledge> {
   if (hit.provider === 'wikidata') {
-    const content = [
-      hit.title,
-      hit.description ? 'Description: ' + hit.description : '',
-      'Wikidata entity: ' + hit.id,
-    ].filter(Boolean).join('\n')
+    const facts = await loadWikidataFacts(hit)
+    const content = facts.length > 0
+      ? facts.join('\n')
+      : [hit.title, hit.description ? 'Description: ' + hit.description : '', 'Wikidata entity: ' + hit.id]
+          .filter(Boolean).join('\n')
 
     return {
       content,
