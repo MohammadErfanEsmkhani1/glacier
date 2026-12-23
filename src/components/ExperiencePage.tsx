@@ -114,14 +114,15 @@ export default function ExperiencePage() {
 
   const loadApprovedDna = useCallback(async () => {
     setDnaLoading(true)
-    if (!supabase) {
+    const client = supabase
+    if (!client) {
       setDnaError('Experience needs the Supabase database connection.')
       setDnaLoading(false)
       return
     }
 
     try {
-      const approvedRows = await fetchAllPages((from, to) => supabase
+      const approvedRows = await fetchAllPages((from, to) => client
         .from('title_dna')
         .select('title_id,identity_summary_en,identity_summary_fa,mood_tags,theme_tags,emotional_tags,story_tags,visual_tags,setting_tags,character_tags,scene_clues_en,scene_clues_fa,source_summary_en')
         .eq('status', 'approved')
