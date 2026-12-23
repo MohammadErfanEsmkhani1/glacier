@@ -44,6 +44,7 @@ export default function AiLibraryAdmin() {
   const [documents, setDocuments] = useState<AiDocument[]>([])
   const [draft, setDraft] = useState<Draft>(emptyDraft)
   const [searchText, setSearchText] = useState('')
+  const [sourceQuery, setSourceQuery] = useState('')
   const [sourceHits, setSourceHits] = useState<KnowledgeSourceHit[]>([])
   const [loadingTitles, setLoadingTitles] = useState(true)
   const [loadingDocuments, setLoadingDocuments] = useState(false)
@@ -74,7 +75,10 @@ export default function AiLibraryAdmin() {
         else {
           const rows = (data ?? []) as TitleOption[]
           setTitles(rows)
-          if (rows[0]) setSelectedTitleId(rows[0].id)
+          if (rows[0]) {
+            setSelectedTitleId(rows[0].id)
+            setSourceQuery(rows[0].title)
+          }
         }
       }).finally(() => { if (active) setLoadingTitles(false) })
     return () => { active = false }
@@ -135,9 +139,20 @@ export default function AiLibraryAdmin() {
     setNotice('')
     setError('')
     try {
-      const hits = await searchKnowledgeSources(selectedTitle.title, getCurrentLocale())
-      setSourceHits(hits)
-      if (hits.length === 0) setNotice('No matching Wikipedia or Wikidata records were found. You can still add information manually.')
+      const query = sourceQuery.trim() || selectedTitle.title
+      // Search both supported languages so administrators can enrich a title
+      // with English and Persian source material from the same catalogue entry.
+      const languageResults = await Promise.allSettled([
+        searchKnowledgeSources(query, 'en'),
+        searchKnowledgeSources(query, 'fa'),
+      ])
+      const hits = languageResults.flatMap((result) => result.status === 'fulfilled' ? result.value : [])
+      const uniqueHits = [...new Map(hits.map((hit) => [hit.provider + ':' + hit.language + ':' + hit.id, hit])).values()]
+      setSourceHits(uniqueHits)
+      if (uniqueHits.length === 0) {
+        const failures = languageResults.flatMap((result) => result.status === 'rejected' ? [result.reason instanceof Error ? result.reason.message : 'A public source failed.'] : [])
+        setNotice(failures.length ? failures.join(' · ') : 'No matching Wikipedia or Wikidata records were found. You can still add information manually.')
+      }
     } catch (sourceError) {
       setError(sourceError instanceof Error ? sourceError.message : 'Free knowledge sources could not be searched.')
     } finally {
@@ -255,13 +270,16 @@ export default function AiLibraryAdmin() {
                 <input value={searchText} onChange={(event) => setSearchText(event.target.value)} className="admin-field mt-2" placeholder="Search title, category or year" />
               </label>
               <label className="admin-label">Selected title
-                <select value={selectedTitleId} onChange={(event) => { setSelectedTitleId(event.target.value); startNewDocument() }} className="admin-field mt-2">
+                <select value={selectedTitleId} onChange={(event) => { setSelectedTitleId(event.target.value); setSourceQuery(titles.find((title) => title.id === event.target.value)?.title ?? ''); setSourceHits([]); startNewDocument() }} className="admin-field mt-2">
                   {filteredTitles.map((title) => <option key={title.id} value={title.id}>{title.title} · {title.kind} · {title.release_year ?? '—'}</option>)}
                 </select>
               </label>
             </div>
-            <div className="mt-5 flex flex-wrap items-center gap-3">
-              <button type="button" disabled={!selectedTitle || searchingSources} onClick={() => void findSources()} className="admin-secondary">{searchingSources ? 'Searching public sources…' : 'Find free source material'}</button>
+            <div className="mt-5 grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
+              <label className="admin-label">Search public knowledge sources
+                <input value={sourceQuery} onChange={(event) => setSourceQuery(event.target.value)} className="admin-field mt-2" placeholder={selectedTitle?.title ?? 'Enter a movie or series title'} />
+              </label>
+              <button type="button" disabled={!selectedTitle || searchingSources} onClick={() => void findSources()} className="admin-secondary">{searchingSources ? 'Searching English and Persian sources…' : 'Find free source material'}</button>
               <button type="button" onClick={startNewDocument} className="admin-secondary">New knowledge document</button>
               <span className="text-xs text-[var(--muted)]">{documents.length} saved document(s) · {documents.filter((document) => document.status === 'approved').length} approved</span>
             </div>
@@ -271,6 +289,7 @@ export default function AiLibraryAdmin() {
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-[var(--text)]">{hit.title} <span className="text-[10px] uppercase text-[var(--accent)]">{hit.provider}</span></p>
                   {hit.description && <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{hit.description}</p>}
+                  <p className="mt-1 text-[10px] uppercase tracking-wide text-[var(--muted)]">{hit.language.toUpperCase()} language</p>
                   <a href={hit.url} target="_blank" rel="noreferrer" className="mt-1 inline-block break-all text-[10px] text-[var(--accent)] underline">{hit.url}</a>
                 </div>
                 <button type="button" onClick={() => void useSource(hit)} className="admin-secondary shrink-0">Load as draft</button>
