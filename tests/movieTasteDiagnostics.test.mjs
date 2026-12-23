@@ -151,8 +151,16 @@ test('collapses matching family and romance labels across categories into single
       (entry) => entry.titleId === candidate.id + '-candidate',
     )
 
-    assert.ok((evaluation?.matchedFields.length ?? 0) >= 2)
-    assert.equal(evaluation?.independentMatchCount, 1)
-    assert.equal(evaluation?.status, 'insufficient_independent_matches')
+    assert.ok(
+      (evaluation?.matchedFields.length ?? 0) >= 2,
+      candidateCase.id + ': ' + JSON.stringify({
+        status: evaluation?.status,
+        candidateSignals: evaluation?.candidateSignals,
+        matchedSignals: evaluation?.matchedSignals,
+        matchedFields: evaluation?.matchedFields,
+      }),
+    )
+    assert.equal(evaluation?.independentMatchCount, 1, candidateCase.id)
+    assert.equal(evaluation?.status, 'insufficient_independent_matches', candidateCase.id)
   }
 })
