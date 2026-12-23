@@ -164,3 +164,57 @@ test('collapses matching family and romance labels across categories into single
     assert.equal(evaluation?.status, 'insufficient_independent_matches', candidateCase.id)
   }
 })
+
+
+test('allows an early discovery when multiple distinct genres are supported by multiple recent titles', () => {
+  const favorite = item('favorite-action', {
+    genre_tags: ['Action'],
+    mood_tags: ['Funny'],
+  })
+  const recentDrama = item('recent-drama', {
+    genre_tags: ['Drama'],
+  })
+  const recentCrime = item('recent-crime', {
+    genre_tags: ['Crime'],
+  })
+  const crimeDramaCandidate = item('crime-drama-candidate', {
+    genre_tags: ['Crime', 'Drama'],
+  })
+
+  const result = buildMovieTaste({
+    favorites: [favorite],
+    recent: [recentDrama, recentCrime],
+    catalogue: [favorite, recentDrama, recentCrime, crimeDramaCandidate],
+  })
+  const evaluation = result.diagnostics.candidateEvaluations.find(
+    (entry) => entry.titleId === 'crime-drama-candidate',
+  )
+  const recommendation = result.recommendations.find(
+    (entry) => entry.titleId === 'crime-drama-candidate',
+  )
+
+  assert.equal(evaluation?.status, 'recommended')
+  assert.equal(evaluation?.independentMatchCount, 2)
+  assert.equal(evaluation?.matchedFields.length, 1)
+  assert.equal(evaluation?.supportingFavorites, 0)
+  assert.equal(evaluation?.supportingRecent, 2)
+  assert.equal(recommendation?.confidence, 'early')
+})
+
+test('does not make an early genre discovery from only one recent title', () => {
+  const favorite = item('favorite-action', { genre_tags: ['Action'] })
+  const recent = item('recent-crime-drama', { genre_tags: ['Crime', 'Drama'] })
+  const candidate = item('crime-drama-candidate', { genre_tags: ['Crime', 'Drama'] })
+
+  const result = buildMovieTaste({
+    favorites: [favorite],
+    recent: [recent],
+    catalogue: [favorite, recent, candidate],
+  })
+  const evaluation = result.diagnostics.candidateEvaluations.find(
+    (entry) => entry.titleId === 'crime-drama-candidate',
+  )
+
+  assert.equal(evaluation?.status, 'insufficient_independent_matches')
+  assert.equal(result.recommendations.some((entry) => entry.titleId === 'crime-drama-candidate'), false)
+})
