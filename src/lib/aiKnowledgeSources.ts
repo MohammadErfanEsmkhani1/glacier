@@ -1,4 +1,4 @@
-export type KnowledgeSourceProvider = 'wikipedia' | 'wikidata'
+export type KnowledgeSourceProvider = 'wikipedia' | 'wikidata' | 'tvmaze'
 export type KnowledgeSourceHit = {
   id: string
   provider: KnowledgeSourceProvider
@@ -49,6 +49,37 @@ async function searchWikipedia(query: string, language: 'en' | 'fa'): Promise<Kn
   })
 }
 
+type TvMazeSearchResult = {
+  score: number
+  show: {
+    id: number
+    name: string
+    url: string
+    summary?: string | null
+    genres?: string[]
+    premiered?: string | null
+    type?: string | null
+  }
+}
+
+async function searchTvMaze(query: string): Promise<KnowledgeSourceHit[]> {
+  const response = await fetch('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(query))
+  if (!response.ok) throw new Error('TVmaze search returned HTTP ' + response.status)
+  const payload = await response.json() as TvMazeSearchResult[]
+  return payload.slice(0, 5).map(({ show }) => ({
+    id: String(show.id),
+    provider: 'tvmaze',
+    title: show.name,
+    description: [
+      show.summary ? cleanSnippet(show.summary) : '',
+      show.genres?.length ? 'Genres: ' + show.genres.join(', ') : '',
+      show.premiered ? 'First aired: ' + show.premiered : '',
+    ].filter(Boolean).join(' · '),
+    url: show.url,
+    language: 'en',
+  }))
+}
+
 async function searchWikidata(query: string, language: 'en' | 'fa'): Promise<KnowledgeSourceHit[]> {
   const params = new URLSearchParams({
     action: 'wbsearchentities',
@@ -76,14 +107,16 @@ async function searchWikidata(query: string, language: 'en' | 'fa'): Promise<Kno
   }))
 }
 
-export async function searchKnowledgeSources(query: string, language: 'en' | 'fa') {
+export async function searchKnowledgeSources(query: string, language: 'en' | 'fa', options: { includeTvmaze?: boolean } = {}) {
   const cleaned = query.trim()
   if (!cleaned) throw new Error('Choose a catalogue title or enter a source-search phrase.')
 
-  const settled = await Promise.allSettled([
+  const requests = [
     searchWikipedia(cleaned, language),
     searchWikidata(cleaned, language),
-  ])
+  ]
+  if (options.includeTvmaze && language === 'en') requests.push(searchTvMaze(cleaned))
+  const settled = await Promise.allSettled(requests)
   const results: KnowledgeSourceHit[] = []
   const errors: string[] = []
 
@@ -187,6 +220,72 @@ async function loadWikidataFacts(hit: KnowledgeSourceHit) {
 }
 
 export async function importKnowledgeSource(hit: KnowledgeSourceHit): Promise<ImportedKnowledge> {
+  if (hit.provider === 'tvmaze') {
+    const [showResponse, episodesResponse] = await Promise.all([
+      fetch('https://api.tvmaze.com/shows/' + encodeURIComponent(hit.id) + '?embed=cast'),
+      fetch('https://api.tvmaze.com/shows/' + encodeURIComponent(hit.id) + '/episodes?specials=0'),
+    ])
+    if (!showResponse.ok) throw new Error('TVmaze show lookup returned HTTP ' + showResponse.status)
+    if (!episodesResponse.ok) throw new Error('TVmaze episode lookup returned HTTP ' + episodesResponse.status)
+
+    type TvMazeCast = { person?: { name?: string }; character?: { name?: string } }
+    type TvMazeEpisode = {
+      name?: string
+      season?: number
+      number?: number
+      airdate?: string
+      summary?: string | null
+      url?: string
+    }
+    type TvMazeShow = {
+      name?: string
+      url?: string
+      summary?: string | null
+      genres?: string[]
+      premiered?: string | null
+      ended?: string | null
+      language?: string | null
+      _embedded?: { cast?: TvMazeCast[] }
+    }
+    const show = await showResponse.json() as TvMazeShow
+    const episodes = await episodesResponse.json() as TvMazeEpisode[]
+    const lines = [
+      'Series: ' + (show.name ?? hit.title),
+      show.summary ? 'Series overview: ' + cleanSnippet(show.summary) : '',
+      show.genres?.length ? 'Genres: ' + show.genres.join(', ') : '',
+      show.language ? 'Original language: ' + show.language : '',
+      show.premiered ? 'First aired: ' + show.premiered : '',
+      show.ended ? 'Ended: ' + show.ended : '',
+    ].filter(Boolean)
+
+    const cast = (show._embedded?.cast ?? []).slice(0, 30).flatMap((entry) => {
+      const person = entry.person?.name
+      const character = entry.character?.name
+      return person ? [character ? person + ' as ' + character : person] : []
+    })
+    if (cast.length) lines.push('Cast: ' + cast.join('; '))
+
+    // Limit the first import to 40 episode descriptions. Admin can add
+    // individual episode/scene notes later if a series has more episodes.
+    for (const episode of episodes.filter((item) => item.summary?.trim()).slice(0, 40)) {
+      const episodeName = episode.name || 'Episode'
+      const number = episode.season && episode.number
+        ? 'S' + String(episode.season).padStart(2, '0') + 'E' + String(episode.number).padStart(2, '0')
+        : ''
+      const heading = [number, episodeName].filter(Boolean).join(' · ')
+      lines.push(heading + (episode.airdate ? ' (' + episode.airdate + ')' : '') + ': ' + cleanSnippet(episode.summary ?? ''))
+    }
+
+    return {
+      content: lines.join('\n\n'),
+      source_name: 'TVmaze',
+      source_url: show.url ?? hit.url,
+      source_license: 'CC BY-SA (TVmaze API)',
+      source_attribution: 'TVmaze, "' + (show.name ?? hit.title) + '", ' + (show.url ?? hit.url) + ' (CC BY-SA).',
+      source_external_id: hit.id,
+    }
+  }
+
   if (hit.provider === 'wikidata') {
     const facts = await loadWikidataFacts(hit)
     const content = facts.length > 0
