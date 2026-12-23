@@ -272,13 +272,23 @@ language sql
 stable
 set search_path = public, extensions
 as $function$
-  with seed_vector as (
-    select avg(doc.embedding) as embedding
+  with seed_title_vectors as (
+    -- Average all approved documents per seed title first, so a title with
+    -- many scene/episode records does not outweigh a title with one profile.
+    select
+      doc.title_id,
+      avg(doc.embedding) as embedding
     from public.ai_title_documents doc
     where doc.title_id = any(coalesce(p_seed_title_ids, array[]::uuid[]))
       and doc.status = 'approved'
       and doc.embedding is not null
       and doc.embedding_model = 'Xenova/multilingual-e5-small'
+    group by doc.title_id
+  ),
+  seed_vector as (
+    -- Give every saved/recent title equal influence in the visitor's taste vector.
+    select avg(seed_title_vectors.embedding) as embedding
+    from seed_title_vectors
   ),
   nearest_documents as (
     -- Use the same HNSW index as semantic search to avoid scoring the full library.
