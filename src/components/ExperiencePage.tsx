@@ -8,6 +8,7 @@ import { getPosterImageUrl } from '../lib/imagekit'
 import LocalizedTitle from './LocalizedTitle'
 import { buildDetectiveSearchPlan } from '../lib/detectiveSearch'
 import { inferMovieDnaSignals, type MovieDnaSignals } from '../lib/movieDnaSignals'
+import { buildMovieTaste } from '../lib/movieTaste'
 
 type DnaProfile = {
   title_id: string
@@ -39,21 +40,6 @@ type DetectiveMatch = DnaProfile & {
   similarity: number
 }
 
-const profileFields: Array<{ key: Exclude<keyof MovieDnaSignals, 'genre_tags'>; label: string; weight: number }> = [
-  { key: 'theme_tags', label: 'Themes', weight: 3 },
-  { key: 'mood_tags', label: 'Moods', weight: 2.4 },
-  { key: 'emotional_tags', label: 'Emotional impact', weight: 2 },
-  { key: 'story_tags', label: 'Story patterns', weight: 1.8 },
-  { key: 'visual_tags', label: 'Visual identity', weight: 1.2 },
-  { key: 'setting_tags', label: 'Settings', weight: 1 },
-  { key: 'character_tags', label: 'Character patterns', weight: 1 },
-]
-
-const dnaDisplayFields: Array<{ key: keyof MovieDnaSignals; label: string; weight: number }> = [
-  { key: 'genre_tags', label: 'Genres', weight: 2.6 },
-  ...profileFields,
-]
-
 function signalsForTitle(title: CatalogTitle | undefined, profile: DnaProfile | undefined): MovieDnaSignals {
   const inferred = inferMovieDnaSignals({
     genre: title?.genre,
@@ -64,15 +50,18 @@ function signalsForTitle(title: CatalogTitle | undefined, profile: DnaProfile | 
     scene_clues_en: profile?.scene_clues_en,
   })
 
+  const preferCurated = (curated: string[] | null | undefined, fallback: string[]) =>
+    curated?.length ? [...new Set(curated.map((tag) => tag.trim()).filter(Boolean))] : fallback
+
   return {
     genre_tags: inferred.genre_tags,
-    mood_tags: profile?.mood_tags.length ? profile.mood_tags : inferred.mood_tags,
-    theme_tags: profile?.theme_tags.length ? profile.theme_tags : inferred.theme_tags,
-    emotional_tags: profile?.emotional_tags.length ? profile.emotional_tags : inferred.emotional_tags,
-    story_tags: profile?.story_tags.length ? profile.story_tags : inferred.story_tags,
-    visual_tags: profile?.visual_tags.length ? profile.visual_tags : inferred.visual_tags,
-    setting_tags: profile?.setting_tags.length ? profile.setting_tags : inferred.setting_tags,
-    character_tags: profile?.character_tags.length ? profile.character_tags : inferred.character_tags,
+    mood_tags: preferCurated(profile?.mood_tags, inferred.mood_tags),
+    theme_tags: preferCurated(profile?.theme_tags, inferred.theme_tags),
+    emotional_tags: preferCurated(profile?.emotional_tags, inferred.emotional_tags),
+    story_tags: preferCurated(profile?.story_tags, inferred.story_tags),
+    visual_tags: preferCurated(profile?.visual_tags, inferred.visual_tags),
+    setting_tags: preferCurated(profile?.setting_tags, inferred.setting_tags),
+    character_tags: preferCurated(profile?.character_tags, inferred.character_tags),
   }
 }
 
@@ -140,75 +129,42 @@ export default function ExperiencePage() {
     [profiles],
   )
 
-  const ownedIds = useMemo(
-    () => new Set([...favoriteIds, ...recentIds]),
-    [favoriteIds, recentIds],
-  )
-
   const titleById = useMemo(
     () => new Map(titles.map((title) => [title.id, title] as const)),
     [titles],
   )
 
-  const personalDNA = useMemo(() => {
-    const valuesByField = new Map<keyof MovieDnaSignals, Map<string, number>>(
-      dnaDisplayFields.map((field) => [field.key, new Map<string, number>()]),
-    )
+  const movieTaste = useMemo(() => {
+    const items = titles.map((title) => ({
+      id: title.id,
+      signals: signalsForTitle(title, profileByTitleId.get(title.id)),
+    }))
+    const itemById = new Map(items.map((item) => [item.id, item] as const))
 
-    const addTitleSignals = (titleId: string, multiplier: number) => {
-      const signals = signalsForTitle(titleById.get(titleId), profileByTitleId.get(titleId))
-      for (const field of dnaDisplayFields) {
-        const values = valuesByField.get(field.key)
-        for (const tag of signals[field.key]) {
-          values?.set(tag, (values.get(tag) ?? 0) + field.weight * multiplier)
-        }
-      }
-    }
-
-    favoriteIds.forEach((titleId) => addTitleSignals(titleId, 3))
-    recentIds.forEach((titleId) => addTitleSignals(titleId, 1))
-
-    return dnaDisplayFields.map((field) => ({
-      label: field.label,
-      tags: [...(valuesByField.get(field.key) ?? new Map()).entries()]
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 4)
-        .map(([tag]) => tag),
-    })).filter((field) => field.tags.length > 0)
-  }, [favoriteIds, recentIds, profileByTitleId, titleById])
-
-  const recommendations = useMemo(() => {
-    const weightedTags = new Map<string, number>()
-    const addWeighted = (titleId: string, multiplier: number) => {
-      const signals = signalsForTitle(titleById.get(titleId), profileByTitleId.get(titleId))
-      for (const field of dnaDisplayFields) {
-        for (const tag of signals[field.key]) {
-          weightedTags.set(tag, (weightedTags.get(tag) ?? 0) + field.weight * multiplier)
-        }
-      }
-    }
-
-    favoriteIds.forEach((id) => addWeighted(id, 1))
-    recentIds.forEach((id) => addWeighted(id, 0.34))
-    if (!weightedTags.size) return []
-
-    return titles.flatMap((title) => {
-      if (ownedIds.has(title.id)) return []
-      const profile = profileByTitleId.get(title.id)
-      const signals = signalsForTitle(title, profile)
-      const candidateTags = dnaDisplayFields.flatMap((field) => signals[field.key])
-      const sharedTags = candidateTags
-        .filter((tag, index, list) => list.indexOf(tag) === index && weightedTags.has(tag))
-        .sort((a, b) => (weightedTags.get(b) ?? 0) - (weightedTags.get(a) ?? 0))
-        .slice(0, 3)
-      if (!sharedTags.length) return []
-
-      const score = sharedTags.reduce((total, tag) => total + (weightedTags.get(tag) ?? 0), 0)
-      return [{ profile, sharedTags, score, title }]
+    return buildMovieTaste({
+      favorites: favoriteIds.flatMap((id) => {
+        const item = itemById.get(id)
+        return item ? [item] : []
+      }),
+      recent: recentIds.flatMap((id) => {
+        const item = itemById.get(id)
+        return item ? [item] : []
+      }),
+      catalogue: items,
+      limit: 6,
     })
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 6)
-  }, [favoriteIds, recentIds, profileByTitleId, ownedIds, titleById, titles])
+  }, [favoriteIds, recentIds, profileByTitleId, titles])
+
+  const personalDNA = movieTaste.groups
+  const recommendations = movieTaste.recommendations.flatMap((recommendation) => {
+    const title = titleById.get(recommendation.titleId)
+    if (!title) return []
+    return [{
+      ...recommendation,
+      title,
+      profile: profileByTitleId.get(title.id),
+    }]
+  })
 
   const handleDetectiveSearch = async () => {
     if (description.trim().length < 8) {
@@ -280,7 +236,7 @@ export default function ExperiencePage() {
 
   const signedIn = Boolean(userId)
   const sourceCount = new Set([...favoriteIds, ...recentIds]).size
-  const hasPersonalDNA = personalDNA.length > 0
+  const hasPersonalDNA = personalDNA.some((group) => group.tags.length > 0)
 
   return (
     <main data-preloader-pending={catalogReady && !favoritesLoading && !recentLoading && !dnaLoading ? undefined : 'true'} className="min-h-screen px-5 pb-24 pt-36 sm:px-8">
@@ -325,6 +281,11 @@ export default function ExperiencePage() {
                 <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{translate('Sign in to connect your favorites and recently watched titles to a personal Movie DNA. Movie Detective can search Glacier’s saved public catalogue without signing in.')}</p>
                 <a href={localizePath('/login')} className="mt-5 inline-flex rounded-full bg-[var(--accent)] px-5 py-3 text-sm font-semibold text-[#101628]">{translate('Sign in')}</a>
               </div>
+            ) : (favoritesLoading || recentLoading || dnaLoading) ? (
+              <div className="relative z-10 mt-8 rounded-2xl border border-[var(--line)] bg-[var(--page)]/60 p-5">
+                <h3 className="font-serif text-xl text-[var(--text)]">{translate('Reading your cinematic taste…')}</h3>
+                <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{translate('Glacier is combining your favorites with a lighter signal from titles you recently explored.')}</p>
+              </div>
             ) : !hasPersonalDNA ? (
               <div className="relative z-10 mt-8 rounded-2xl border border-[var(--line)] bg-[var(--page)]/60 p-5">
                 <h3 className="font-serif text-xl text-[var(--text)]">{translate(sourceCount > 0 ? 'Your saved titles need more detail.' : 'Your DNA is taking shape.')}</h3>
@@ -335,7 +296,7 @@ export default function ExperiencePage() {
               <div className="relative z-10 mt-7 space-y-5">
                 <div className="flex flex-wrap gap-2">
                   {personalDNA.flatMap((group) => group.tags.slice(0, 2)).slice(0, 8).map((tag) => (
-                    <span key={tag} className="rounded-full border border-[var(--line)] bg-[var(--page)] px-3 py-1.5 text-xs text-[var(--text)]">{translate(tag)}</span>
+                    <span key={tag.tag} title={tag.favoriteSupport + ' favorite(s), ' + tag.recentSupport + ' recent view(s)'} className="rounded-full border border-[var(--line)] bg-[var(--page)] px-3 py-1.5 text-xs text-[var(--text)]">{translate(tag.tag)}</span>
                   ))}
                 </div>
                 <div className="space-y-4">
@@ -346,12 +307,12 @@ export default function ExperiencePage() {
                         <span className="text-[10px] text-[var(--muted)]">{group.tags.length} {translate('signals')}</span>
                       </div>
                       <div className="flex flex-wrap gap-2">
-                        {group.tags.map((tag) => <span key={tag} className="rounded-lg bg-[var(--page)] px-3 py-2 text-xs text-[var(--text)]">{translate(tag)}</span>)}
+                        {group.tags.map((tag) => <span key={tag.tag} title={'Found in ' + tag.favoriteSupport + ' favorite(s) and ' + tag.recentSupport + ' recent view(s)'} className="rounded-lg bg-[var(--page)] px-3 py-2 text-xs text-[var(--text)]">{translate(tag.tag)}</span>)}
                       </div>
                     </div>
                   ))}
                 </div>
-                <p className="border-t border-[var(--line)] pt-4 text-xs text-[var(--muted)]">{translate('Built from your favorites and recently watched titles. Your lists stay private to your account. Early signals use catalogue genres and summaries; approved curator tags take priority.')}</p>
+                <p className="border-t border-[var(--line)] pt-4 text-xs leading-6 text-[var(--muted)]">{translate('Analyzed')} {movieTaste.favoriteCount} {translate('favorites')} {translate('as strong preference signals')} {translate('and')} {movieTaste.recentOnlyCount} {translate('recent views as lighter interest signals')}. {translate('Your lists stay private to your account. Curated DNA is preferred; descriptive signals are inferred from catalogue data.')}</p>
               </div>
             )}
 
@@ -426,7 +387,7 @@ export default function ExperiencePage() {
 
           {recommendations.length > 0 ? (
             <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-              {recommendations.map(({ profile, sharedTags, title }, index) => (
+              {recommendations.map(({ profile, sharedTags, confidence, matchedFields, title }, index) => (
                 <motion.article key={title.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: Math.min(index * 0.04, 0.2) }} className="group min-w-0">
                   <a href={getTitleUrl(title)} className="block rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]">
                     <div className="aspect-[2/3] overflow-hidden rounded-xl border border-[var(--line)] shadow-lg transition duration-300 group-hover:-translate-y-1">
@@ -436,6 +397,7 @@ export default function ExperiencePage() {
                   </a>
                   <p className="mt-1 line-clamp-2 text-[10px] leading-5 text-[var(--muted)]">{(getCurrentLocale() === 'fa' ? profile?.identity_summary_fa : profile?.identity_summary_en) || profile?.source_summary_en || title.short_description}</p>
                   <div className="mt-2 flex flex-wrap gap-1">
+                    <span className="rounded-full border border-[var(--line)] px-2 py-1 text-[9px] text-[var(--muted)]">{translate(confidence === 'strong' ? 'Strong match' : confidence === 'good' ? 'Good match' : 'Early match')}</span>
                     {sharedTags.slice(0, 2).map((tag) => <span key={tag} className="rounded-full border border-[var(--line)] px-2 py-1 text-[9px] text-[var(--muted)]">{translate(tag)}</span>)}
                   </div>
                   {userId && (
@@ -449,7 +411,7 @@ export default function ExperiencePage() {
           ) : (
             <div className="mt-6 rounded-2xl border border-dashed border-[var(--line)] p-8 text-center">
               <p className="font-serif text-xl text-[var(--text)]">{translate('Your recommendations are waiting.')}</p>
-              <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-[var(--muted)]">{translate('Save a few titles and approve more Movie DNA profiles to unlock recommendations that feel personal.')}</p>
+              <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-[var(--muted)]">{translate('Add a few titles to your favorites so Glacier can learn what you genuinely like. Recent visits count as weak interest, not as ratings. Suggestions appear when more than one independent trait matches.')}</p>
             </div>
           )}
         </section>
