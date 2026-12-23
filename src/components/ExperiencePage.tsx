@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase'
 import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
 import { getPosterImageUrl } from '../lib/imagekit'
 import LocalizedTitle from './LocalizedTitle'
-import { expandDetectiveClues } from '../lib/wikipedia'
+import { buildDetectiveQueryGroups } from '../lib/wikipedia'
 
 type DnaProfile = {
   title_id: string
@@ -192,9 +192,9 @@ export default function ExperiencePage() {
       // Search Glacier directly. This uses the approved synced Wikipedia
       // summaries and approved Movie DNA alongside the title's own metadata.
       // No live Wikipedia result is allowed to replace a missing catalogue hit.
-      const expandedClues = expandDetectiveClues(description.trim())
-      const { data, error } = await supabase.rpc('match_title_dna_text', {
-        p_query_text: expandedClues || description.trim(),
+      const queryGroups = buildDetectiveQueryGroups(description.trim())
+      const { data, error } = await supabase.rpc('match_title_dna_text_grouped', {
+        p_query_groups: queryGroups,
         p_match_count: 8,
       })
 
@@ -207,7 +207,7 @@ export default function ExperiencePage() {
         })
         if (error.code === '42501') {
           throw new Error(
-            "Glacier's saved-catalogue search permission is missing. Run supabase/migrations/202612230001_experience_detective_execute_grant.sql in the Supabase SQL Editor, then retry. Database error: " + error.message
+            "Glacier's saved-catalogue search permission is missing. Run supabase/migrations/202612230002_experience_detective_concept_groups.sql in the Supabase SQL Editor, then retry. Database error: " + error.message
           )
         }
         throw new Error(
