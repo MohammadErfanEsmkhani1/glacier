@@ -125,3 +125,34 @@ test('does not count equivalent genre and mood tags as independent recommendatio
   assert.equal(evaluation?.independentMatchCount, 1)
   assert.equal(evaluation?.status, 'insufficient_independent_matches')
 })
+
+
+test('collapses matching family and romance labels across categories into single evidence groups', () => {
+  const cases = [
+    {
+      id: 'family',
+      signals: { genre_tags: ['Family'], theme_tags: ['Family'] },
+    },
+    {
+      id: 'romance',
+      signals: { genre_tags: ['Romance'], mood_tags: ['Romantic'], theme_tags: ['Love'] },
+    },
+  ]
+
+  for (const candidateCase of cases) {
+    const favorite = item(candidateCase.id + '-favorite', candidateCase.signals)
+    const candidate = item(candidateCase.id + '-candidate', candidateCase.signals)
+    const result = buildMovieTaste({
+      favorites: [favorite],
+      recent: [],
+      catalogue: [favorite, candidate],
+    })
+    const evaluation = result.diagnostics.candidateEvaluations.find(
+      (entry) => entry.titleId === candidate.id + '-candidate',
+    )
+
+    assert.ok((evaluation?.matchedFields.length ?? 0) >= 2)
+    assert.equal(evaluation?.independentMatchCount, 1)
+    assert.equal(evaluation?.status, 'insufficient_independent_matches')
+  }
+})
