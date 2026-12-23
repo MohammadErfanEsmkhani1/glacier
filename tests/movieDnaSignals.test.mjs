@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { inferMovieDnaSignals } from '../src/lib/movieDnaSignals.ts'
+import { filterTitleWordCollisions, inferMovieDnaSignals } from '../src/lib/movieDnaSignals.ts'
 
 test('extracts distinct signals from catalogue synopsis text', () => {
   const signals = inferMovieDnaSignals({
@@ -88,4 +88,19 @@ test('a detective mention alone does not create an Investigation story signal', 
 
   assert.ok(signals.character_tags.includes('Detective'))
   assert.ok(!signals.story_tags.includes('Investigation'))
+})
+
+
+test('does not trust a curated tag that is only a word in the title', () => {
+  assert.deepEqual(
+    filterTitleWordCollisions('The Dark Knight', ['Dark'], []),
+    [],
+  )
+})
+
+test('keeps a title-colliding curated tag when the description independently supports it', () => {
+  assert.deepEqual(
+    filterTitleWordCollisions('True Detective', ['Dark'], ['Dark']),
+    ['Dark'],
+  )
 })
