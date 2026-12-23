@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase'
 import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
 import { getPosterImageUrl } from '../lib/imagekit'
 import LocalizedTitle from './LocalizedTitle'
-import { buildDetectiveQueryGroups } from '../lib/wikipedia'
+import { buildDetectiveSearchPlan } from '../lib/detectiveSearch'
 
 type DnaProfile = {
   title_id: string
@@ -192,9 +192,16 @@ export default function ExperiencePage() {
       // Search Glacier directly. This uses the approved synced Wikipedia
       // summaries and approved Movie DNA alongside the title's own metadata.
       // No live Wikipedia result is allowed to replace a missing catalogue hit.
-      const queryGroups = buildDetectiveQueryGroups(description.trim())
-      const { data, error } = await supabase.rpc('match_title_dna_text_grouped', {
-        p_query_groups: queryGroups,
+      const searchPlan = buildDetectiveSearchPlan(description.trim())
+      if (!searchPlan.queryGroups.length) {
+        setDetectiveError('Add a title name or at least one concrete clue such as a genre, character, story event, setting, or object.')
+        return
+      }
+      const { data, error } = await supabase.rpc('search_title_dna_semantic', {
+        p_query_text: searchPlan.queryText,
+        p_query_groups: searchPlan.queryGroups,
+        p_group_weights: searchPlan.groupWeights,
+        p_excluded_groups: searchPlan.excludedGroups,
         p_match_count: 8,
       })
 
@@ -207,7 +214,12 @@ export default function ExperiencePage() {
         })
         if (error.code === '42501') {
           throw new Error(
-            "Glacier's saved-catalogue search permission is missing. Run supabase/migrations/202612230002_experience_detective_concept_groups.sql in the Supabase SQL Editor, then retry. Database error: " + error.message
+            "Glacier's saved-catalogue search permission is missing. Apply the latest Movie Detective migration in the Supabase SQL Editor, then retry. Database error: " + error.message
+          )
+        }
+        if (error.code === '42883' || error.code === 'PGRST202') {
+          throw new Error(
+            "The new Movie Detective search function is not installed yet. Run supabase/migrations/202612230003_experience_detective_semantic_search.sql in the Supabase SQL Editor, then retry. Database error: " + error.message
           )
         }
         throw new Error(
