@@ -100,6 +100,7 @@ async function loadCatalog(force = false) {
         .select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured,created_at')
         .order('sort_order', { ascending: true })
         .order('title', { ascending: true })
+        .order('id', { ascending: true })
         .range(from, to))
 
       let translationsByTitle = new Map<string, { display_title: string; display_mode: 'persian_only' | 'original_and_persian'; short_description: string; full_description: string }>()
