@@ -202,13 +202,13 @@ export default function ExperiencePage() {
       const signalCount = Object.values(finalSignals).reduce((total, values) => total + values.length, 0)
       return {
         id,
-        title: title?.title ?? 'Unresolved catalogue title',
+        displayTitle: title?.title ?? 'Unresolved catalogue title',
         resolved: Boolean(title),
         sources: [
           ...(favoriteIds.includes(id) ? ['Favorite'] : []),
           ...(recentIds.includes(id) ? ['Recently explored'] : []),
         ],
-        title,
+        catalogueTitle: title,
         profile,
         inferredSignals,
         finalSignals,
@@ -220,7 +220,7 @@ export default function ExperiencePage() {
   const filteredDnaDebugSources = dnaDebugSources.filter((source) => {
     if (!dnaDebugQuery.trim()) return true
     const query = dnaDebugQuery.trim().toLocaleLowerCase()
-    return source.title.toLocaleLowerCase().includes(query)
+    return source.displayTitle.toLocaleLowerCase().includes(query)
       || source.id.toLocaleLowerCase().includes(query)
       || source.sources.some((value) => value.toLocaleLowerCase().includes(query))
   })
@@ -261,12 +261,12 @@ export default function ExperiencePage() {
           unresolvedSourceIds: dnaDebugSources.filter((source) => !source.resolved).map((source) => source.id),
           sources: dnaDebugSources.map((source) => ({
             id: source.id,
-            title: source.title,
+            title: source.displayTitle,
             resolved: source.resolved,
             sources: source.sources,
-            genre: source.title?.genre ?? null,
-            shortDescription: source.title?.short_description ?? null,
-            fullDescription: source.title?.full_description ?? null,
+            genre: source.catalogueTitle?.genre ?? null,
+            shortDescription: source.catalogueTitle?.short_description ?? null,
+            fullDescription: source.catalogueTitle?.full_description ?? null,
             approvedProfileFound: Boolean(source.profile),
             identitySummary: source.profile?.identity_summary_en ?? null,
             importedSummary: source.profile?.source_summary_en ?? null,
@@ -612,14 +612,14 @@ export default function ExperiencePage() {
                     {filteredDnaDebugSources.length ? filteredDnaDebugSources.map((source) => (
                       <details key={source.id} className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
                         <summary className="cursor-pointer text-xs font-medium text-[var(--text)]">
-                          {source.title} · {source.sources.join(' + ')} · {source.resolved ? source.signalCount + ' signals' : 'ID not found in loaded catalogue'}
+                          {source.displayTitle} · {source.sources.join(' + ')} · {source.resolved ? source.signalCount + ' signals' : 'ID not found in loaded catalogue'}
                         </summary>
                         <div className="mt-3 grid gap-3 md:grid-cols-2">
                           <div className="space-y-2 text-xs leading-5 text-[var(--muted)]">
                             <p><strong className="text-[var(--text)]">Title ID:</strong> <code>{source.id}</code></p>
-                            <p><strong className="text-[var(--text)]">Genre input:</strong> {source.title?.genre || 'Empty'}</p>
-                            <p><strong className="text-[var(--text)]">Short description:</strong> {source.title?.short_description || 'Empty'}</p>
-                            <p><strong className="text-[var(--text)]">Full description:</strong> {source.title?.full_description || 'Empty'}</p>
+                            <p><strong className="text-[var(--text)]">Genre input:</strong> {source.catalogueTitle?.genre || 'Empty'}</p>
+                            <p><strong className="text-[var(--text)]">Short description:</strong> {source.catalogueTitle?.short_description || 'Empty'}</p>
+                            <p><strong className="text-[var(--text)]">Full description:</strong> {source.catalogueTitle?.full_description || 'Empty'}</p>
                             <p><strong className="text-[var(--text)]">Approved DNA profile:</strong> {source.profile ? 'Found' : 'Not found'}</p>
                             <p><strong className="text-[var(--text)]">Imported source summary:</strong> {source.profile?.source_summary_en || 'Empty'}</p>
                             <p><strong className="text-[var(--text)]">Curated identity summary:</strong> {source.profile?.identity_summary_en || 'Empty'}</p>
