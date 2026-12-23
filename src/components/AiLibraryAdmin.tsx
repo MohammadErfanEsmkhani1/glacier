@@ -25,6 +25,11 @@ type TranslationRow = {
   short_description: string
   full_description: string
 }
+type ExistingBaseline = {
+  source_external_id: string | null
+  content: string
+  embedding_model: string
+}
 type AiDocument = {
   id: string
   title_id: string
@@ -231,6 +236,17 @@ export default function AiLibraryAdmin() {
         console.info('Persian baseline documents are skipped because title translations are unavailable:', translationError)
       }
 
+      const existing = await fetchAllPages<ExistingBaseline>((from, to) => client
+        .from('ai_title_documents')
+        .select('source_external_id,content,embedding_model')
+        .eq('source_name', 'Glacier catalogue')
+        .order('source_external_id', { ascending: true })
+        .range(from, to))
+      const existingBySourceId = new Map(
+        existing.flatMap((document) => document.source_external_id
+          ? [[document.source_external_id, { content: document.content, embedding_model: document.embedding_model }] as const]
+          : []),
+      )
       const titleById = new Map(catalogue.map((title) => [title.id, title] as const))
 
       const jobs: Array<{
@@ -284,8 +300,21 @@ export default function AiLibraryAdmin() {
         return
       }
 
-      setIndexProgress('Indexed 0 of ' + jobs.length + ' documents.')
-      for (const job of jobs) {
+      const pendingJobs = jobs.filter((job) => {
+        const previous = existingBySourceId.get(job.source_external_id)
+        return !previous
+          || previous.content !== job.content
+          || previous.embedding_model !== AI_EMBEDDING_MODEL
+      })
+      const skippedCount = jobs.length - pendingJobs.length
+      if (pendingJobs.length === 0) {
+        setIndexProgress('')
+        setNotice('The baseline index is already up to date. No embeddings needed to be regenerated.')
+        return
+      }
+
+      setIndexProgress('Indexed 0 of ' + pendingJobs.length + ' documents.')
+      for (const job of pendingJobs) {
         const relatedTitle = titleById.get(job.title_id)
         const embeddingText = [relatedTitle?.title, job.document_title, job.content].filter(Boolean).join('. ')
         const embedding = await embedDocument(embeddingText)
@@ -317,7 +346,7 @@ export default function AiLibraryAdmin() {
       }
 
       setIndexProgress('')
-      setNotice('Baseline indexing completed: ' + completed + ' English/Persian catalogue documents are approved for AI search and recommendations.')
+      setNotice('Baseline indexing completed: ' + completed + ' new or updated document(s); ' + skippedCount + ' unchanged document(s) skipped. Approved for AI search and recommendations.')
       if (selectedTitleId) {
         const { data, error: reloadError } = await client.from('ai_title_documents')
           .select('id,title_id,document_type,document_title,content,language_code,source_name,source_url,source_license,source_attribution,source_external_id,status,embedding_model,created_at')
