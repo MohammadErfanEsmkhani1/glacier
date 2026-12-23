@@ -3,12 +3,13 @@ import AdminFeedbackLayer, { type AdminDialogContent } from './AdminActionDialog
 import { supabase } from '../lib/supabase'
 import PeoplePicker from './PeoplePicker'
 import ExperienceDnaAdmin from './ExperienceDnaAdmin'
+import AiLibraryAdmin from './AiLibraryAdmin'
 import { getPersonDisplayName, type Person, type PersonRole } from '../lib/people'
 import { normalizeSearchText, slugifyTitle, type CatalogKind, type CatalogTitle } from '../lib/catalog'
 import { getCurrentLocale } from '../lib/i18n'
 import { applyPalette, applySiteBranding, defaultBranding, defaultCopy, defaultSeo, getPalette, type BrandIcon, type LanguageCode, type LanguageFontFormat, type LanguageFontRecord, type LanguageFontSettings, type PageSeo, type Palette, type SiteBranding, type SiteCopy } from '../lib/siteStorage'
 
-type AdminTab = 'catalogue' | 'downloads' | 'people' | 'content' | 'seo' | 'experience' | 'appearance'
+type AdminTab = 'catalogue' | 'downloads' | 'people' | 'content' | 'seo' | 'experience' | 'ai-library' | 'appearance'
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
 type DownloadVersion = 'subbed' | 'dubbed'
 const downloadVersions: DownloadVersion[] = ['subbed', 'dubbed']
@@ -103,6 +104,8 @@ function AdminTabIcon({ tab }: { tab: AdminTab }) {
       return <svg {...common}><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
     case 'experience':
       return <svg {...common}><path d="M12 2.8 14.2 9.8 21.2 12l-7 2.2-2.2 7-2.2-7L2.8 12l7-2.2L12 2.8Z" /></svg>
+    case 'ai-library':
+      return <svg {...common}><path d="M12 2.8 14.2 9.8 21.2 12l-7 2.2-2.2 7-2.2-7L2.8 12l7-2.2L12 2.8Z" /><path d="m19 2 .7 2.3L22 5l-2.3.7L19 8l-.7-2.3L16 5l2.3-.7L19 2Z" /></svg>
     case 'appearance':
       return <svg {...common}><path d="M4 7h6m4 0h6M4 17h2m4 0h10" /><circle cx="12" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></svg>
   }
@@ -923,7 +926,7 @@ export default function AdminPage() {
           <span className="w-fit rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-medium text-[var(--text)]">Supabase connected</span>
         </div>
         <div className="mt-8 flex flex-wrap gap-2" role="tablist" aria-label="Admin sections">
-          {tabButton('catalogue', 'Catalogue')}{tabButton('downloads', 'Download links')}{tabButton('people', 'Cast')}{tabButton('content', 'Section content')}{tabButton('seo', 'Page SEO')}{tabButton('experience', 'Experience')}{tabButton('appearance', 'Appearance')}
+          {tabButton('catalogue', 'Catalogue')}{tabButton('downloads', 'Download links')}{tabButton('people', 'Cast')}{tabButton('content', 'Section content')}{tabButton('seo', 'Page SEO')}{tabButton('experience', 'Experience')}{tabButton('ai-library', 'AI Library')}{tabButton('appearance', 'Appearance')}
         </div>
         {notice && <p role="status" className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{notice}</p>}
         {tab === 'catalogue' && <>
@@ -1179,6 +1182,7 @@ export default function AdminPage() {
           <button disabled={busy || (isPersianAdmin && !siteTranslationsReady)} type="button" onClick={() => void saveSeo()} className="admin-primary mt-6">{busy ? 'Saving…' : isPersianAdmin ? 'ذخیره تنظیمات سئو فارسی' : 'Save SEO settings'}</button>
         </section>}
         {tab === 'experience' && <ExperienceDnaAdmin onFeedback={showAdminDialog} />}
+        {tab === 'ai-library' && <AiLibraryAdmin />}
         {tab === 'appearance' && <section className="mt-7 space-y-7">
           <section className="admin-panel">
             <h2 className="font-serif text-2xl text-[var(--text)]">Website identity</h2>
