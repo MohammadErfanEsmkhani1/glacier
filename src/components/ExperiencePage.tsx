@@ -205,6 +205,11 @@ export default function ExperiencePage() {
           details: error.details,
           hint: error.hint,
         })
+        if (error.code === '42501') {
+          throw new Error(
+            "Glacier's saved-catalogue search permission is missing. Run supabase/migrations/202612230001_experience_detective_execute_grant.sql in the Supabase SQL Editor, then retry. Database error: " + error.message
+          )
+        }
         throw new Error(
           "Glacier's saved catalogue search failed (" + error.code + '): ' + error.message
         )
@@ -269,7 +274,7 @@ export default function ExperiencePage() {
             {!signedIn ? (
               <div className="relative z-10 mt-8 rounded-2xl border border-[var(--line)] bg-[var(--page)]/60 p-5">
                 <h3 className="font-serif text-xl text-[var(--text)]">{translate('Your taste starts with you.')}</h3>
-                <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{translate('Sign in to connect your favorites and recently watched titles to a personal Movie DNA. Movie Detective can still search public Wikipedia without signing in.')}</p>
+                <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{translate('Sign in to connect your favorites and recently watched titles to a personal Movie DNA. Movie Detective can search Glacier’s saved public catalogue without signing in.')}</p>
                 <a href={localizePath('/login')} className="mt-5 inline-flex rounded-full bg-[var(--accent)] px-5 py-3 text-sm font-semibold text-[#101628]">{translate('Sign in')}</a>
               </div>
             ) : !dnaReady || !hasPersonalDNA ? (
