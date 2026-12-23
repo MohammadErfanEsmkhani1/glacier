@@ -93,7 +93,7 @@ async function embedChunk(text: string, prefix: 'query' | 'passage') {
 }
 
 async function embed(text: string, prefix: 'query' | 'passage') {
-  const cleaned = text.replace(/\s+/g, ' ').trim()
+  const cleaned = text.replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim()
   if (!cleaned) throw new Error('Enter some text before generating an embedding.')
 
   if (prefix === 'query') {
