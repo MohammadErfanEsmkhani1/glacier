@@ -134,11 +134,7 @@ const GENRE_NAMES: Record<string, string> = {
 
 function normalizeGenreTag(value: string) {
   const cleaned = value.normalize('NFKC').replace(/\s+/g, ' ').trim()
-  const key = cleaned
-    .toLocaleLowerCase()
-    .replace(/[\p{P}\p{S}]+/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
+  const key = cleaned.toLocaleLowerCase().replace(/[\p{P}\p{S}]+/gu, ' ').replace(/\s+/g, ' ').trim()
   const aliases: Record<string, string> = {
     'sci fi': 'Science Fiction',
     scifi: 'Science Fiction',
@@ -148,9 +144,31 @@ function normalizeGenreTag(value: string) {
   return aliases[key] ?? GENRE_NAMES[key] ?? cleaned
 }
 
-function escapeTitlePart(value: string) {
-  const special = new Set(['.', '*', '+', '?', '^', '
+function uniqueNonEmpty(values: string[]) {
   return [...new Set(values.map((value) => value.trim()).filter(Boolean))]
+}
+
+/**
+ * Remove full multi-word title mentions from synopsis text before extracting
+ * descriptive signals. Single-word titles are intentionally left untouched.
+ */
+function removeTitleMentions(text: string, title?: string | null) {
+  const titleWords = title?.normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? []
+  if (titleWords.length < 2) return text
+
+  const tokens = text.match(/[\p{L}\p{N}]+|[^\p{L}\p{N}]+/gu) ?? []
+  const wordTokenIndices = tokens.flatMap((token, index) => /^[\p{L}\p{N}]+$/u.test(token) ? [index] : [])
+  for (let start = 0; start <= wordTokenIndices.length - titleWords.length; start += 1) {
+    const matches = titleWords.every((word, offset) =>
+      tokens[wordTokenIndices[start + offset]]?.toLocaleLowerCase() === word.toLocaleLowerCase(),
+    )
+    if (!matches) continue
+    for (let offset = 0; offset < titleWords.length; offset += 1) {
+      const index = wordTokenIndices[start + offset]
+      tokens[index] = ' '.repeat(tokens[index].length)
+    }
+  }
+  return tokens.join('')
 }
 
 export function inferMovieDnaSignals(input: MovieDnaSignalInput): MovieDnaSignals {
@@ -161,62 +179,6 @@ export function inferMovieDnaSignals(input: MovieDnaSignalInput): MovieDnaSignal
     input.source_summary_en,
     ...(input.scene_clues_en ?? []),
   ].filter((value): value is string => Boolean(value?.trim())).join(' ').normalize('NFKC'), input.title)
-
-  const signals: MovieDnaSignals = {
-    genre_tags: uniqueNonEmpty((input.genre ?? '').split(/[,;|/&·•∙⋅.،؛۔\n\r]+/u).map(normalizeGenreTag)),
-    mood_tags: [],
-    theme_tags: [],
-    emotional_tags: [],
-    story_tags: [],
-    visual_tags: [],
-    setting_tags: [],
-    character_tags: [],
-  }
-
-  for (const rule of SIGNAL_RULES) {
-    if (rule.patterns.some((pattern) => pattern.test(text))) {
-      signals[rule.field].push(rule.tag)
-    }
-  }
-
-  for (const key of Object.keys(signals) as Array<keyof MovieDnaSignals>) {
-    signals[key] = uniqueNonEmpty(signals[key])
-  }
-
-  return signals
-}
-, '{', '}', '(', ')', '|', '[', ']', '\\'])
-  return [...value].map((character) => special.has(character) ? '\\' + character : character).join('')
-}
-
-/**
- * Remove a multi-word catalogue title from synopsis text before extracting
- * descriptive signals. Single-word titles are intentionally left untouched.
- */
-function removeTitleMentions(text: string, title?: string | null) {
-  const words = title?.normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? []
-  if (words.length < 2) return text
-
-  const titlePattern = words.map(escapeTitlePart).join('[\\s\\p{P}]+')
-  const matcher = new RegExp(
-    '(^|[^\\p{L}\\p{N}])' + titlePattern + '(?=$|[^\\p{L}\\p{N}])',
-    'giu',
-  )
-  return text.replace(matcher, '$1 ')
-}
-
-function uniqueNonEmpty(values: string[]) {
-  return [...new Set(values.map((value) => value.trim()).filter(Boolean))]
-}
-
-export function inferMovieDnaSignals(input: MovieDnaSignalInput): MovieDnaSignals {
-  const text = [
-    input.short_description,
-    input.full_description,
-    input.identity_summary_en,
-    input.source_summary_en,
-    ...(input.scene_clues_en ?? []),
-  ].filter((value): value is string => Boolean(value?.trim())).join(' ').normalize('NFKC')
 
   const signals: MovieDnaSignals = {
     genre_tags: uniqueNonEmpty((input.genre ?? '').split(/[,;|/&·•∙⋅.،؛۔\n\r]+/u).map(normalizeGenreTag)),
