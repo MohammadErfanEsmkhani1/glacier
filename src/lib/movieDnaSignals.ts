@@ -1,5 +1,4 @@
 export type MovieDnaSignalInput = {
-  title?: string | null
   genre?: string | null
   short_description?: string | null
   full_description?: string | null
@@ -29,8 +28,8 @@ type SignalRule = {
 // conservative: curated admin DNA remains authoritative when present.
 const SIGNAL_RULES: SignalRule[] = [
   { field: 'mood_tags', tag: 'Dark', patterns: [
-    /\bdark\s+(?:and\s+)?(?:atmosphere|tone|mood|world|setting|themes?|story|subject matter|comedy|fantasy|drama|thriller|crime|mystery|secrets?|humou?r)\b/i,
-    /\bdark\s*,?\s*(?:brooding|gritty|grim|bleak|sinister|haunting|moody|atmospheric|disturbing)\b/i,
+    /\bdark\s+(?:and\s+)?(?:atmosphere|tone|mood|world|setting|themes?|story|subject matter|comedy|fantasy|drama|thriller|crime|mystery|secrets?|humou?r|past|underworld|truth|side)\b/i,
+    /\bdark\s*,?\s*(?:brooding|gritty|grim|bleak|sinister|haunting|moody|atmospheric|disturbing|violent)\b/i,
     /\b(?:grim|bleak|gritty|noir|sinister|brooding|somber|oppressive|macabre)\b/i,
   ] },
   { field: 'mood_tags', tag: 'Funny', patterns: [/\bcomedy\b/i, /\bfunny\b/i, /\bhilarious\b/i, /\bhumou?r\b/i, /\bsatire\b/i] },
@@ -38,7 +37,7 @@ const SIGNAL_RULES: SignalRule[] = [
   { field: 'mood_tags', tag: 'Suspenseful', patterns: [/\bsuspense\b/i, /\bthriller\b/i, /\bhigh stakes\b/i, /\bcat and mouse\b/i] },
   { field: 'mood_tags', tag: 'Emotional', patterns: [/\bemotional\b/i, /\bheartwarming\b/i, /\bheartbreaking\b/i, /\btearjerker\b/i] },
   { field: 'mood_tags', tag: 'Hopeful', patterns: [/\bhopeful\b/i, /\binspiring\b/i, /\buplifting\b/i, /\boptimistic\b/i] },
-  { field: 'mood_tags', tag: 'Romantic', patterns: [/\bromance\b/i, /\bromantic comedy\b/i, /\bromantic tone\b/i, /\bromantic atmosphere\b/i] },
+  { field: 'mood_tags', tag: 'Romantic', patterns: [/\bromance\b/i, /\bromantic\b/i, /\blove story\b/i] },
   { field: 'mood_tags', tag: 'Mysterious', patterns: [/\bmysterious\b/i, /\benigmatic\b/i, /\bcryptic\b/i, /\beerie\b/i, /\bpuzzling\b/i, /\buncanny\b/i] },
 
   { field: 'theme_tags', tag: 'Family', patterns: [/\bfamily\b/i, /\bparent(?:s|hood)?\b/i, /\bgrand(?:father|mother|parent|son|daughter|child)\b/i] },
@@ -133,92 +132,37 @@ const GENRE_NAMES: Record<string, string> = {
   western: 'Western',
 }
 
-const GENRE_ALIASES: Record<string, string> = {
-  'sci fi': 'Science Fiction',
-  scifi: 'Science Fiction',
-  'science fiction': 'Science Fiction',
-  'science fiction film': 'Science Fiction',
-  'film noir': 'Film-Noir',
-  'rom com': 'Romantic Comedy',
-  'romantic comedy': 'Romantic Comedy',
-}
-
-function genreLookupKey(value: string) {
-  return value
-    .normalize('NFKC')
+function normalizeGenreTag(value: string) {
+  const cleaned = value.normalize('NFKC').replace(/\s+/g, ' ').trim()
+  const key = cleaned
     .toLocaleLowerCase()
     .replace(/[\p{P}\p{S}]+/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-}
-
-function normalizeGenreTag(value: string) {
-  const cleaned = value.normalize('NFKC').replace(/\s+/g, ' ').trim()
-  const key = genreLookupKey(cleaned)
-  return GENRE_ALIASES[key] ?? GENRE_NAMES[key] ?? cleaned
-}
-
-function escapeRegExp(value: string) {
-  const special = new Set(['.', '*', '+', '?', '^', '
-
-  const signals: MovieDnaSignals = {
-    genre_tags: uniqueNonEmpty((input.genre ?? '').split(/[,;|/&·•∙⋅.،؛۔\n\r]+/u).map(normalizeGenreTag)),
-    mood_tags: [],
-    theme_tags: [],
-    emotional_tags: [],
-    story_tags: [],
-    visual_tags: [],
-    setting_tags: [],
-    character_tags: [],
+  const aliases: Record<string, string> = {
+    'sci fi': 'Science Fiction',
+    scifi: 'Science Fiction',
+    'science fiction': 'Science Fiction',
+    'film noir': 'Film-Noir',
   }
-
-  for (const rule of SIGNAL_RULES) {
-    if (rule.patterns.some((pattern) => pattern.test(text))) {
-      signals[rule.field].push(rule.tag)
-    }
-  }
-
-  for (const key of Object.keys(signals) as Array<keyof MovieDnaSignals>) {
-    signals[key] = uniqueNonEmpty(signals[key])
-  }
-
-  return signals
-}
-, '{', '}', '(', ')', '|', '[', ']', '\\'])
-  return [...value].map((character) => special.has(character) ? '\\' + character : character).join('')
-}
-
-/**
- * Remove a multi-word title when a synopsis repeats it as its opening subject.
- * This prevents names such as "The Dark Knight" from becoming mood evidence.
- */
-function removeTitleMentions(text: string, title?: string | null) {
-  const words = title?.normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? []
-  if (words.length < 2) return text
-
-  const titlePattern = words.map(escapeRegExp).join('[\\s\\p{P}]+')
-  const boundaryPattern = new RegExp(
-    '(^|[^\\p{L}\\p{N}])' + titlePattern + '(?=$|[^\\p{L}\\p{N}])',
-    'giu',
-  )
-  return text.replace(boundaryPattern, '$1 ')
+  return aliases[key] ?? GENRE_NAMES[key] ?? cleaned
 }
 
 function uniqueNonEmpty(values: string[]) {
-  return [...new Set(values.map((value) => value.normalize('NFKC').replace(/\s+/g, ' ').trim()).filter(Boolean))]
+  return [...new Set(values.map((value) => value.trim()).filter(Boolean))]
 }
 
 export function inferMovieDnaSignals(input: MovieDnaSignalInput): MovieDnaSignals {
-  const text = removeTitleMentions([
+  const text = [
     input.short_description,
     input.full_description,
     input.identity_summary_en,
     input.source_summary_en,
     ...(input.scene_clues_en ?? []),
-  ].filter((value): value is string => Boolean(value?.trim())).join(' ').normalize('NFKC'), input.title)
+  ].filter((value): value is string => Boolean(value?.trim())).join(' ').normalize('NFKC')
 
   const signals: MovieDnaSignals = {
-    genre_tags: uniqueNonEmpty((input.genre ?? '').split(/[,;|/&]+/)),
+    genre_tags: uniqueNonEmpty((input.genre ?? '').split(/[,;|/&·•∙⋅.،؛۔\n\r]+/u).map(normalizeGenreTag)),
     mood_tags: [],
     theme_tags: [],
     emotional_tags: [],
