@@ -27,7 +27,7 @@ function SearchResultCard({ item }: { item: AiSearchResult }) {
         </div>
         <a href={titleUrl(item.slug, item.title_id)} className="mt-1 inline-block font-serif text-xl text-[var(--text)] transition hover:text-[var(--accent)]">{item.title}</a>
         {item.document_title && <p className="mt-1 text-sm font-medium text-[var(--accent)]">{item.document_title}</p>}
-        <p className="mt-2 line-clamp-4 text-sm leading-6 text-[var(--muted)]">{item.content || item.short_description}</p>
+        <p className="mt-2 line-clamp-4 text-sm leading-6 text-[var(--muted)]">{item.matched_excerpt || item.content || item.short_description}</p>
         {item.source_url && <a href={item.source_url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs text-[var(--accent)] underline underline-offset-4">{item.source_attribution || item.source_name}</a>}
       </div>
     </article>
