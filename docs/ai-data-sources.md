@@ -4,6 +4,15 @@ The AI Library keeps source metadata beside every imported document. Imported da
 
 ## Sources enabled in the first implementation
 
+### TVmaze (series only)
+
+- Use: series overview, genre, premiere/end dates, cast, and episode summaries.
+- Licence: CC BY-SA. TVmaze explicitly permits use of its public API subject to attribution and share-alike requirements.
+- Good for: adding episode-level plot information to television series, which makes fuzzy series search substantially more useful.
+- Public access: the CORS-enabled free TVmaze API. The importer initially stores up to 40 episode summaries per series; add later episodes selectively when needed.
+- The imported document remains a draft. Link attribution back to the corresponding TVmaze show page and observe the share-alike terms.
+
+
 ### Wikidata
 
 - Use: structured facts, multilingual labels, descriptions, identifiers, cast/crew relationships, dates, genres, and other metadata when populated.
@@ -24,11 +33,11 @@ The AI Library keeps source metadata beside every imported document. Imported da
 
 ### The Movie Database (TMDB)
 
-TMDB's developer API is free for non-commercial use with the required attribution and branding. A project whose primary purpose is revenue is considered commercial by TMDB and needs a commercial licence. Add TMDB only after confirming the project's use qualifies and obtaining an API key. Keep the key server-side; do not commit it or put it in a public Vite environment variable.
+TMDB's developer API is available free for non-commercial use with the required attribution and branding. Commercial use requires a commercial licence. It is not enabled in the first implementation because we have not established the project's licence eligibility or configured a server-side API key. Add it only after confirming the use case and licence. Never commit the key or put it in a public Vite environment variable.
 
 ### IMDb datasets
 
-IMDb publishes downloadable non-commercial datasets. Their usage terms and restrictions must be reviewed before storing or redistributing imported material. They are useful for title identity, alternate names, ratings, and credits, but they do not solve scene-level search by themselves.
+IMDb publishes downloadable datasets for limited non-commercial use, but its own terms prohibit republishing or repurposing the data to create an online/offline movie-information database. For that reason Glacier does not bulk-import IMDb data into its public catalogue. It may be used for private research under the applicable terms, not as the public AI knowledge backend.
 
 ### Other datasets
 
