@@ -143,7 +143,7 @@ export default function AiLibraryAdmin() {
       // Search both supported languages so administrators can enrich a title
       // with English and Persian source material from the same catalogue entry.
       const languageResults = await Promise.allSettled([
-        searchKnowledgeSources(query, 'en'),
+        searchKnowledgeSources(query, 'en', { includeTvmaze: selectedTitle.kind === 'series' }),
         searchKnowledgeSources(query, 'fa'),
       ])
       const hits = languageResults.flatMap((result) => result.status === 'fulfilled' ? result.value : [])
@@ -167,7 +167,7 @@ export default function AiLibraryAdmin() {
       const imported = await importKnowledgeSource(hit)
       setDraft((current) => ({
         ...current,
-        document_type: hit.provider === 'wikidata' ? 'other' : 'overview',
+        document_type: hit.provider === 'wikidata' ? 'other' : hit.provider === 'tvmaze' ? 'plot' : 'overview',
         document_title: hit.title,
         content: imported.content,
         language_code: hit.language,
