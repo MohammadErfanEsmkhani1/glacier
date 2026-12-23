@@ -400,6 +400,7 @@ export default function ExperiencePage() {
                     <span className="rounded-full border border-[var(--line)] px-2 py-1 text-[9px] text-[var(--muted)]">{translate(confidence === 'strong' ? 'Strong match' : confidence === 'good' ? 'Good match' : 'Early match')}</span>
                     {sharedTags.slice(0, 2).map((tag) => <span key={tag} className="rounded-full border border-[var(--line)] px-2 py-1 text-[9px] text-[var(--muted)]">{translate(tag)}</span>)}
                   </div>
+                  <p className="mt-1 text-[9px] leading-4 text-[var(--muted)]">{translate('Matches across')} {matchedFields.map((field) => translate(personalDNA.find((group) => group.key === field)?.label ?? field)).join(' · ')}</p>
                   {userId && (
                     <button type="button" onClick={() => void toggleFavorite(title.id)} className="favorite-action mt-3 rounded-full border border-[var(--line)] px-3 py-2 text-[10px] font-medium text-[var(--text)] hover:border-[var(--accent)]">
                       {favoriteIds.includes(title.id) ? translate('♥ Saved') : translate('♡ Add to favorites')}
