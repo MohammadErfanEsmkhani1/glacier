@@ -243,10 +243,10 @@ const CONCEPT_ALIASES: Record<string, string[]> = {
   grandfather: ['grandpa', 'grandfather', 'granddad', 'grandad', 'elderly', 'elder', 'older', 'old', 'aged', 'widower'],
   granddad: ['grandpa', 'grandfather', 'granddad', 'grandad', 'elderly', 'elder', 'older', 'old', 'aged', 'widower'],
   grandad: ['grandpa', 'grandfather', 'granddad', 'grandad', 'elderly', 'elder', 'older', 'old', 'aged', 'widower'],
-  son: ['boy', 'child', 'kid', 'youngster', 'scout', 'youth'],
-  boy: ['boy', 'child', 'kid', 'youngster', 'scout', 'youth'],
-  child: ['boy', 'child', 'kid', 'youngster', 'scout', 'youth'],
-  kid: ['boy', 'child', 'kid', 'youngster', 'scout', 'youth'],
+  son: ['boy', 'child', 'kid', 'youngster', 'scout', 'youth', 'explorer', 'wilderness'],
+  boy: ['boy', 'child', 'kid', 'youngster', 'scout', 'youth', 'explorer', 'wilderness'],
+  child: ['boy', 'child', 'kid', 'youngster', 'scout', 'youth', 'explorer', 'wilderness'],
+  kid: ['boy', 'child', 'kid', 'youngster', 'scout', 'youth', 'explorer', 'wilderness'],
 }
 
 function clueConcepts(description: string) {
@@ -282,8 +282,8 @@ const DETECTIVE_GROUPS: Array<{ key: string; tokens: string[]; aliases: string[]
     // family relationship. This lets an elderly-man + boy pairing such as Up
     // match without requiring the synopsis to call the boy his son/grandson.
     key: 'young-companion',
-    tokens: ['son', 'boy', 'child', 'kid', 'youngster', 'scout'],
-    aliases: ['boy', 'child', 'kid', 'youngster', 'scout', 'youth'],
+    tokens: ['son', 'boy', 'child', 'kid', 'youngster', 'scout', 'explorer', 'wilderness'],
+    aliases: ['boy', 'child', 'kid', 'youngster', 'scout', 'youth', 'explorer', 'wilderness'],
   },
   {
     key: 'block-world',
