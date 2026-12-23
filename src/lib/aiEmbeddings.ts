@@ -56,17 +56,71 @@ function vectorFromTensor(value: unknown): number[] {
   return vector as number[]
 }
 
-async function embed(text: string, prefix: 'query' | 'passage') {
-  const cleaned = text.replace(/\s+/g, ' ').trim().slice(0, 5000)
-  if (!cleaned) throw new Error('Enter some text before generating an embedding.')
+function splitIntoChunks(value: string, maximumCharacters: number) {
+  const paragraphs = value.split(/\n{2,}/)
+  const chunks: string[] = []
+  let current = ''
 
+  for (const paragraph of paragraphs) {
+    const cleaned = paragraph.trim()
+    if (!cleaned) continue
+
+    // Hard-split unusually long paragraphs so no chunk exceeds the token budget.
+    for (let offset = 0; offset < cleaned.length; offset += maximumCharacters) {
+      const part = cleaned.slice(offset, offset + maximumCharacters)
+      if (!current) {
+        current = part
+      } else if (current.length + part.length + 2 <= maximumCharacters) {
+        current += '\n\n' + part
+      } else {
+        chunks.push(current)
+        current = part
+      }
+    }
+  }
+
+  if (current) chunks.push(current)
+  return chunks
+}
+
+async function embedChunk(text: string, prefix: 'query' | 'passage') {
   const extractor = await getExtractor()
-  // E5 models distinguish search queries from indexed passages using these prefixes.
-  const tensor = await extractor(prefix + ': ' + cleaned, {
+  const tensor = await extractor(prefix + ': ' + text, {
     pooling: 'mean',
     normalize: true,
   })
   return vectorFromTensor(tensor.tolist())
+}
+
+async function embed(text: string, prefix: 'query' | 'passage') {
+  const cleaned = text.replace(/\s+/g, ' ').trim()
+  if (!cleaned) throw new Error('Enter some text before generating an embedding.')
+
+  if (prefix === 'query') {
+    // Queries should stay short and focused; long input is clipped before inference.
+    return embedChunk(cleaned.slice(0, 1800), prefix)
+  }
+
+  // Embed multiple chunks for longer Wikipedia/episode imports rather than
+  // silently representing only the first part of a long document.
+  const chunks = splitIntoChunks(cleaned.slice(0, 18000), 1500)
+  if (chunks.length === 0) throw new Error('Enter some text before generating an embedding.')
+
+  const combined = Array<number>(AI_EMBEDDING_DIMENSIONS).fill(0)
+  // Process sequentially to limit peak memory on lower-powered devices.
+  for (const chunk of chunks) {
+    const vector = await embedChunk(chunk, prefix)
+    for (let index = 0; index < combined.length; index += 1) {
+      combined[index] += vector[index] / chunks.length
+    }
+  }
+
+  // Re-normalize the mean vector so cosine similarity remains comparable.
+  const magnitude = Math.sqrt(combined.reduce((sum, value) => sum + value * value, 0))
+  if (!Number.isFinite(magnitude) || magnitude === 0) {
+    throw new Error('The embedding model returned an empty document vector.')
+  }
+  return combined.map((value) => value / magnitude)
 }
 
 export function embedQuery(text: string) {
