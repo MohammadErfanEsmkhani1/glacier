@@ -353,15 +353,23 @@ export function buildMovieTaste({
     let status: MovieTasteCandidateDiagnostic['status'] = 'recommended'
     let reason = 'Matches at least two independent DNA categories and has support from your favorites.'
 
+    const recentGenreDiscovery = supportingFavoriteIds.size === 0
+      && matchedFields.length === 1
+      && matchedFields[0] === 'genre_tags'
+      && independentMatchCount >= 2
+      && supportingRecentIds.size >= 2
+
     if (!matches.length) {
       status = 'no_profile_overlap'
       reason = 'None of this title’s extracted signals appears in your personal taste profile.'
-    } else if (matches.length < 2 || matchedFields.length < 2 || independentMatchCount < 2) {
+    } else if (matches.length < 2 || independentMatchCount < 2 || (matchedFields.length < 2 && !recentGenreDiscovery)) {
       status = 'insufficient_independent_matches'
-      reason = 'It does not share at least two genuinely distinct signals across two DNA categories. Equivalent signals such as a Comedy genre and Funny mood count as one clue, not two.'
-    } else if (favoriteItems.length > 0 && supportingFavoriteIds.size === 0) {
+      reason = 'It does not share at least two genuinely distinct signals across two DNA categories. The exception is a cautious early discovery based on multiple distinct genres supported by at least two recent titles.'
+    } else if (favoriteItems.length > 0 && supportingFavoriteIds.size === 0 && !recentGenreDiscovery) {
       status = 'no_favorite_support'
-      reason = 'Its matches come only from recently explored titles. Since you have favorites, recent views alone cannot qualify a recommendation.'
+      reason = 'Its matches come only from recently explored titles, and they do not yet provide enough independent evidence for an early discovery.'
+    } else if (recentGenreDiscovery) {
+      reason = 'Early discovery: multiple distinct genres match at least two recently explored titles. Your favorites do not confirm this match yet, so confidence is intentionally lower.'
     }
 
     return {
@@ -398,7 +406,7 @@ export function buildMovieTaste({
 
   const recommendations: MovieTasteRecommendation[] = selectedCandidates.map((candidate) => {
     const supportingFavorites = candidate.supportingFavorites
-    const confidence: MovieTasteRecommendation['confidence'] = favoriteItems.length === 0
+    const confidence: MovieTasteRecommendation['confidence'] = supportingFavorites === 0 || favoriteItems.length === 0
       ? 'early'
       : supportingFavorites >= 2 && candidate.matchedFields.length >= 3
         ? 'strong'
