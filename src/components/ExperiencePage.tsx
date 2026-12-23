@@ -8,7 +8,7 @@ import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
 import { getPosterImageUrl } from '../lib/imagekit'
 import LocalizedTitle from './LocalizedTitle'
 import { buildDetectiveSearchPlan } from '../lib/detectiveSearch'
-import { inferMovieDnaSignals, type MovieDnaSignals } from '../lib/movieDnaSignals'
+import { filterTitleWordCollisions, inferMovieDnaSignals, type MovieDnaSignals } from '../lib/movieDnaSignals'
 import { buildMovieTaste } from '../lib/movieTaste'
 
 type DnaProfile = {
@@ -65,7 +65,11 @@ function signalsForTitle(title: CatalogTitle | undefined, profile: DnaProfile | 
 
   return {
     genre_tags: inferred.genre_tags,
-    mood_tags: preferCurated(profile?.mood_tags, inferred.mood_tags),
+    mood_tags: filterTitleWordCollisions(
+      title?.title,
+      preferCurated(profile?.mood_tags, inferred.mood_tags),
+      inferred.mood_tags,
+    ),
     theme_tags: preferCurated(profile?.theme_tags, inferred.theme_tags),
     emotional_tags: preferCurated(profile?.emotional_tags, inferred.emotional_tags),
     story_tags: preferCurated(profile?.story_tags, inferred.story_tags),
