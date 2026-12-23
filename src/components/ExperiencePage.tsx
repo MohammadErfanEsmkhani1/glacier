@@ -626,7 +626,6 @@ export default function ExperiencePage() {
                           </div>
                           <div className="space-y-3">
                             <div>
-                              <div>
                               <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">Curator-supplied approved tags</p>
                               {([
                                 ['mood_tags', source.profile?.mood_tags ?? []],
