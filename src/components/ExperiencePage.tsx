@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { getTitleUrl, useCatalog, useCatalogReady, type CatalogTitle } from '../lib/catalog'
 import { useFavorites } from '../lib/favorites'
@@ -85,6 +85,7 @@ export default function ExperiencePage() {
     loading: favoritesLoading,
     recentLoading,
     toggleFavorite,
+    refresh: refreshPersonalLists,
   } = useFavorites()
 
   const [profiles, setProfiles] = useState<DnaProfile[]>([])
@@ -94,22 +95,27 @@ export default function ExperiencePage() {
   const [detecting, setDetecting] = useState(false)
   const [detectiveError, setDetectiveError] = useState('')
   const [matches, setMatches] = useState<DetectiveMatch[]>([])
+  const [dnaDebugOpen, setDnaDebugOpen] = useState(false)
+  const [dnaDebugRunCount, setDnaDebugRunCount] = useState(0)
+  const [dnaDebugQuery, setDnaDebugQuery] = useState('')
+  const [dnaDebugFilter, setDnaDebugFilter] = useState<'all' | 'recommended' | 'excluded'>('all')
+  const [dnaDebugStatus, setDnaDebugStatus] = useState('')
+  const [dnaDebugBusy, setDnaDebugBusy] = useState(false)
 
-  useEffect(() => {
-    let active = true
-    const loadApprovedDna = async () => {
-      if (!supabase) {
-        setDnaError('Experience needs the Supabase database connection.')
-        setDnaLoading(false)
-        return
-      }
+  const loadApprovedDna = useCallback(async () => {
+    setDnaLoading(true)
+    if (!supabase) {
+      setDnaError('Experience needs the Supabase database connection.')
+      setDnaLoading(false)
+      return
+    }
 
+    try {
       const { data, error } = await supabase
         .from('title_dna')
         .select('title_id,identity_summary_en,identity_summary_fa,mood_tags,theme_tags,emotional_tags,story_tags,visual_tags,setting_tags,character_tags,scene_clues_en,scene_clues_fa,source_summary_en')
         .eq('status', 'approved')
 
-      if (!active) return
       if (error) {
         setDnaError('The Movie DNA library could not be loaded (' + error.code + '): ' + error.message)
         setProfiles([])
@@ -117,12 +123,17 @@ export default function ExperiencePage() {
         setDnaError('')
         setProfiles((data ?? []) as DnaProfile[])
       }
+    } catch (error) {
+      setDnaError(error instanceof Error ? error.message : 'The Movie DNA library could not be loaded.')
+      setProfiles([])
+    } finally {
       setDnaLoading(false)
     }
-
-    void loadApprovedDna()
-    return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    void loadApprovedDna()
+  }, [loadApprovedDna])
 
   const profileByTitleId = useMemo(
     () => new Map(profiles.map((profile) => [profile.title_id, profile] as const)),
@@ -134,10 +145,18 @@ export default function ExperiencePage() {
     [titles],
   )
 
+  const titleSignalsById = useMemo(
+    () => new Map(titles.map((title) => [
+      title.id,
+      signalsForTitle(title, profileByTitleId.get(title.id)),
+    ] as const)),
+    [titles, profileByTitleId],
+  )
+
   const movieTaste = useMemo(() => {
     const items = titles.map((title) => ({
       id: title.id,
-      signals: signalsForTitle(title, profileByTitleId.get(title.id)),
+      signals: titleSignalsById.get(title.id) ?? inferMovieDnaSignals({}),
     }))
     const itemById = new Map(items.map((item) => [item.id, item] as const))
 
@@ -153,7 +172,7 @@ export default function ExperiencePage() {
       catalogue: items,
       limit: 6,
     })
-  }, [favoriteIds, recentIds, profileByTitleId, titles])
+  }, [favoriteIds, recentIds, titleSignalsById, titles, dnaDebugRunCount])
 
   const personalDNA = movieTaste.groups
   const recommendations = movieTaste.recommendations.flatMap((recommendation) => {
@@ -165,6 +184,121 @@ export default function ExperiencePage() {
       profile: profileByTitleId.get(title.id),
     }]
   })
+
+  const dnaDebugSources = useMemo(() => {
+    const sourceIds = [...new Set([...favoriteIds, ...recentIds])]
+    return sourceIds.map((id) => {
+      const title = titleById.get(id)
+      const profile = profileByTitleId.get(id)
+      const inferredSignals = inferMovieDnaSignals({
+        genre: title?.genre,
+        short_description: title?.short_description,
+        full_description: title?.full_description,
+        identity_summary_en: profile?.identity_summary_en,
+        source_summary_en: profile?.source_summary_en,
+        scene_clues_en: profile?.scene_clues_en,
+      })
+      const finalSignals = titleSignalsById.get(id) ?? inferMovieDnaSignals({})
+      const signalCount = Object.values(finalSignals).reduce((total, values) => total + values.length, 0)
+      return {
+        id,
+        title: title?.title ?? 'Unresolved catalogue title',
+        resolved: Boolean(title),
+        sources: [
+          ...(favoriteIds.includes(id) ? ['Favorite'] : []),
+          ...(recentIds.includes(id) ? ['Recently explored'] : []),
+        ],
+        title,
+        profile,
+        inferredSignals,
+        finalSignals,
+        signalCount,
+      }
+    })
+  }, [favoriteIds, recentIds, titleById, profileByTitleId, titleSignalsById])
+
+  const filteredDnaDebugSources = dnaDebugSources.filter((source) => {
+    if (!dnaDebugQuery.trim()) return true
+    const query = dnaDebugQuery.trim().toLocaleLowerCase()
+    return source.title.toLocaleLowerCase().includes(query)
+      || source.id.toLocaleLowerCase().includes(query)
+      || source.sources.some((value) => value.toLocaleLowerCase().includes(query))
+  })
+
+  const filteredDnaDebugCandidates = movieTaste.diagnostics.candidateEvaluations.filter((candidate) => {
+    if (dnaDebugFilter === 'recommended' && candidate.status !== 'recommended') return false
+    if (dnaDebugFilter === 'excluded' && candidate.status === 'recommended') return false
+    if (!dnaDebugQuery.trim()) return true
+    const title = titleById.get(candidate.titleId)
+    const query = dnaDebugQuery.trim().toLocaleLowerCase()
+    return (title?.title ?? candidate.titleId).toLocaleLowerCase().includes(query)
+      || candidate.reason.toLocaleLowerCase().includes(query)
+      || candidate.matchedSignals.some((signal) => signal.tag.toLocaleLowerCase().includes(query))
+  })
+
+  const handleRefreshDnaDebugger = async () => {
+    setDnaDebugBusy(true)
+    setDnaDebugStatus('Refreshing your private lists and approved Movie DNA records…')
+    try {
+      await Promise.all([refreshPersonalLists(), loadApprovedDna()])
+      setDnaDebugRunCount((count) => count + 1)
+      setDnaDebugStatus('Refresh complete. The next analysis uses the newest lists, catalogue and approved DNA records.')
+    } catch (error) {
+      setDnaDebugStatus(error instanceof Error ? error.message : 'The diagnostic refresh failed.')
+    } finally {
+      setDnaDebugBusy(false)
+    }
+  }
+
+  const handleCopyDnaDebugReport = async () => {
+    const report = {
+      generatedAt: new Date().toISOString(),
+      privacy: 'Generated in this browser from the signed-in user lists and public catalogue data. No report is sent to Glacier.',
+      stages: {
+        inputs: {
+          favoriteIds,
+          recentIds,
+          unresolvedSourceIds: dnaDebugSources.filter((source) => !source.resolved).map((source) => source.id),
+          sources: dnaDebugSources.map((source) => ({
+            id: source.id,
+            title: source.title,
+            resolved: source.resolved,
+            sources: source.sources,
+            genre: source.title?.genre ?? null,
+            shortDescription: source.title?.short_description ?? null,
+            fullDescription: source.title?.full_description ?? null,
+            approvedProfileFound: Boolean(source.profile),
+            identitySummary: source.profile?.identity_summary_en ?? null,
+            importedSummary: source.profile?.source_summary_en ?? null,
+            curatedSignals: source.profile ? {
+              mood: source.profile.mood_tags ?? [],
+              themes: source.profile.theme_tags ?? [],
+              emotional: source.profile.emotional_tags ?? [],
+              story: source.profile.story_tags ?? [],
+              visual: source.profile.visual_tags ?? [],
+              setting: source.profile.setting_tags ?? [],
+              characters: source.profile.character_tags ?? [],
+            } : null,
+            inferredSignals: source.inferredSignals,
+            finalSignals: source.finalSignals,
+          })),
+        },
+        profile: movieTaste.diagnostics.profileSignals,
+        candidates: movieTaste.diagnostics.candidateEvaluations.map((candidate) => ({
+          ...candidate,
+          title: titleById.get(candidate.titleId)?.title ?? candidate.titleId,
+        })),
+        summary: movieTaste.diagnostics,
+      },
+    }
+
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(report, null, 2))
+      setDnaDebugStatus('Full DNA debug report copied as JSON.')
+    } catch {
+      setDnaDebugStatus('Clipboard access was blocked. Open this panel in a secure browser context and allow clipboard access.')
+    }
+  }
 
   const handleDetectiveSearch = async () => {
     if (description.trim().length < 8) {
@@ -416,6 +550,194 @@ export default function ExperiencePage() {
             </div>
           )}
         </section>
+
+
+        {signedIn && (
+          <section className="mt-10 overflow-hidden rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-6 sm:p-8">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--accent)]">{translate('LIVE PROCESS INSPECTOR')}</p>
+                <h2 className="mt-2 font-serif text-2xl text-[var(--text)]">{translate('Movie DNA Debugger')}</h2>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">{translate('Inspect how your private lists become signals, how the taste profile is weighted, and exactly why catalogue titles are recommended or excluded. This runs in your browser and does not transmit a debug report.')}</p>
+              </div>
+              <button type="button" onClick={() => setDnaDebugOpen((open) => !open)} className="rounded-full border border-[var(--line)] px-4 py-2 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]">
+                {dnaDebugOpen ? translate('Hide diagnostics') : translate('Open diagnostics')}
+              </button>
+            </div>
+
+            {dnaDebugOpen && (
+              <div className="mt-6 space-y-6">
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={dnaDebugBusy || dnaLoading || favoritesLoading || recentLoading} onClick={() => void handleRefreshDnaDebugger()} className="rounded-full bg-[var(--accent)] px-4 py-2.5 text-xs font-semibold text-[#101628] disabled:opacity-50">
+                    {dnaDebugBusy ? translate('Refreshing…') : translate('Refresh inputs and DNA')}
+                  </button>
+                  <button type="button" onClick={() => { setDnaDebugRunCount((count) => count + 1); setDnaDebugStatus('Analysis recomputed from the currently loaded data.') }} className="rounded-full border border-[var(--line)] px-4 py-2.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]">
+                    {translate('Re-run analysis')}
+                  </button>
+                  <button type="button" onClick={() => void handleCopyDnaDebugReport()} className="rounded-full border border-[var(--line)] px-4 py-2.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]">
+                    {translate('Copy full JSON report')}
+                  </button>
+                </div>
+                {dnaDebugStatus && <p role="status" className="rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-3 text-xs leading-5 text-[var(--muted)]">{dnaDebugStatus}</p>}
+
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                  {[
+                    { label: 'Favorite IDs', value: favoriteIds.length, detail: dnaDebugSources.filter((source) => source.sources.includes('Favorite') && source.resolved).length + ' resolved' },
+                    { label: 'Recent-only titles', value: movieTaste.recentOnlyCount, detail: 'Recent views have 18% of favorite affinity' },
+                    { label: 'Catalogue scanned', value: movieTaste.diagnostics.catalogueCount, detail: 'Unique titles in the local catalogue' },
+                    { label: 'Titles with signals', value: movieTaste.diagnostics.catalogueWithSignals, detail: 'At least one extracted DNA signal' },
+                    { label: 'Approved profiles', value: profiles.length, detail: 'Curated records available to this page' },
+                  ].map((metric) => (
+                    <div key={metric.label} className="rounded-2xl border border-[var(--line)] bg-[var(--page)]/60 p-4">
+                      <p className="text-2xl font-semibold tabular-nums text-[var(--text)]">{metric.value}</p>
+                      <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">{translate(metric.label)}</p>
+                      <p className="mt-1 text-[10px] leading-4 text-[var(--muted)]">{metric.detail}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="rounded-2xl border border-[var(--line)] bg-[var(--page)]/50 p-4">
+                  <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                      <h3 className="font-serif text-xl text-[var(--text)]">{translate('Stage 1 · Personal input records')}</h3>
+                      <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{translate('Favorite and recently explored title IDs are resolved against the loaded catalogue before signal extraction.')}</p>
+                    </div>
+                    <span className="text-xs text-[var(--muted)]">{dnaDebugSources.length} {translate('source records')}</span>
+                  </div>
+                  <label className="mt-4 block text-xs text-[var(--muted)]">
+                    {translate('Search title, ID, signal or exclusion reason')}
+                    <input value={dnaDebugQuery} onChange={(event) => setDnaDebugQuery(event.target.value)} placeholder={translate('Filter diagnostics…')} className="mt-2 w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5 text-sm text-[var(--text)] outline-none focus:border-[var(--accent)]" />
+                  </label>
+                  <div className="mt-4 space-y-2">
+                    {filteredDnaDebugSources.length ? filteredDnaDebugSources.map((source) => (
+                      <details key={source.id} className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
+                        <summary className="cursor-pointer text-xs font-medium text-[var(--text)]">
+                          {source.title} · {source.sources.join(' + ')} · {source.resolved ? source.signalCount + ' signals' : 'ID not found in loaded catalogue'}
+                        </summary>
+                        <div className="mt-3 grid gap-3 md:grid-cols-2">
+                          <div className="space-y-2 text-xs leading-5 text-[var(--muted)]">
+                            <p><strong className="text-[var(--text)]">Title ID:</strong> <code>{source.id}</code></p>
+                            <p><strong className="text-[var(--text)]">Genre input:</strong> {source.title?.genre || 'Empty'}</p>
+                            <p><strong className="text-[var(--text)]">Short description:</strong> {source.title?.short_description || 'Empty'}</p>
+                            <p><strong className="text-[var(--text)]">Full description:</strong> {source.title?.full_description || 'Empty'}</p>
+                            <p><strong className="text-[var(--text)]">Approved DNA profile:</strong> {source.profile ? 'Found' : 'Not found'}</p>
+                            <p><strong className="text-[var(--text)]">Imported source summary:</strong> {source.profile?.source_summary_en || 'Empty'}</p>
+                            <p><strong className="text-[var(--text)]">Curated identity summary:</strong> {source.profile?.identity_summary_en || 'Empty'}</p>
+                          </div>
+                          <div className="space-y-3">
+                            <div>
+                              <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">Raw inferred signals</p>
+                              {Object.entries(source.inferredSignals).map(([field, tags]) => (
+                                <p key={field} className="text-xs leading-5 text-[var(--muted)]"><strong className="text-[var(--text)]">{field}:</strong> {tags.length ? tags.join(', ') : '—'}</p>
+                              ))}
+                            </div>
+                            <div>
+                              <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">Final signals sent to ranking</p>
+                              {Object.entries(source.finalSignals).map(([field, tags]) => (
+                                <p key={field} className="text-xs leading-5 text-[var(--muted)]"><strong className="text-[var(--text)]">{field}:</strong> {tags.length ? tags.join(', ') : '—'}</p>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      </details>
+                    )) : <p className="rounded-xl border border-dashed border-[var(--line)] p-4 text-xs text-[var(--muted)]">{translate('No saved source titles match this filter.')}</p>}
+                  </div>
+                  <p className="mt-3 text-[10px] leading-5 text-[var(--muted)]">{dnaDebugSources.filter((source) => !source.resolved).length} {translate('saved title IDs could not be resolved against the current catalogue. Those entries cannot contribute signals.')}</p>
+                </div>
+
+                <div className="rounded-2xl border border-[var(--line)] bg-[var(--page)]/50 p-4">
+                  <h3 className="font-serif text-xl text-[var(--text)]">{translate('Stage 2 · Aggregated personal DNA')}</h3>
+                  <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{translate('Each profile signal records the source favorites and recent titles, how common it is in Glacier’s catalogue, and the final weight used by the ranker.')}</p>
+                  <div className="mt-4 overflow-x-auto">
+                    <table className="w-full min-w-[760px] text-left text-xs">
+                      <thead className="border-b border-[var(--line)] text-[10px] uppercase tracking-[0.1em] text-[var(--muted)]">
+                        <tr><th className="p-2">Signal</th><th className="p-2">Category</th><th className="p-2">Favorites</th><th className="p-2">Recent</th><th className="p-2">Catalogue frequency</th><th className="p-2">IDF</th><th className="p-2">Field weight</th><th className="p-2">Final weight</th></tr>
+                      </thead>
+                      <tbody>
+                        {movieTaste.diagnostics.profileSignals.map((signal) => (
+                          <tr key={signal.field + ':' + signal.tag} className="border-b border-[var(--line)]/60 last:border-0">
+                            <td className="p-2 font-medium text-[var(--text)]">{translate(signal.tag)}</td>
+                            <td className="p-2 text-[var(--muted)]">{translate(signal.label)}</td>
+                            <td className="p-2 tabular-nums text-[var(--muted)]">{signal.favoriteTitleIds.length}</td>
+                            <td className="p-2 tabular-nums text-[var(--muted)]">{signal.recentTitleIds.length}</td>
+                            <td className="p-2 tabular-nums text-[var(--muted)]">{signal.documentFrequency} / {movieTaste.diagnostics.catalogueCount}</td>
+                            <td className="p-2 tabular-nums text-[var(--muted)]">{signal.inverseDocumentFrequency.toFixed(3)}</td>
+                            <td className="p-2 tabular-nums text-[var(--muted)]">{signal.fieldWeight.toFixed(2)}</td>
+                            <td className="p-2 tabular-nums font-semibold text-[var(--text)]">{signal.finalWeight.toFixed(3)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="mt-3 rounded-xl bg-[var(--surface)] p-3 font-mono text-[10px] leading-5 text-[var(--muted)]">Signal weight = field weight × inverse document frequency × ln(1 + favorite support + 0.18 × recent support). IDF is higher for traits that occur in fewer catalogue titles.</p>
+                  {!movieTaste.diagnostics.profileSignals.length && <p className="mt-3 text-xs text-[var(--muted)]">{translate('No profile signals were produced. Check the source records above to see whether title IDs resolved and descriptions or approved profiles contain usable data.')}</p>}
+                </div>
+
+                <div className="rounded-2xl border border-[var(--line)] bg-[var(--page)]/50 p-4">
+                  <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                      <h3 className="font-serif text-xl text-[var(--text)]">{translate('Stage 3 · Candidate evaluation')}</h3>
+                      <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{translate('Every catalogue title receives an evaluation, including titles rejected before they appear in your suggestions.')}</p>
+                    </div>
+                    <label className="text-xs text-[var(--muted)]">
+                      {translate('Candidate filter')}
+                      <select value={dnaDebugFilter} onChange={(event) => setDnaDebugFilter(event.target.value as 'all' | 'recommended' | 'excluded')} className="ml-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 py-2 text-xs text-[var(--text)]">
+                        <option value="all">{translate('All')}</option>
+                        <option value="recommended">{translate('Recommended')}</option>
+                        <option value="excluded">{translate('Excluded')}</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-2 text-[10px] text-[var(--muted)]">
+                    <span>{filteredDnaDebugCandidates.length} {translate('evaluations')}</span>
+                    <span>·</span><span>{movieTaste.diagnostics.candidateEvaluations.filter((candidate) => candidate.status === 'recommended').length} {translate('qualifying candidates')}</span>
+                    <span>·</span><span>{movieTaste.diagnostics.candidateEvaluations.filter((candidate) => candidate.status === 'already_saved').length} {translate('already saved')}</span>
+                  </div>
+                  <div className="mt-3 space-y-2">
+                    {filteredDnaDebugCandidates.slice(0, 40).map((candidate) => {
+                      const title = titleById.get(candidate.titleId)
+                      return (
+                        <details key={candidate.titleId} className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
+                          <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 text-xs text-[var(--text)]">
+                            <span className="font-medium">{title?.title ?? candidate.titleId}</span>
+                            <span className="text-[10px] text-[var(--muted)]">{candidate.status} · score {(candidate.score * 100).toFixed(1)}</span>
+                          </summary>
+                          <div className="mt-3 space-y-2 text-xs leading-5 text-[var(--muted)]">
+                            <p><strong className="text-[var(--text)]">Decision:</strong> {candidate.reason}</p>
+                            <p><strong className="text-[var(--text)]">Candidate signals ({candidate.candidateSignalCount}):</strong> {candidate.candidateSignals.map((signal) => signal.field + ': ' + signal.tag).join(' · ') || 'None'}</p>
+                            <p><strong className="text-[var(--text)]">Matched signals:</strong> {candidate.matchedSignals.map((signal) => signal.field + ': ' + signal.tag).join(' · ') || 'None'}</p>
+                            <p><strong className="text-[var(--text)]">Supported by favorite title IDs:</strong> {candidate.supportingFavorites} · <strong className="text-[var(--text)]">recent-only source IDs:</strong> {candidate.supportingRecent}</p>
+                            <p><strong className="text-[var(--text)]">Score components:</strong> candidate coverage {(candidate.candidateCoverage * 100).toFixed(1)}% × 0.45 + profile coverage {(candidate.profileCoverage * 100).toFixed(1)}% × 0.20 + category breadth {(candidate.breadth * 100).toFixed(1)}% × 0.25 + favorite support {(candidate.repeatSupport * 100).toFixed(1)}% × 0.10.</p>
+                            {candidate.matchedSignals.length > 0 && (
+                              <div className="overflow-x-auto">
+                                <table className="w-full min-w-[540px] text-left text-[10px]">
+                                  <thead><tr className="border-b border-[var(--line)]"><th className="p-2">Matched trait</th><th className="p-2">Category</th><th className="p-2">Weight</th><th className="p-2">Favorite sources</th><th className="p-2">Recent sources</th></tr></thead>
+                                  <tbody>{candidate.matchedSignals.map((signal) => (
+                                    <tr key={signal.field + ':' + signal.tag} className="border-b border-[var(--line)]/50 last:border-0">
+                                      <td className="p-2">{translate(signal.tag)}</td><td className="p-2">{signal.field}</td><td className="p-2 tabular-nums">{signal.contribution.toFixed(3)}</td>
+                                      <td className="p-2">{signal.favoriteTitleIds.map((id) => titleById.get(id)?.title ?? id).join(', ') || '—'}</td>
+                                      <td className="p-2">{signal.recentTitleIds.map((id) => titleById.get(id)?.title ?? id).join(', ') || '—'}</td>
+                                    </tr>
+                                  ))}</tbody>
+                                </table>
+                              </div>
+                            )}
+                          </div>
+                        </details>
+                      )
+                    })}
+                    {!filteredDnaDebugCandidates.length && <p className="rounded-xl border border-dashed border-[var(--line)] p-4 text-xs text-[var(--muted)]">{translate('No candidate evaluations match these filters.')}</p>}
+                    {filteredDnaDebugCandidates.length > 40 && <p className="text-[10px] leading-5 text-[var(--muted)]">{translate('Showing the first 40 matching evaluations. Copy the JSON report for the full candidate list.')}</p>}
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-[var(--line)] bg-[var(--page)]/50 p-3 text-[10px] leading-5 text-[var(--muted)]">
+                  <strong className="text-[var(--text)]">{translate('Ranking rule')}:</strong> {translate('A candidate must share at least two traits from two different DNA categories. If you have favorites, at least one match must come from a favorite; recent-only matches do not qualify. Up to six qualifying titles are shown, ranked by the score components above.')}
+                </div>
+              </div>
+            )}
+          </section>
+        )}
 
         <section className="mt-10 rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
