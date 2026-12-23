@@ -119,9 +119,9 @@ function normalize(value: string) {
     .replace(/[يى]/g, 'ی')
     .replace(/[ك]/g, 'ک')
     .replace(/[’']/g, '')
-    .replace(/[^\\p{L}\\p{N}]+/gu, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
-    .replace(/\\s+/g, ' ');
+    .replace(/\s+/g, ' ');
 }
 
 function singularForm(token: string) {
