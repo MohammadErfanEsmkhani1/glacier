@@ -47,5 +47,5 @@ jobs:
       - name: Build application
         run: pnpm build
 
-      - name: Test Movie Detective query understanding
+      - name: Test Movie Detective and Movie DNA signals
         run: pnpm test:detective
