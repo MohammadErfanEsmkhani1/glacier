@@ -234,8 +234,19 @@ const CONCEPT_ALIASES: Record<string, string[]> = {
   build: ['build', 'building', 'craft', 'crafting', 'blocks', 'minecraft'],
   building: ['build', 'building', 'craft', 'crafting', 'blocks', 'minecraft'],
   minecraft: ['minecraft', 'blocks', 'block', 'crafting', 'craft', 'voxel'],
-  'video': ['video', 'game', 'videogame', 'adaptation'],
+  video: ['video', 'game', 'videogame', 'adaptation'],
   game: ['game', 'video', 'videogame', 'adaptation'],
+  superhero: ['superhero', 'superheroes', 'superheros', 'supervillain', 'supervillains', 'superheroic', 'comic', 'comics', 'vigilante', 'superpowered'],
+  superheroes: ['superhero', 'superheroes', 'superheros', 'supervillain', 'supervillains', 'superheroic', 'comic', 'comics', 'vigilante', 'superpowered'],
+  superheros: ['superhero', 'superheroes', 'superheros', 'supervillain', 'supervillains', 'superheroic', 'comic', 'comics', 'vigilante', 'superpowered'],
+  grandpa: ['grandpa', 'grandfather', 'granddad', 'grandad', 'elderly', 'elder', 'older', 'old', 'aged', 'widower'],
+  grandfather: ['grandpa', 'grandfather', 'granddad', 'grandad', 'elderly', 'elder', 'older', 'old', 'aged', 'widower'],
+  granddad: ['grandpa', 'grandfather', 'granddad', 'grandad', 'elderly', 'elder', 'older', 'old', 'aged', 'widower'],
+  grandad: ['grandpa', 'grandfather', 'granddad', 'grandad', 'elderly', 'elder', 'older', 'old', 'aged', 'widower'],
+  son: ['boy', 'child', 'kid', 'youngster', 'scout', 'youth'],
+  boy: ['boy', 'child', 'kid', 'youngster', 'scout', 'youth'],
+  child: ['boy', 'child', 'kid', 'youngster', 'scout', 'youth'],
+  kid: ['boy', 'child', 'kid', 'youngster', 'scout', 'youth'],
 }
 
 function clueConcepts(description: string) {
@@ -253,6 +264,64 @@ export function expandDetectiveClues(description: string) {
     for (const alias of concept.aliases) expanded.add(alias)
   }
   return [...expanded].slice(0, 28).join(' ')
+}
+
+const DETECTIVE_GROUPS: Array<{ key: string; tokens: string[]; aliases: string[] }> = [
+  {
+    key: 'superhero',
+    tokens: ['superhero', 'superheroes', 'superheros', 'super', 'hero'],
+    aliases: ['superhero', 'superheroes', 'superheros', 'supervillain', 'supervillains', 'superheroic', 'comic', 'comics', 'vigilante', 'superpowered'],
+  },
+  {
+    key: 'older-person',
+    tokens: ['grandpa', 'grandfather', 'granddad', 'grandad', 'elderly', 'elder', 'older', 'old', 'aged', 'widower'],
+    aliases: ['grandpa', 'grandfather', 'granddad', 'grandad', 'elderly', 'elder', 'older', 'old', 'aged', 'widower'],
+  },
+  {
+    // "Son" is treated as a young-person/companion clue, rather than a literal
+    // family relationship. This lets an elderly-man + boy pairing such as Up
+    // match without requiring the synopsis to call the boy his son/grandson.
+    key: 'young-companion',
+    tokens: ['son', 'boy', 'child', 'kid', 'youngster', 'scout'],
+    aliases: ['boy', 'child', 'kid', 'youngster', 'scout', 'youth'],
+  },
+  {
+    key: 'block-world',
+    tokens: ['block', 'blocks', 'voxel', 'voxels', 'cube', 'cubes', 'cubic', 'minecraft'],
+    aliases: ['block', 'blocks', 'voxel', 'voxels', 'cube', 'cubes', 'cubic', 'minecraft'],
+  },
+  {
+    key: 'crafting-building',
+    tokens: ['craft', 'crafts', 'crafting', 'build', 'building', 'mining'],
+    aliases: ['craft', 'crafts', 'crafting', 'build', 'building', 'mining', 'minecraft'],
+  },
+  {
+    key: 'animation',
+    tokens: ['animation', 'animated', 'cartoon', 'pixar'],
+    aliases: ['animation', 'animated', 'cartoon', 'pixar'],
+  },
+]
+
+export function buildDetectiveQueryGroups(description: string) {
+  const tokens = tokensFor(description).filter((token) => !GENERIC_CLUE_WORDS.has(token))
+  const normalized = normalizeText(description)
+  const explicitUpTitle = /(?:^|[^\\p{L}\\p{N}])up(?:$|[^\\p{L}\\p{N}])/u.test(normalized)
+    && (tokens.length === 0 || /\\b(?:animation|animated|pixar|balloon|wilderness|carl|russell)\\b/u.test(normalized))
+  if (explicitUpTitle && !tokens.includes('up')) tokens.push('up')
+
+  const grouped = new Map<string, Set<string>>()
+  for (const token of tokens) {
+    const semanticGroup = DETECTIVE_GROUPS.find((group) => group.tokens.includes(token))
+    const key = semanticGroup?.key ?? 'term:' + token
+    const aliases = semanticGroup?.aliases ?? CONCEPT_ALIASES[token] ?? [token]
+    const existing = grouped.get(key) ?? new Set<string>()
+    aliases.forEach((alias) => existing.add(alias))
+    grouped.set(key, existing)
+  }
+
+  return [...grouped.values()]
+    .slice(0, 12)
+    .map((aliases) => [...aliases].slice(0, 40).join('|'))
 }
 
 function queryVariants(description: string) {
