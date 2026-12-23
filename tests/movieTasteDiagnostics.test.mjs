@@ -102,3 +102,26 @@ test('diagnostics distinguish qualifying titles ranked outside the visible recom
   assert.equal(statuses.filter((entry) => entry.status === 'recommended').length, 3)
   assert.equal(statuses.filter((entry) => entry.status === 'qualified_not_selected').length, 5)
 })
+
+
+test('does not count equivalent genre and mood tags as independent recommendation evidence', () => {
+  const favorite = item('comedy-favorite', {
+    genre_tags: ['Comedy'],
+    mood_tags: ['Funny'],
+  })
+  const candidate = item('comedy-candidate', {
+    genre_tags: ['Comedy'],
+    mood_tags: ['Funny'],
+  })
+
+  const result = buildMovieTaste({
+    favorites: [favorite],
+    recent: [],
+    catalogue: [favorite, candidate],
+  })
+  const evaluation = result.diagnostics.candidateEvaluations.find((entry) => entry.titleId === 'comedy-candidate')
+
+  assert.equal(evaluation?.matchedFields.length, 2)
+  assert.equal(evaluation?.independentMatchCount, 1)
+  assert.equal(evaluation?.status, 'insufficient_independent_matches')
+})
