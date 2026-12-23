@@ -47,6 +47,7 @@ export type MovieTasteCandidateDiagnostic = {
   titleId: string
   status:
     | 'recommended'
+    | 'qualified_not_selected'
     | 'already_saved'
     | 'no_candidate_signals'
     | 'no_profile_overlap'
@@ -341,33 +342,42 @@ export function buildMovieTaste({
     }
   })
 
-  const recommendations: MovieTasteRecommendation[] = candidateEvaluations
+  const qualifiedCandidates = candidateEvaluations
     .filter((candidate) => candidate.status === 'recommended')
     .sort((a, b) => b.score - a.score || b.supportingFavorites - a.supportingFavorites)
-    .slice(0, Math.max(0, limit))
-    .map((candidate) => {
-      const supportingFavorites = candidate.supportingFavorites
-      const confidence: MovieTasteRecommendation['confidence'] = favoriteItems.length === 0
-        ? 'early'
-        : supportingFavorites >= 2 && candidate.matchedFields.length >= 3
-          ? 'strong'
-          : 'good'
-      const sharedTags = [...candidate.matchedSignals]
-        .sort((a, b) => b.contribution - a.contribution)
-        .filter((match, index, list) => list.findIndex((entry) => normalizeTag(entry.tag) === normalizeTag(match.tag)) === index)
-        .slice(0, 3)
-        .map((match) => match.tag)
+  const selectedCandidates = qualifiedCandidates.slice(0, Math.max(0, limit))
+  const selectedCandidateIds = new Set(selectedCandidates.map((candidate) => candidate.titleId))
 
-      return {
-        titleId: candidate.titleId,
-        score: candidate.score,
-        sharedTags,
-        matchedFields: candidate.matchedFields,
-        supportingFavorites: candidate.supportingFavorites,
-        supportingRecent: candidate.supportingRecent,
-        confidence,
-      }
-    })
+  for (const candidate of candidateEvaluations) {
+    if (candidate.status === 'recommended' && !selectedCandidateIds.has(candidate.titleId)) {
+      candidate.status = 'qualified_not_selected'
+      candidate.reason = 'This title passes the DNA matching rules, but it ranks below the top ' + Math.max(0, limit) + ' suggestions currently displayed.'
+    }
+  }
+
+  const recommendations: MovieTasteRecommendation[] = selectedCandidates.map((candidate) => {
+    const supportingFavorites = candidate.supportingFavorites
+    const confidence: MovieTasteRecommendation['confidence'] = favoriteItems.length === 0
+      ? 'early'
+      : supportingFavorites >= 2 && candidate.matchedFields.length >= 3
+        ? 'strong'
+        : 'good'
+    const sharedTags = [...candidate.matchedSignals]
+      .sort((a, b) => b.contribution - a.contribution)
+      .filter((match, index, list) => list.findIndex((entry) => normalizeTag(entry.tag) === normalizeTag(match.tag)) === index)
+      .slice(0, 3)
+      .map((match) => match.tag)
+
+    return {
+      titleId: candidate.titleId,
+      score: candidate.score,
+      sharedTags,
+      matchedFields: candidate.matchedFields,
+      supportingFavorites: candidate.supportingFavorites,
+      supportingRecent: candidate.supportingRecent,
+      confidence,
+    }
+  })
 
   return {
     groups,
@@ -384,8 +394,8 @@ export function buildMovieTaste({
       profileSignalCount: profileSignals.length,
       profileSignals,
       candidateEvaluations: candidateEvaluations.sort((a, b) => {
-        if (a.status === 'recommended' && b.status !== 'recommended') return -1
-        if (b.status === 'recommended' && a.status !== 'recommended') return 1
+        const order: MovieTasteCandidateDiagnostic['status'][] = ['recommended', 'qualified_not_selected', 'already_saved', 'insufficient_independent_matches', 'no_profile_overlap', 'no_favorite_support', 'no_candidate_signals']
+        if (order.indexOf(a.status) !== order.indexOf(b.status)) return order.indexOf(a.status) - order.indexOf(b.status)
         return b.score - a.score
       }),
     },
