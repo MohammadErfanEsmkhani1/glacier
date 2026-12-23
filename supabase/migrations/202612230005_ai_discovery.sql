@@ -84,6 +84,8 @@ create policy "Only Glacier admins can manage AI title documents"
 grant select on public.ai_title_documents to anon, authenticated;
 grant insert, update, delete on public.ai_title_documents to authenticated;
 
+drop function if exists public.search_ai_title_documents(extensions.vector, text, integer);
+
 create or replace function public.search_ai_title_documents(
   p_query_embedding extensions.vector(384) default null,
   p_query_text text default '',
@@ -102,6 +104,7 @@ returns table (
   document_type text,
   document_title text,
   content text,
+  matched_excerpt text,
   language_code text,
   source_name text,
   source_url text,
@@ -172,6 +175,16 @@ as $function$
       d.document_type,
       d.document_title,
       d.content,
+      case
+        when numnode(query_data.query) > 0 and d.search_document @@ query_data.query
+          then ts_headline(
+            'simple',
+            d.content,
+            query_data.query,
+            'MaxFragments=2,MinWords=8,MaxWords=32,StartSel=⟪,StopSel=⟫'
+          )
+        else left(d.content, 700)
+      end as matched_excerpt,
       d.language_code,
       d.source_name,
       d.source_url,
@@ -244,6 +257,7 @@ as $function$
     best_document_per_title.document_type,
     best_document_per_title.document_title,
     best_document_per_title.content,
+    best_document_per_title.matched_excerpt,
     best_document_per_title.language_code,
     best_document_per_title.source_name,
     best_document_per_title.source_url,
