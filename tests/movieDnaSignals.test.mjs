@@ -64,6 +64,7 @@ test('splits dot and middle-dot genre separators and canonicalizes science ficti
 
 test('does not infer a dark mood from the title phrase The Dark Knight', () => {
   const signals = inferMovieDnaSignals({
+    title: 'The Dark Knight',
     source_summary_en: 'The Dark Knight is a superhero film about a masked hero protecting Gotham.',
   })
 
