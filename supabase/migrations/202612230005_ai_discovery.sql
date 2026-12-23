@@ -37,6 +37,8 @@ create table if not exists public.ai_title_documents (
 
 create index if not exists ai_title_documents_title_id_idx
   on public.ai_title_documents (title_id);
+create unique index if not exists ai_title_documents_source_identity_idx
+  on public.ai_title_documents (title_id, document_type, language_code, source_external_id);
 create index if not exists ai_title_documents_status_idx
   on public.ai_title_documents (status);
 create index if not exists ai_title_documents_search_idx
