@@ -139,6 +139,8 @@ function singularForm(token: string) {
 }
 
 function tokenForms(token: string) {
+  // Do not append English plural suffixes to Persian/Arabic-script words.
+  if (/[\u0600-\u06FF]/u.test(token)) return [token];
   const forms = new Set([token, singularForm(token)]);
   if (token.length > 3 && !token.endsWith('s')) {
     forms.add(token + 's');
