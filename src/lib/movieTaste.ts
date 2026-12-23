@@ -64,6 +64,7 @@ export type MovieTasteCandidateDiagnostic = {
     recentTitleIds: string[]
   }>
   matchedFields: SignalField[]
+  independentMatchCount: number
   supportingFavorites: number
   supportingRecent: number
   candidateCoverage: number
@@ -120,6 +121,26 @@ function signalKey(field: SignalField, tag: string) {
   return field + ':' + normalizeTag(tag)
 }
 
+const INDEPENDENT_SIGNAL_GROUPS: Record<string, string> = {
+  'genre_tags:comedy': 'tone:funny',
+  'mood_tags:funny': 'tone:funny',
+  'genre_tags:horror': 'tone:scary',
+  'mood_tags:scary': 'tone:scary',
+  'genre_tags:thriller': 'tone:suspenseful',
+  'mood_tags:suspenseful': 'tone:suspenseful',
+  'genre_tags:romance': 'tone:romantic',
+  'mood_tags:romantic': 'tone:romantic',
+  'genre_tags:animation': 'visual:animated',
+  'visual_tags:animated': 'visual:animated',
+  'genre_tags:mystery': 'plot:mystery',
+  'story_tags:mystery': 'plot:mystery',
+}
+
+function independentSignalGroup(field: SignalField, tag: string) {
+  const key = signalKey(field, tag)
+  return INDEPENDENT_SIGNAL_GROUPS[key] ?? key
+}
+
 function uniqueItems(items: MovieTasteItem[]) {
   return [...new Map(items.filter((item) => item?.id).map((item) => [item.id, item])).values()]
 }
@@ -152,6 +173,7 @@ function emptyCandidateDiagnostic(
     candidateSignals,
     matchedSignals: [],
     matchedFields: [],
+    independentMatchCount: 0,
     supportingFavorites: 0,
     supportingRecent: 0,
     candidateCoverage: 0,
@@ -298,12 +320,13 @@ export function buildMovieTaste({
     }
 
     const matchedFields = [...new Set(matches.map((match) => match.field))]
+    const independentMatchCount = new Set(matches.map((match) => independentSignalGroup(match.field, match.tag))).size
     const supportingFavoriteIds = new Set(matches.flatMap((match) => match.favoriteTitleIds))
     const supportingRecentIds = new Set(matches.flatMap((match) => match.recentTitleIds))
     const matchedWeight = matches.reduce((total, match) => total + match.contribution, 0)
     const candidateCoverage = candidateWeight > 0 ? Math.min(1, matchedWeight / candidateWeight) : 0
     const profileCoverage = totalProfileWeight > 0 ? Math.min(1, matchedWeight / totalProfileWeight) : 0
-    const breadth = Math.min(matchedFields.length / 4, 1)
+    const breadth = Math.min(independentMatchCount / 4, 1)
     const repeatSupport = Math.min(supportingFavoriteIds.size / 3, 1)
     const score = candidateCoverage * 0.45
       + profileCoverage * 0.2
@@ -316,9 +339,9 @@ export function buildMovieTaste({
     if (!matches.length) {
       status = 'no_profile_overlap'
       reason = 'None of this title’s extracted signals appears in your personal taste profile.'
-    } else if (matches.length < 2 || matchedFields.length < 2) {
+    } else if (matches.length < 2 || matchedFields.length < 2 || independentMatchCount < 2) {
       status = 'insufficient_independent_matches'
-      reason = 'It shares only one signal or one DNA category. The recommendation rule requires at least two matching signals from two different categories.'
+      reason = 'It does not share at least two genuinely distinct signals across two DNA categories. Equivalent signals such as a Comedy genre and Funny mood count as one clue, not two.'
     } else if (favoriteItems.length > 0 && supportingFavoriteIds.size === 0) {
       status = 'no_favorite_support'
       reason = 'Its matches come only from recently explored titles. Since you have favorites, recent views alone cannot qualify a recommendation.'
@@ -332,6 +355,7 @@ export function buildMovieTaste({
       candidateSignals,
       matchedSignals: matches,
       matchedFields,
+      independentMatchCount,
       supportingFavorites: supportingFavoriteIds.size,
       supportingRecent: supportingRecentIds.size,
       candidateCoverage,
