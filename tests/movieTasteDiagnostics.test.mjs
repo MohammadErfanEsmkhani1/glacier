@@ -148,7 +148,7 @@ test('collapses matching family and romance labels across categories into single
       catalogue: [favorite, candidate],
     })
     const evaluation = result.diagnostics.candidateEvaluations.find(
-      (entry) => entry.titleId === candidate.id + '-candidate',
+      (entry) => entry.titleId === candidate.id,
     )
 
     assert.ok(
