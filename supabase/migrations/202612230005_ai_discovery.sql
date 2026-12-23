@@ -308,7 +308,7 @@ as $function$
     cross join seed_vector
     join public.titles title on title.id = nearest_documents.title_id
     group by title.id, title.title, title.slug, title.kind, title.release_year,
-      title.genre, title.short_description, title.poster_url, seed_vector.embedding
+      title.genre, title.short_description, title.poster_url
   )
   select
     candidate_scores.title_id,
