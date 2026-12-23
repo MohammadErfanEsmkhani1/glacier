@@ -1,12 +1,36 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { getCurrentLocale } from '../lib/i18n'
+import { fetchAllPages } from '../lib/paginatedQuery'
 import { AI_EMBEDDING_MODEL, embedDocument } from '../lib/aiEmbeddings'
 import { importKnowledgeSource, searchKnowledgeSources, type KnowledgeSourceHit } from '../lib/aiKnowledgeSources'
 
 type AiDocumentType = 'overview' | 'plot' | 'scene' | 'character' | 'theme' | 'setting' | 'cast' | 'other'
 type AiDocumentStatus = 'draft' | 'approved'
 type TitleOption = { id: string; title: string; kind: string; release_year: number | null }
+type BaselineTitle = {
+  id: string
+  title: string
+  kind: string
+  release_year: number | null
+  genre: string | null
+  short_description: string | null
+  full_description: string | null
+  actors: string | null
+  director: string | null
+}
+type TranslationRow = {
+  title_id: string
+  display_title: string
+  short_description: string
+  full_description: string
+}
+type ExistingBaseline = {
+  id: string
+  title_id: string
+  language_code: 'en' | 'fa'
+  source_external_id: string | null
+}
 type AiDocument = {
   id: string
   title_id: string
@@ -50,6 +74,8 @@ export default function AiLibraryAdmin() {
   const [loadingDocuments, setLoadingDocuments] = useState(false)
   const [searchingSources, setSearchingSources] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [indexingMetadata, setIndexingMetadata] = useState(false)
+  const [indexProgress, setIndexProgress] = useState('')
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
 
@@ -185,6 +211,142 @@ export default function AiLibraryAdmin() {
     }
   }
 
+  async function indexCatalogueMetadata() {
+    const client = supabase
+    if (!client || indexingMetadata) return
+
+    setIndexingMetadata(true)
+    setIndexProgress('Reading the existing catalogue…')
+    setError('')
+    setNotice('Preparing baseline knowledge from Glacier catalogue records.')
+    let completed = 0
+
+    try {
+      const catalogue = await fetchAllPages<BaselineTitle>((from, to) => client
+        .from('titles')
+        .select('id,title,kind,release_year,genre,short_description,full_description,actors,director')
+        .order('title', { ascending: true })
+        .range(from, to))
+
+      let translations: TranslationRow[] = []
+      try {
+        translations = await fetchAllPages<TranslationRow>((from, to) => client
+          .from('title_translations')
+          .select('title_id,display_title,short_description,full_description')
+          .eq('language_code', 'fa')
+          .order('title_id', { ascending: true })
+          .range(from, to))
+      } catch (translationError) {
+        console.info('Persian baseline documents are skipped because title translations are unavailable:', translationError)
+      }
+
+      const existing = await fetchAllPages<ExistingBaseline>((from, to) => client
+        .from('ai_title_documents')
+        .select('id,title_id,language_code,source_external_id')
+        .eq('source_name', 'Glacier catalogue')
+        .order('id', { ascending: true })
+        .range(from, to))
+      const existingBySourceId = new Map(
+        existing.flatMap((document) => document.source_external_id ? [[document.source_external_id, document.id] as const] : []),
+      )
+      const titleById = new Map(catalogue.map((title) => [title.id, title] as const))
+
+      const jobs = catalogue.map((title) => {
+        const content = [
+          'Title: ' + title.title,
+          'Format: ' + title.kind,
+          title.release_year ? 'Release year: ' + title.release_year : '',
+          title.genre ? 'Genres: ' + title.genre : '',
+          title.short_description ? 'Short synopsis: ' + title.short_description : '',
+          title.full_description ? 'Detailed synopsis: ' + title.full_description : '',
+          title.actors ? 'Cast: ' + title.actors : '',
+          title.director ? 'Director: ' + title.director : '',
+        ].filter(Boolean).join('\n')
+        return {
+          title_id: title.id,
+          document_title: title.title + ' — catalogue profile',
+          content,
+          language_code: 'en' as const,
+          source_external_id: 'glacier-catalogue-en:' + title.id,
+        }
+      })
+
+      for (const translation of translations) {
+        const title = titleById.get(translation.title_id)
+        if (!title) continue
+        const content = [
+          translation.display_title ? 'عنوان: ' + translation.display_title : '',
+          'نام اصلی: ' + title.title,
+          translation.short_description ? 'خلاصه: ' + translation.short_description : '',
+          translation.full_description ? 'شرح داستان: ' + translation.full_description : '',
+        ].filter(Boolean).join('\n')
+        if (content.trim() === 'نام اصلی: ' + title.title) continue
+        jobs.push({
+          title_id: title.id,
+          document_title: (translation.display_title || title.title) + ' — مشخصات مجموعه',
+          content,
+          language_code: 'fa' as const,
+          source_external_id: 'glacier-catalogue-fa:' + title.id,
+        })
+      }
+
+      if (jobs.length === 0) {
+        setIndexProgress('')
+        setNotice('There are no catalogue records available to index.')
+        return
+      }
+
+      setIndexProgress('Indexed 0 of ' + jobs.length + ' documents.')
+      for (const job of jobs) {
+        const relatedTitle = titleById.get(job.title_id)
+        const embeddingText = [relatedTitle?.title, job.document_title, job.content].filter(Boolean).join('. ')
+        const embedding = await embedDocument(embeddingText)
+        const payload = {
+          title_id: job.title_id,
+          document_type: 'overview',
+          document_title: job.document_title,
+          content: job.content,
+          language_code: job.language_code,
+          source_name: 'Glacier catalogue',
+          source_url: null,
+          source_license: 'Original Glacier catalogue content',
+          source_attribution: 'Information from the existing public Glacier catalogue.',
+          source_external_id: job.source_external_id,
+          status: 'approved',
+          embedding,
+          embedding_model: AI_EMBEDDING_MODEL,
+          updated_at: new Date().toISOString(),
+        }
+        const { error: saveError } = await client.from('ai_title_documents').upsert(payload, {
+          onConflict: 'title_id,document_type,language_code,source_external_id',
+        })
+        if (saveError) throw saveError
+        completed += 1
+        if (completed % 5 === 0 || completed === jobs.length) {
+          setIndexProgress('Indexed ' + completed + ' of ' + jobs.length + ' documents.')
+          setNotice('Building baseline AI knowledge. Keep this page open while the browser model indexes the catalogue.')
+        }
+      }
+
+      setIndexProgress('')
+      setNotice('Baseline indexing completed: ' + completed + ' English/Persian catalogue documents are approved for AI search and recommendations.')
+      if (selectedTitleId) {
+        const { data, error: reloadError } = await client.from('ai_title_documents')
+          .select('id,title_id,document_type,document_title,content,language_code,source_name,source_url,source_license,source_attribution,source_external_id,status,embedding_model,created_at')
+          .eq('title_id', selectedTitleId)
+          .order('created_at', { ascending: false })
+        if (!reloadError) setDocuments((data ?? []) as AiDocument[])
+      }
+    } catch (indexError) {
+      setError(indexError instanceof Error ? indexError.message : 'The catalogue could not be indexed.')
+      setNotice(completed > 0
+        ? 'Indexing stopped after ' + completed + ' document(s). You can safely run it again; completed entries are updated rather than duplicated.'
+        : '')
+    } finally {
+      setIndexingMetadata(false)
+    }
+  }
+
   async function saveDocument(status: AiDocumentStatus) {
     const client = supabase
     if (!client || !selectedTitle) return
@@ -217,7 +379,9 @@ export default function AiLibraryAdmin() {
         updated_at: new Date().toISOString(),
       }
 
-      const { error: saveError } = await client.from('ai_title_documents').upsert(payload)
+      const { error: saveError } = await client.from('ai_title_documents').upsert(payload, {
+        onConflict: 'title_id,document_type,language_code,source_external_id',
+      })
       if (saveError) throw saveError
       setDraft({ ...emptyDraft, language_code: getCurrentLocale() })
       setSourceHits([])
@@ -262,6 +426,14 @@ export default function AiLibraryAdmin() {
         </div>
         {error && <p role="alert" className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">{error}</p>}
         {notice && <p role="status" className="mt-4 rounded-lg border border-[var(--line)] bg-[var(--page)] p-3 text-xs leading-5 text-[var(--muted)]">{notice}</p>}
+        <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-4">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-semibold text-[var(--text)]">Build baseline catalogue index</h3>
+            <p className="mt-1 text-xs leading-5 text-[var(--muted)]">Generate approved English and available Persian embeddings from existing descriptions, genres, cast, and directors. This makes search and personal recommendations useful before external scene enrichment.</p>
+            {indexProgress && <p className="mt-2 text-xs font-medium text-[var(--accent)]">{indexProgress}</p>}
+          </div>
+          <button type="button" disabled={indexingMetadata || saving || !titles.length} onClick={() => void indexCatalogueMetadata()} className="admin-primary shrink-0">{indexingMetadata ? 'Indexing catalogue…' : 'Build baseline index'}</button>
+        </div>
         {titles.length === 0
           ? <p className="mt-5 text-sm text-[var(--muted)]">No catalogue titles are available yet.</p>
           : <>
