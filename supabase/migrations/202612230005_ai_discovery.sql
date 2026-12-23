@@ -210,6 +210,10 @@ as $function$
     select
       candidates.*,
       case
+        -- Preserve exact-title lookup as the strongest result when a visitor
+        -- enters a title instead of a plot/scene description.
+        when lower(candidates.title) = lower(btrim(coalesce(p_query_text, '')))
+          then 1.0
         when p_query_embedding is null then candidates.keyword_score
         else (
           candidates.vector_score * 0.80
