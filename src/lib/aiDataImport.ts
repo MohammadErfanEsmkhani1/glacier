@@ -144,7 +144,7 @@ async function parseExcel(file: File): Promise<Record<string, unknown>[]> {
 }
 
 export async function parseKnowledgeFile(file: File): Promise<Record<string, unknown>[]> {
-  if (file.size > 12 * 1024 * 1024) throw new Error('Please use a file smaller than 12 MB.')
+  if (file.size > 150 * 1024 * 1024) throw new Error('Please use a file smaller than 150 MB.')
   const extension = file.name.split('.').pop()?.toLowerCase()
   if (extension === 'json') return rowsFromJson(JSON.parse(await file.text()) as unknown)
   if (extension === 'csv' || extension === 'tsv' || extension === 'txt') return parseCsv(await file.text())
@@ -153,7 +153,7 @@ export async function parseKnowledgeFile(file: File): Promise<Record<string, unk
 }
 
 export function recordsFromRows(rows: Record<string, unknown>[], sourceUrl = ''): ImportedSourceRecord[] {
-  return rows.slice(0, 2000).flatMap((row, index) => {
+  return rows.slice(0, 50000).flatMap((row, index) => {
     const titleEnglish = getField(row, [
       'english_title', 'en_title', 'title_en', 'titleenglish', 'name_english', 'original_title', 'movie_title_en', 'title', 'name',
     ])
@@ -163,19 +163,25 @@ export function recordsFromRows(rows: Record<string, unknown>[], sourceUrl = '')
     const title = titleEnglish || titlePersian
     if (!title) return []
 
-    const synopsisEnglish = getField(row, [
+    const explicitEnglish = getField(row, [
       'content_2', 'english_storyline', 'storyline_en', 'synopsis_en', 'plot_en', 'overview_en', 'description_en', 'summary_en',
     ])
-    const synopsisPersian = getField(row, [
-      'content_1', 'persian_storyline', 'storyline_fa', 'synopsis_fa', 'plot_fa', 'overview_fa', 'description_fa', 'story', 'synopsis', 'plot',
+    const explicitPersian = getField(row, [
+      'content_1', 'persian_storyline', 'storyline_fa', 'synopsis_fa', 'plot_fa', 'overview_fa', 'description_fa', 'summary_fa',
     ])
-    const genericDescription = getField(row, ['description', 'overview', 'summary', 'bio'])
+    const genericSummary = getField(row, ['plot_summary', 'plotsummary', 'short_summary', 'summary'])
+    const genericPlot = getField(row, ['plot', 'story', 'synopsis', 'description', 'overview', 'bio'])
+    const genericDescription = [genericSummary, genericPlot].filter(Boolean).join('\n\nDetailed plot: ')
     const genericLanguage = getField(row, ['language', 'language_code', 'lang'])
-    const fallbackLanguage = genericLanguage.toLowerCase().startsWith('fa') ? 'fa' : detectLanguage(genericDescription)
-    const persian = synopsisPersian || (fallbackLanguage === 'fa' ? genericDescription : '')
-    const english = synopsisEnglish || (fallbackLanguage === 'en' ? genericDescription : '')
-    const id = getField(row, ['external_id', 'externalid', 'source_id', 'id', 'imdb_id', 'slug'])
-    const rowUrl = getField(row, ['source_url', 'sourceurl', 'url', 'link', 'movie_link', 'links'])
+    const detectedLanguage = genericLanguage.toLowerCase().startsWith('fa')
+      ? 'fa'
+      : genericLanguage.toLowerCase().startsWith('en')
+        ? 'en'
+        : detectLanguage(genericDescription)
+    const persian = explicitPersian || (detectedLanguage === 'fa' ? genericDescription : '')
+    const english = explicitEnglish || (detectedLanguage === 'en' ? genericDescription : '')
+    const id = getField(row, ['external_id', 'externalid', 'source_id', 'id', 'imdb_id', 'slug', 'wiki_page'])
+    const rowUrl = getField(row, ['source_url', 'sourceurl', 'wiki_page', 'wikipage', 'url', 'link', 'movie_link', 'links'])
     const kindText = getField(row, ['kind', 'type', 'media_type', 'format']).toLowerCase()
     return [{
       titleEnglish,
