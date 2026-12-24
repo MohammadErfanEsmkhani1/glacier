@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
+import { supabase } from '../lib/supabase'
+import { useSiteBranding } from '../lib/siteStorage'
+import LanguageSwitch from './LanguageSwitch'
+import { getCurrentLocale, getRoutePath, localizePath, translate } from '../lib/i18n'
 
 function HomeIcon() {
   return (
@@ -35,21 +39,56 @@ function InfoIcon() {
   )
 }
 
+function AiDiscoveryIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M12 2.8 14.2 9.8 21.2 12l-7 2.2-2.2 7-2.2-7L2.8 12l7-2.2L12 2.8Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="m19 2 .7 2.3L22 5l-2.3.7L19 8l-.7-2.3L16 5l2.3-.7L19 2Z" fill="currentColor" />
+    </svg>
+  )
+}
+
+function ExperienceIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M12 2.8 14.2 9.8 21.2 12l-7 2.2-2.2 7-2.2-7L2.8 12l7-2.2L12 2.8Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="m19 2 .7 2.3L22 5l-2.3.7L19 8l-.7-2.3L16 5l2.3-.7L19 2Z" fill="currentColor" />
+    </svg>
+  )
+}
+
 const items = [
   { key: 'home', label: 'Home', Icon: HomeIcon },
   { key: 'exhibit', label: 'Recommended movies', Icon: FilmIcon },
   { key: 'visit', label: 'My movies', Icon: BookmarkIcon },
-  { key: 'mission', label: 'About Glacier', Icon: InfoIcon },
+  { key: 'experience', label: 'Experience', Icon: ExperienceIcon },
+  { key: 'ai-discovery', label: 'AI Discovery', Icon: AiDiscoveryIcon },
+  { key: 'mission', label: 'About', Icon: InfoIcon },
 ]
 
-export default function Navbar() {
+type NavbarProps = { mode: 'dark' | 'light'; onToggleMode: () => void }
+
+export default function Navbar({ mode, onToggleMode }: NavbarProps) {
+  const branding = useSiteBranding()
   const [active, setActive] = useState('home')
+  const [signedIn, setSignedIn] = useState(false)
+  const [sessionReady, setSessionReady] = useState(!supabase)
 
   useEffect(() => {
-    const sections = items
-      .map(({ key }) => document.getElementById(key))
-      .filter((el): el is HTMLElement => el !== null)
+    if (!supabase) { setSessionReady(true); return }
+    let mounted = true
+    const syncSession = (session: { user: { id: string } } | null) => {
+      if (mounted) { setSignedIn(Boolean(session)); setSessionReady(true) }
+    }
+    void supabase.auth.getSession().then(({ data }) => syncSession(data.session))
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => syncSession(session))
+    return () => { mounted = false; subscription.unsubscribe() }
+  }, [])
 
+  useEffect(() => {
+    // HomePage and its sections are lazy-loaded independently from the navbar.
+    // Keep this list current as those sections mount or are remounted.
+    let sections: HTMLElement[] = []
     let frame = 0
 
     const updateActive = () => {
@@ -71,51 +110,94 @@ export default function Navbar() {
       })
     }
 
-    updateActive()
+    const refreshSections = () => {
+      sections = items
+        .map(({ key }) => document.getElementById(key))
+        .filter((el): el is HTMLElement => el !== null)
+      updateActive()
+    }
+
+    refreshSections()
+    const sectionObserver = new MutationObserver(refreshSections)
+    sectionObserver.observe(document.body, { childList: true, subtree: true })
+
     window.addEventListener('scroll', updateActive, { passive: true })
     window.addEventListener('resize', updateActive)
 
     return () => {
       if (frame) cancelAnimationFrame(frame)
+      sectionObserver.disconnect()
       window.removeEventListener('scroll', updateActive)
       window.removeEventListener('resize', updateActive)
     }
   }, [])
 
   const goTo = (key: string) => {
+    if (key === 'ai-discovery') {
+      window.location.href = localizePath('/ai-discovery', getCurrentLocale())
+      return
+    }
+
+    if (key === 'experience') {
+      window.location.href = localizePath('/experience', getCurrentLocale())
+      return
+    }
+
+    if (getRoutePath() !== '/') {
+      const destinations: Record<string, string> = {
+        home: '/',
+        exhibit: '/categories',
+        visit: '/login',
+        experience: '/experience',
+        mission: '/#mission',
+      }
+      window.location.href = localizePath(destinations[key] ?? '/', getCurrentLocale())
+      return
+    }
+
     const section = document.getElementById(key)
     if (!section) return
 
+    // Align the selected section itself with the top edge of the viewport.
+    // Do not subtract a navbar offset: that was leaving a strip of the previous section visible.
+    const targetTop = section.getBoundingClientRect().top + window.scrollY
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    section.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+    window.scrollTo({ top: Math.max(0, targetTop), behavior: reduceMotion ? 'auto' : 'smooth' })
   }
 
   return (
-    <div className="fixed left-0 right-0 top-5 z-50 flex justify-center px-4">
+    <header data-preloader-pending={sessionReady ? undefined : 'true'} className="glacier-homebar">
+        <a href={localizePath(signedIn ? '/account' : '/register')} aria-label={translate(signedIn ? 'Your account' : 'Sign in or create an account')} className="account-header-link">
+          <span className="account-header-label">{translate(signedIn ? 'Your Account' : 'Sign in / Create account ↗')}</span>
+          <svg className="account-header-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="3.5" /><path d="M5 20c.7-3.4 3.2-5.2 7-5.2s6.3 1.8 7 5.2" />
+          </svg>
+        </a>
       <motion.nav
-        aria-label="Primary navigation"
+        aria-label={translate("Primary navigation")}
         initial={{ opacity: 0, y: -14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: 'easeOut' }}
-        className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/[0.075] px-2.5 py-1.5 shadow-[0_12px_44px_rgba(0,0,0,.4),inset_0_1px_0_rgba(255,255,255,.16)] backdrop-blur-[22px]"
+        className="glacier-homebar-nav inline-flex items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/[0.075] px-2.5 py-1.5 shadow-[0_12px_44px_rgba(0,0,0,.4),inset_0_1px_0_rgba(255,255,255,.16)] backdrop-blur-[22px]"
       >
         {items.map(({ key, label, Icon }) => {
+          const itemLabel = key === 'mission' ? translate('About Glacier').replace('Glacier', branding.name) : translate(label);
           const isActive = active === key
           return (
             <button
               key={key}
               type="button"
               onClick={() => goTo(key)}
-              aria-label={label}
-              title={label}
+              aria-label={itemLabel}
+              title={itemLabel}
               aria-current={isActive ? 'location' : undefined}
-              className={`glacier-focus relative flex h-10 w-[60px] items-center justify-center rounded-full border-0 bg-transparent transition-colors ${isActive ? 'text-white' : 'text-white/65 hover:text-white'}`}
+              className={`glacier-focus relative flex h-10 w-[52px] cursor-pointer sm:w-[60px] items-center justify-center rounded-full border-0 bg-transparent transition-colors ${isActive ? 'text-white' : 'text-white/65 hover:text-white'}`}
             >
               {isActive && (
                 <motion.span
                   layoutId="dock-active"
                   className="absolute inset-0 rounded-full border border-white/[0.08] bg-black/30 shadow-[inset_0_1px_0_rgba(255,255,255,.08)]"
-                  transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+                  transition={{ type: 'tween', duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
                 />
               )}
               <span className="relative z-10 flex"><Icon /></span>
@@ -123,6 +205,25 @@ export default function Navbar() {
           )
         })}
       </motion.nav>
-    </div>
+      <div className="glacier-homebar-utilities">
+        <LanguageSwitch />
+        <button type="button" onClick={onToggleMode} aria-pressed={mode === 'light'} className="theme-control" aria-label={translate(mode === 'dark' ? 'Switch to light appearance' : 'Switch to dark appearance')} title={translate(mode === 'dark' ? 'Switch to light appearance' : 'Switch to dark appearance')}>
+          <span className="theme-control-icon" aria-hidden="true">
+            {mode === 'dark' ? (
+              <svg className="theme-control-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <circle cx="12" cy="12" r="3.5" />
+                <path d="M12 2.5v2.2m0 14.6v2.2M4.7 4.7l1.6 1.6m11.4 11.4 1.6 1.6M2.5 12h2.2m14.6 0h2.2M4.7 19.3l1.6-1.6m11.4-11.4 1.6-1.6" />
+              </svg>
+            ) : (
+              <svg className="theme-control-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20.2 15.1A8.8 8.8 0 0 1 8.9 3.8 8.9 8.9 0 1 0 20.2 15.1Z" />
+              </svg>
+            )}
+          </span>
+          <span className="theme-control-label text-xs font-medium">{translate('Dark/Light mode')}</span>
+          <span className={mode === 'light' ? 'theme-track is-on' : 'theme-track'} aria-hidden="true"><span /></span>
+        </button>
+      </div>
+    </header>
   )
 }

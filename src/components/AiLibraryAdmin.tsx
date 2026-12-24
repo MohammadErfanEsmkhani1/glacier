@@ -1,0 +1,555 @@
+import { useEffect, useMemo, useState } from 'react'
+import { supabase } from '../lib/supabase'
+import { getCurrentLocale } from '../lib/i18n'
+import { fetchAllPages } from '../lib/paginatedQuery'
+import { AI_EMBEDDING_MODEL, embedDocument } from '../lib/aiEmbeddings'
+import { importKnowledgeSource, searchKnowledgeSources, type KnowledgeSourceHit } from '../lib/aiKnowledgeSources'
+import AiDataImportPanel from './AiDataImportPanel'
+
+type AiDocumentType = 'overview' | 'plot' | 'scene' | 'character' | 'theme' | 'setting' | 'cast' | 'other'
+type AiDocumentStatus = 'draft' | 'approved'
+type TitleOption = { id: string; title: string; kind: string; release_year: number | null }
+type BaselineTitle = {
+  id: string
+  title: string
+  kind: string
+  release_year: number | null
+  genre: string | null
+  short_description: string | null
+  full_description: string | null
+  actors: string | null
+  director: string | null
+}
+type TranslationRow = {
+  title_id: string
+  display_title: string
+  short_description: string
+  full_description: string
+}
+type ExistingBaseline = {
+  source_external_id: string | null
+  content: string
+  embedding_model: string
+}
+type AiDocument = {
+  id: string
+  title_id: string
+  document_type: AiDocumentType
+  document_title: string
+  content: string
+  language_code: 'en' | 'fa'
+  source_name: string
+  source_url: string | null
+  source_license: string
+  source_attribution: string
+  source_external_id: string | null
+  status: AiDocumentStatus
+  embedding_model: string
+  created_at: string
+}
+type Draft = Omit<AiDocument, 'id' | 'title_id' | 'created_at' | 'embedding_model' | 'status'> & { id?: string }
+
+const emptyDraft: Draft = {
+  document_type: 'overview',
+  document_title: '',
+  content: '',
+  language_code: 'en',
+  source_name: 'Manual entry',
+  source_url: null,
+  source_license: 'Original',
+  source_attribution: '',
+  source_external_id: null,
+}
+
+export default function AiLibraryAdmin() {
+  const [titles, setTitles] = useState<TitleOption[]>([])
+  const [selectedTitleId, setSelectedTitleId] = useState('')
+  const [documents, setDocuments] = useState<AiDocument[]>([])
+  const [draft, setDraft] = useState<Draft>(emptyDraft)
+  const [searchText, setSearchText] = useState('')
+  const [sourceQuery, setSourceQuery] = useState('')
+  const [sourceHits, setSourceHits] = useState<KnowledgeSourceHit[]>([])
+  const [sourceWarnings, setSourceWarnings] = useState<string[]>([])
+  const [loadingTitles, setLoadingTitles] = useState(true)
+  const [loadingDocuments, setLoadingDocuments] = useState(false)
+  const [searchingSources, setSearchingSources] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [indexingMetadata, setIndexingMetadata] = useState(false)
+  const [documentRefresh, setDocumentRefresh] = useState(0)
+  const [indexProgress, setIndexProgress] = useState('')
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+
+  const selectedTitle = useMemo(() => titles.find((title) => title.id === selectedTitleId), [titles, selectedTitleId])
+  const filteredTitles = useMemo(() => {
+    const query = searchText.trim().toLocaleLowerCase()
+    return titles.filter((title) => !query || (title.title + ' ' + title.kind + ' ' + (title.release_year ?? '')).toLocaleLowerCase().includes(query))
+  }, [titles, searchText])
+
+  useEffect(() => {
+    const client = supabase
+    if (!client) {
+      setLoadingTitles(false)
+      setError('Supabase is not configured for this deployment.')
+      return
+    }
+
+    let active = true
+    void fetchAllPages<TitleOption>((from, to) => client
+      .from('titles')
+      .select('id,title,kind,release_year')
+      .order('title', { ascending: true })
+      .range(from, to))
+      .then((rows) => {
+        if (!active) return
+        setTitles(rows)
+        if (rows[0]) {
+          setSelectedTitleId(rows[0].id)
+          setSourceQuery(rows[0].title)
+        }
+      }).catch((queryError: unknown) => {
+        if (active) setError(queryError instanceof Error ? queryError.message : 'The catalogue titles could not be loaded.')
+      }).finally(() => { if (active) setLoadingTitles(false) })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    const client = supabase
+    if (!client || !selectedTitleId) {
+      setDocuments([])
+      return
+    }
+
+    let active = true
+    setLoadingDocuments(true)
+    void Promise.resolve(
+      client.from('ai_title_documents')
+        .select('id,title_id,document_type,document_title,content,language_code,source_name,source_url,source_license,source_attribution,source_external_id,status,embedding_model,created_at')
+        .eq('title_id', selectedTitleId)
+        .order('created_at', { ascending: false }),
+    ).then(({ data, error: queryError }) => {
+        if (!active) return
+        if (queryError) setError(queryError.message)
+        else setDocuments((data ?? []) as AiDocument[])
+      }).finally(() => { if (active) setLoadingDocuments(false) })
+    return () => { active = false }
+  }, [selectedTitleId, documentRefresh])
+
+  function updateDraft<K extends keyof Draft>(key: K, value: Draft[K]) {
+    setDraft((current) => ({ ...current, [key]: value }))
+  }
+
+  function startNewDocument() {
+    setDraft({ ...emptyDraft, language_code: getCurrentLocale() })
+    setNotice('')
+    setError('')
+  }
+
+  function editDocument(document: AiDocument) {
+    setDraft({
+      id: document.id,
+      document_type: document.document_type,
+      document_title: document.document_title,
+      content: document.content,
+      language_code: document.language_code,
+      source_name: document.source_name,
+      source_url: document.source_url,
+      source_license: document.source_license,
+      source_attribution: document.source_attribution,
+      source_external_id: document.source_external_id,
+    })
+    setNotice('')
+    setError('')
+  }
+
+  async function findSources() {
+    if (!selectedTitle) return
+    setSearchingSources(true)
+    setNotice('')
+    setError('')
+    setSourceWarnings([])
+    try {
+      const query = sourceQuery.trim() || selectedTitle.title
+      // TVmaze is limited to series. Persian Cinema JSON is searched from
+      // the Persian pass; Wikidata and Wikipedia are checked in both languages.
+      const languageResults = await Promise.allSettled([
+        searchKnowledgeSources(query, 'en', { includeTvmaze: selectedTitle.kind === 'series' }),
+        searchKnowledgeSources(query, 'fa'),
+      ])
+      const hits = languageResults.flatMap((result) => result.status === 'fulfilled' ? result.value.hits : [])
+      const warnings = languageResults.flatMap((result) => result.status === 'fulfilled'
+        ? result.value.errors
+        : [result.reason instanceof Error ? result.reason.message : 'A public source failed.'])
+      const uniqueHits = [...new Map(hits.map((hit) => [hit.provider + ':' + hit.language + ':' + hit.id, hit])).values()]
+      setSourceHits(uniqueHits)
+      setSourceWarnings(warnings)
+      if (uniqueHits.length === 0) {
+        setNotice(warnings.length ? 'No source returned a result. Check the source warnings below.' : 'No matching records were found in the enabled sources. You can still add information manually.')
+      }
+    } catch (sourceError) {
+      setError(sourceError instanceof Error ? sourceError.message : 'Free knowledge sources could not be searched.')
+    } finally {
+      setSearchingSources(false)
+    }
+  }
+
+  async function useSource(hit: KnowledgeSourceHit) {
+    setError('')
+    setNotice('Importing and checking the source…')
+    try {
+      const imported = await importKnowledgeSource(hit)
+      setDraft((current) => ({
+        ...current,
+        document_type: hit.provider === 'wikidata' ? 'other' : hit.provider === 'tvmaze' || (hit.provider === 'persian-cinema-json' && hit.recordType === 'movie') ? 'plot' : hit.provider === 'persian-cinema-json' && hit.recordType === 'actor' ? 'cast' : 'overview',
+        document_title: hit.title,
+        content: imported.content,
+        language_code: hit.language,
+        source_name: imported.source_name,
+        source_url: imported.source_url,
+        source_license: imported.source_license,
+        source_attribution: imported.source_attribution,
+        source_external_id: imported.source_external_id,
+      }))
+      setNotice('Source content loaded as a draft. Review it before publishing.')
+    } catch (sourceError) {
+      setError(sourceError instanceof Error ? sourceError.message : 'The source could not be imported.')
+      setNotice('')
+    }
+  }
+
+  async function indexCatalogueMetadata() {
+    const client = supabase
+    if (!client || indexingMetadata) return
+
+    setIndexingMetadata(true)
+    setIndexProgress('Reading the existing catalogue…')
+    setError('')
+    setNotice('Preparing baseline knowledge from Glacier catalogue records.')
+    let completed = 0
+
+    try {
+      const catalogue = await fetchAllPages<BaselineTitle>((from, to) => client
+        .from('titles')
+        .select('id,title,kind,release_year,genre,short_description,full_description,actors,director')
+        .order('title', { ascending: true })
+        .range(from, to))
+
+      let translations: TranslationRow[] = []
+      try {
+        translations = await fetchAllPages<TranslationRow>((from, to) => client
+          .from('title_translations')
+          .select('title_id,display_title,short_description,full_description')
+          .eq('language_code', 'fa')
+          .order('title_id', { ascending: true })
+          .range(from, to))
+      } catch (translationError) {
+        console.info('Persian baseline documents are skipped because title translations are unavailable:', translationError)
+      }
+
+      const existing = await fetchAllPages<ExistingBaseline>((from, to) => client
+        .from('ai_title_documents')
+        .select('source_external_id,content,embedding_model')
+        .eq('source_name', 'Glacier catalogue')
+        .order('source_external_id', { ascending: true })
+        .range(from, to))
+      const existingBySourceId = new Map(
+        existing.flatMap((document) => document.source_external_id
+          ? [[document.source_external_id, { content: document.content, embedding_model: document.embedding_model }] as const]
+          : []),
+      )
+      const titleById = new Map(catalogue.map((title) => [title.id, title] as const))
+
+      const jobs: Array<{
+        title_id: string
+        document_title: string
+        content: string
+        language_code: 'en' | 'fa'
+        source_external_id: string
+      }> = catalogue.map((title) => {
+        const content = [
+          'Title: ' + title.title,
+          'Format: ' + title.kind,
+          title.release_year ? 'Release year: ' + title.release_year : '',
+          title.genre ? 'Genres: ' + title.genre : '',
+          title.short_description ? 'Short synopsis: ' + title.short_description : '',
+          title.full_description ? 'Detailed synopsis: ' + title.full_description : '',
+          title.actors ? 'Cast: ' + title.actors : '',
+          title.director ? 'Director: ' + title.director : '',
+        ].filter(Boolean).join('\n')
+        return {
+          title_id: title.id,
+          document_title: title.title + ' — catalogue profile',
+          content,
+          language_code: 'en' as const,
+          source_external_id: 'glacier-catalogue-en:' + title.id,
+        }
+      })
+
+      for (const translation of translations) {
+        const title = titleById.get(translation.title_id)
+        if (!title) continue
+        const content = [
+          translation.display_title ? 'عنوان: ' + translation.display_title : '',
+          'نام اصلی: ' + title.title,
+          translation.short_description ? 'خلاصه: ' + translation.short_description : '',
+          translation.full_description ? 'شرح داستان: ' + translation.full_description : '',
+        ].filter(Boolean).join('\n')
+        if (content.trim() === 'نام اصلی: ' + title.title) continue
+        jobs.push({
+          title_id: title.id,
+          document_title: (translation.display_title || title.title) + ' — مشخصات مجموعه',
+          content,
+          language_code: 'fa' as const,
+          source_external_id: 'glacier-catalogue-fa:' + title.id,
+        })
+      }
+
+      if (jobs.length === 0) {
+        setIndexProgress('')
+        setNotice('There are no catalogue records available to index.')
+        return
+      }
+
+      const pendingJobs = jobs.filter((job) => {
+        const previous = existingBySourceId.get(job.source_external_id)
+        return !previous
+          || previous.content !== job.content
+          || previous.embedding_model !== AI_EMBEDDING_MODEL
+      })
+      const skippedCount = jobs.length - pendingJobs.length
+      if (pendingJobs.length === 0) {
+        setIndexProgress('')
+        setNotice('The baseline index is already up to date. No embeddings needed to be regenerated.')
+        return
+      }
+
+      setIndexProgress('Indexed 0 of ' + pendingJobs.length + ' documents.')
+      for (const job of pendingJobs) {
+        const relatedTitle = titleById.get(job.title_id)
+        const embeddingText = [relatedTitle?.title, job.document_title, job.content].filter(Boolean).join('. ')
+        const embedding = await embedDocument(embeddingText)
+        const payload = {
+          title_id: job.title_id,
+          document_type: 'overview',
+          document_title: job.document_title,
+          content: job.content,
+          language_code: job.language_code,
+          source_name: 'Glacier catalogue',
+          source_url: null,
+          source_license: 'Original Glacier catalogue content',
+          source_attribution: 'Information from the existing public Glacier catalogue.',
+          source_external_id: job.source_external_id,
+          status: 'approved',
+          embedding,
+          embedding_model: AI_EMBEDDING_MODEL,
+          updated_at: new Date().toISOString(),
+        }
+        const { error: saveError } = await client.from('ai_title_documents').upsert(payload, {
+          onConflict: 'title_id,document_type,language_code,source_external_id',
+        })
+        if (saveError) throw saveError
+        completed += 1
+        if (completed % 5 === 0 || completed === jobs.length) {
+          setIndexProgress('Indexed ' + completed + ' of ' + jobs.length + ' documents.')
+          setNotice('Building baseline AI knowledge. Keep this page open while the browser model indexes the catalogue.')
+        }
+      }
+
+      setIndexProgress('')
+      setNotice('Baseline indexing completed: ' + completed + ' new or updated document(s); ' + skippedCount + ' unchanged document(s) skipped. Approved for AI search and recommendations.')
+      if (selectedTitleId) {
+        const { data, error: reloadError } = await client.from('ai_title_documents')
+          .select('id,title_id,document_type,document_title,content,language_code,source_name,source_url,source_license,source_attribution,source_external_id,status,embedding_model,created_at')
+          .eq('title_id', selectedTitleId)
+          .order('created_at', { ascending: false })
+        if (!reloadError) setDocuments((data ?? []) as AiDocument[])
+      }
+    } catch (indexError) {
+      setError(indexError instanceof Error ? indexError.message : 'The catalogue could not be indexed.')
+      setNotice(completed > 0
+        ? 'Indexing stopped after ' + completed + ' document(s). You can safely run it again; completed entries are updated rather than duplicated.'
+        : '')
+    } finally {
+      setIndexingMetadata(false)
+    }
+  }
+
+  async function saveDocument(status: AiDocumentStatus) {
+    const client = supabase
+    if (!client || !selectedTitle) return
+    if (!draft.content.trim()) {
+      setError('Add some content before saving.')
+      return
+    }
+
+    setSaving(true)
+    setError('')
+    setNotice('Generating a local embedding and saving…')
+    try {
+      const embeddingText = [selectedTitle.title, draft.document_title, draft.content].filter(Boolean).join('. ')
+      const embedding = await embedDocument(embeddingText)
+      const payload = {
+        ...(draft.id ? { id: draft.id } : {}),
+        title_id: selectedTitle.id,
+        document_type: draft.document_type,
+        document_title: draft.document_title.trim(),
+        content: draft.content.trim(),
+        language_code: draft.language_code,
+        source_name: draft.source_name.trim() || 'Manual entry',
+        source_url: draft.source_url?.trim() || null,
+        source_license: draft.source_license.trim() || 'Unspecified',
+        source_attribution: draft.source_attribution.trim(),
+        source_external_id: draft.source_external_id,
+        status,
+        embedding,
+        embedding_model: AI_EMBEDDING_MODEL,
+        updated_at: new Date().toISOString(),
+      }
+
+      const saveRequest = draft.id
+        ? client.from('ai_title_documents').upsert(payload)
+        : client.from('ai_title_documents').upsert(payload, {
+            onConflict: 'title_id,document_type,language_code,source_external_id',
+          })
+      const { error: saveError } = await saveRequest
+      if (saveError) throw saveError
+      setDraft({ ...emptyDraft, language_code: getCurrentLocale() })
+      setSourceHits([])
+      setNotice(status === 'approved' ? 'Document saved and approved for public search.' : 'Document saved as a draft.')
+      const { data, error: reloadError } = await client.from('ai_title_documents')
+        .select('id,title_id,document_type,document_title,content,language_code,source_name,source_url,source_license,source_attribution,source_external_id,status,embedding_model,created_at')
+        .eq('title_id', selectedTitle.id)
+        .order('created_at', { ascending: false })
+      if (reloadError) setError(reloadError.message)
+      else setDocuments((data ?? []) as AiDocument[])
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'The document could not be saved.')
+      setNotice('')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function deleteDocument(documentId: string) {
+    const client = supabase
+    if (!client || !window.confirm('Delete this AI knowledge document?')) return
+    const { error: deleteError } = await client.from('ai_title_documents').delete().eq('id', documentId)
+    if (deleteError) setError(deleteError.message)
+    else {
+      setDocuments((current) => current.filter((item) => item.id !== documentId))
+      if (draft.id === documentId) startNewDocument()
+      setNotice('Knowledge document deleted.')
+    }
+  }
+
+  if (loadingTitles) return <section className="admin-panel mt-7"><p className="text-sm text-[var(--muted)]">Loading catalogue titles…</p></section>
+
+  return (
+    <section className="mt-7 space-y-6">
+      <div className="admin-panel">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-serif text-2xl text-[var(--text)]">AI Library</h2>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted)]">Build searchable knowledge for plot, scenes, characters, themes, and settings. Imported material is saved as a draft until you approve it.</p>
+          </div>
+          <span className="rounded-full border border-[var(--line)] px-3 py-1 text-xs text-[var(--muted)]">384-dimensional · {AI_EMBEDDING_MODEL}</span>
+        </div>
+        {error && <p role="alert" className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">{error}</p>}
+        {notice && <p role="status" className="mt-4 rounded-lg border border-[var(--line)] bg-[var(--page)] p-3 text-xs leading-5 text-[var(--muted)]">{notice}</p>}
+        <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-4">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-semibold text-[var(--text)]">Build baseline catalogue index</h3>
+            <p className="mt-1 text-xs leading-5 text-[var(--muted)]">Generate approved English and available Persian embeddings from existing descriptions, genres, cast, and directors. This makes search and personal recommendations useful before external scene enrichment.</p>
+            {indexProgress && <p className="mt-2 text-xs font-medium text-[var(--accent)]">{indexProgress}</p>}
+          </div>
+          <button type="button" disabled={indexingMetadata || saving || !titles.length} onClick={() => void indexCatalogueMetadata()} className="admin-primary shrink-0">{indexingMetadata ? 'Indexing catalogue…' : 'Build baseline index'}</button>
+        </div>
+        {titles.length === 0
+          ? <p className="mt-5 text-sm text-[var(--muted)]">No catalogue titles are available yet.</p>
+          : <>
+            <div className="mt-5 grid gap-3 md:grid-cols-[1fr_1.5fr]">
+              <label className="admin-label">Find a catalogue title
+                <input value={searchText} onChange={(event) => setSearchText(event.target.value)} className="admin-field mt-2" placeholder="Search title, category or year" />
+              </label>
+              <label className="admin-label">Selected title
+                <select value={selectedTitleId} onChange={(event) => { setSelectedTitleId(event.target.value); setSourceQuery(titles.find((title) => title.id === event.target.value)?.title ?? ''); setSourceHits([]); setSourceWarnings([]); startNewDocument() }} className="admin-field mt-2">
+                  {filteredTitles.map((title) => <option key={title.id} value={title.id}>{title.title} · {title.kind} · {title.release_year ?? '—'}</option>)}
+                </select>
+              </label>
+            </div>
+            <AiDataImportPanel
+              titles={titles}
+              onImported={() => setDocumentRefresh((current) => current + 1)}
+            />
+            <div className="mt-5 grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
+              <label className="admin-label">Search public knowledge sources
+                <input value={sourceQuery} onChange={(event) => setSourceQuery(event.target.value)} className="admin-field mt-2" placeholder={selectedTitle?.title ?? 'Enter a movie or series title'} />
+              </label>
+              <button type="button" disabled={!selectedTitle || searchingSources} onClick={() => void findSources()} className="admin-secondary">{searchingSources ? 'Searching English and Persian sources…' : 'Find free source material'}</button>
+              <button type="button" onClick={startNewDocument} className="admin-secondary">New knowledge document</button>
+              <span className="text-xs text-[var(--muted)]">{documents.length} saved document(s) · {documents.filter((document) => document.status === 'approved').length} approved</span>
+            </div>
+            {sourceWarnings.length > 0 && <p role="status" className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">Some sources could not be searched: {sourceWarnings.join(' · ')}</p>}
+            {sourceHits.length > 0 && <div className="mt-5 space-y-2">
+              <h3 className="text-sm font-semibold text-[var(--text)]">Public source matches</h3>
+              {sourceHits.map((hit) => <div key={hit.provider + ':' + hit.id} className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-3 sm:flex-row sm:items-center">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-[var(--text)]">{hit.title} <span className="text-[10px] uppercase text-[var(--accent)]">{hit.provider}</span></p>
+                  {hit.description && <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{hit.description}</p>}
+                  <p className="mt-1 text-[10px] uppercase tracking-wide text-[var(--muted)]">{hit.language.toUpperCase()} language</p>
+                  <a href={hit.url} target="_blank" rel="noreferrer" className="mt-1 inline-block break-all text-[10px] text-[var(--accent)] underline">{hit.url}</a>
+                </div>
+                <button type="button" onClick={() => void useSource(hit)} className="admin-secondary shrink-0">Load as draft</button>
+              </div>)}
+            </div>}
+            <div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,.85fr)]">
+              <div className="space-y-3">
+                <h3 className="font-serif text-xl text-[var(--text)]">Knowledge documents</h3>
+                {loadingDocuments
+                  ? <p className="text-sm text-[var(--muted)]">Loading saved documents…</p>
+                  : documents.length === 0
+                    ? <p className="rounded-xl border border-dashed border-[var(--line)] p-5 text-sm text-[var(--muted)]">No AI documents for this title yet.</p>
+                    : documents.map((document) => <article key={document.id} className="rounded-xl border border-[var(--line)] p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-medium text-[var(--text)]">{document.document_title || document.document_type}</p>
+                          <p className="mt-1 text-xs text-[var(--muted)]">{document.document_type} · {document.language_code.toUpperCase()} · {document.source_name}</p>
+                          <p className="mt-2 line-clamp-3 text-xs leading-5 text-[var(--muted)]">{document.content}</p>
+                          <span className={document.status === 'approved' ? 'mt-3 inline-flex rounded-full border border-emerald-500/30 px-2.5 py-1 text-[10px] text-emerald-500' : 'mt-3 inline-flex rounded-full border border-amber-500/30 px-2.5 py-1 text-[10px] text-amber-500'}>{document.status}</span>
+                        </div>
+                        <div className="flex shrink-0 flex-col gap-2">
+                          <button type="button" onClick={() => editDocument(document)} className="admin-secondary">Edit</button>
+                          <button type="button" onClick={() => void deleteDocument(document.id)} className="admin-secondary">Delete</button>
+                        </div>
+                      </div>
+                    </article>)}
+              </div>
+
+              <div className="admin-panel h-fit space-y-4">
+                <div><h3 className="font-serif text-xl text-[var(--text)]">{draft.id ? 'Edit knowledge' : 'Add knowledge'}</h3><p className="mt-1 text-xs leading-5 text-[var(--muted)]">Each saved document receives a browser-generated embedding. Use the same model for all indexed material.</p></div>
+                <label className="admin-label">Document type
+                  <select value={draft.document_type} onChange={(event) => updateDraft('document_type', event.target.value as AiDocumentType)} className="admin-field">
+                    <option value="overview">Overview</option><option value="plot">Plot detail</option><option value="scene">Scene description</option><option value="character">Character</option><option value="theme">Theme</option><option value="setting">Setting</option><option value="cast">Cast detail</option><option value="other">Other facts</option>
+                  </select>
+                </label>
+                <label className="admin-label">Language
+                  <select value={draft.language_code} onChange={(event) => updateDraft('language_code', event.target.value as 'en' | 'fa')} className="admin-field"><option value="en">English</option><option value="fa">Persian</option></select>
+                </label>
+                <label className="admin-label">Document heading<input value={draft.document_title} onChange={(event) => updateDraft('document_title', event.target.value)} className="admin-field" placeholder="e.g. The first contact scene" /></label>
+                <label className="admin-label">Content<textarea rows={8} value={draft.content} onChange={(event) => updateDraft('content', event.target.value)} className="admin-field" placeholder="Describe the plot, scene, character, or other useful detail…" /></label>
+                <label className="admin-label">Source name<input value={draft.source_name} onChange={(event) => updateDraft('source_name', event.target.value)} className="admin-field" /></label>
+                <label className="admin-label">Source URL<input type="url" value={draft.source_url ?? ''} onChange={(event) => updateDraft('source_url', event.target.value || null)} className="admin-field" placeholder="https://…" /></label>
+                <label className="admin-label">Source licence<input value={draft.source_license} onChange={(event) => updateDraft('source_license', event.target.value)} className="admin-field" placeholder="CC0, CC BY-SA 4.0, Original…" /></label>
+                <label className="admin-label">Attribution<textarea rows={2} value={draft.source_attribution} onChange={(event) => updateDraft('source_attribution', event.target.value)} className="admin-field" placeholder="Attribution shown with public search results" /></label>
+                <p className="text-[11px] leading-5 text-[var(--muted)]">Wikidata structured data is CC0. Wikipedia and TVmaze content has attribution and share-alike requirements. External datasets and scraped page metadata must retain their source URL and be checked for reuse rights before approval.</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={saving || !draft.content.trim()} onClick={() => void saveDocument('draft')} className="admin-secondary">{saving ? 'Saving…' : 'Save as draft'}</button>
+                  <button type="button" disabled={saving || !draft.content.trim()} onClick={() => void saveDocument('approved')} className="admin-primary">{saving ? 'Indexing…' : 'Approve & index'}</button>
+                </div>
+              </div>
+            </div>
+          </>}
+      </div>
+    </section>
+  )
+}
