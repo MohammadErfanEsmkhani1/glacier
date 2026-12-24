@@ -143,6 +143,77 @@ async function parseExcel(file: File): Promise<Record<string, unknown>[]> {
   return xlsx.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '', raw: false })
 }
 
+
+function parseCmuNames(value: string): string {
+  return [...value.matchAll(/:([^,}]+)/g)]
+    .map((match) => match[1].replace(/^["']|["']$/g, '').trim())
+    .filter(Boolean)
+    .join(', ')
+}
+
+export async function parseCmuCorpusFiles(files: File[]): Promise<Record<string, unknown>[]> {
+  const findFile = (part: string) => files.find((file) => file.name.toLowerCase().includes(part))
+  const metadataFile = findFile('movie.metadata')
+  const plotsFile = findFile('plot_summaries')
+  const charactersFile = findFile('character.metadata')
+  if (!metadataFile || !plotsFile) {
+    throw new Error('Select both movie.metadata.tsv and plot_summaries.txt from the extracted CMU archive. character.metadata.tsv is optional.')
+  }
+
+  const [metadataText, plotsText, charactersText] = await Promise.all([
+    metadataFile.text(),
+    plotsFile.text(),
+    charactersFile?.text() ?? Promise.resolve(''),
+  ])
+  const plotByMovie = new Map<string, string>()
+  for (const line of plotsText.split(/\r?\n/)) {
+    if (!line) continue
+    const firstTab = line.indexOf('\t')
+    const secondTab = firstTab < 0 ? -1 : line.indexOf('\t', firstTab + 1)
+    if (firstTab < 0 || secondTab < 0) continue
+    const movieId = line.slice(0, firstTab).trim()
+    const plot = line.slice(secondTab + 1).trim()
+    if (movieId && plot) plotByMovie.set(movieId, plot)
+  }
+
+  const castByMovie = new Map<string, Set<string>>()
+  for (const line of charactersText.split(/\r?\n/)) {
+    if (!line) continue
+    const columns = line.split('\t')
+    const movieId = columns[0]?.trim()
+    const character = columns[2]?.trim()
+    const actor = columns[7]?.trim()
+    if (!movieId || (!character && !actor)) continue
+    const credit = actor && character ? actor + ' as ' + character : actor || character
+    const credits = castByMovie.get(movieId) ?? new Set<string>()
+    credits.add(credit)
+    castByMovie.set(movieId, credits)
+  }
+
+  const records: Record<string, unknown>[] = []
+  for (const line of metadataText.split(/\r?\n/)) {
+    if (!line) continue
+    const columns = line.split('\t')
+    const movieId = columns[0]?.trim()
+    const title = columns[2]?.trim()
+    const plot = movieId ? plotByMovie.get(movieId) : ''
+    if (!movieId || !title || !plot) continue
+    records.push({
+      title,
+      year: columns[3] ?? '',
+      kind: 'movie',
+      runtime: columns[5] ?? '',
+      genre: parseCmuNames(columns[8] ?? ''),
+      cast: [...(castByMovie.get(movieId) ?? [])].join('; '),
+      plot,
+      source_url: 'https://en.wikipedia.org/?curid=' + movieId,
+      external_id: 'cmu-wikipedia-' + movieId,
+    })
+  }
+  if (records.length === 0) throw new Error('No matching movie metadata and plot summaries were found in the selected CMU files.')
+  return records.slice(0, 50000)
+}
+
 export async function parseKnowledgeFile(file: File): Promise<Record<string, unknown>[]> {
   if (file.size > 150 * 1024 * 1024) throw new Error('Please use a file smaller than 150 MB.')
   const extension = file.name.split('.').pop()?.toLowerCase()
