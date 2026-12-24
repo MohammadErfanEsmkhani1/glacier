@@ -6,6 +6,7 @@ import {
   normalizeImportTitle,
   parseKnowledgeFile,
   recordsFromRows,
+  parseCmuCorpusFiles,
   type ImportedSourceRecord,
 } from '../lib/aiDataImport'
 
@@ -134,6 +135,27 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
       setReading(false)
     }
   }
+
+
+  async function handleCmuFiles(files: File[]) {
+    if (files.length === 0) return
+    setReading(true)
+    setError('')
+    setStatus('Joining CMU movie metadata, plot summaries, and optional character credits…')
+    setSourceName('CMU Movie Summary Corpus')
+    setSourceLicense('Creative Commons Attribution-ShareAlike; preserve attribution and share-alike terms.')
+    try {
+      const rows = await parseCmuCorpusFiles(files)
+      await prepareRows(rows, '', 'CMU Movie Summary Corpus')
+      setStatus('Joined ' + rows.length + ' CMU movie records. Only exact matches to Glacier titles will be eligible for draft import.')
+    } catch (fileError) {
+      setError(fileError instanceof Error ? fileError.message : 'The selected CMU files could not be joined.')
+      setStatus('')
+    } finally {
+      setReading(false)
+    }
+  }
+
 
   async function fetchUrl(urlOverride?: string, labelOverride?: string, licenseOverride?: string) {
     const client = supabase
@@ -264,12 +286,16 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-[var(--line)] p-4">
           <h4 className="text-sm font-semibold text-[var(--text)]">Upload a dataset</h4>
-          <p className="mt-1 text-xs leading-5 text-[var(--muted)]">CSV, TSV, JSON, XLSX and XLS are supported. The first worksheet is used for Excel files. The Wikipedia movie-plots dataset includes long plots and shorter summaries; this source is English-only.</p>
+          <p className="mt-1 text-xs leading-5 text-[var(--muted)]">CSV, TSV, JSON, XLSX and XLS are supported. The first worksheet is used for Excel files. The Wikipedia movie-plots dataset includes long plots and shorter summaries; the CMU corpus can be joined from its extracted metadata, plot, and optional character files.</p>
           <label className="admin-secondary mt-3 inline-flex cursor-pointer items-center justify-center">
             {reading ? 'Reading source…' : 'Choose CSV / Excel / JSON'}
             <input type="file" accept=".csv,.tsv,.txt,.json,.xlsx,.xls" disabled={reading || importing} onChange={(event) => void handleFile(event.target.files?.[0])} className="sr-only" />
           </label>
           <div className="mt-3 flex flex-wrap gap-2">
+            <label className="admin-secondary inline-flex cursor-pointer items-center justify-center">
+              Select extracted CMU files
+              <input type="file" accept=".tsv,.txt" multiple disabled={reading || importing} onChange={(event) => void handleCmuFiles(Array.from(event.target.files ?? []))} className="sr-only" />
+            </label>
             <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent(importTemplate)} download="glacier-ai-import-template.csv" className="text-xs text-[var(--accent)] underline">Download CSV template</a>
             <button type="button" className="text-xs text-[var(--accent)] underline" onClick={() => { setSourceName('IMVBox Persian movie dataset'); setSourceLicense('Dataset repository is MIT-licensed; underlying IMVBox content reuse rights are not verified.') }}>Prepare for IMVBox dataset</button>
             <button type="button" className="text-xs text-[var(--accent)] underline" onClick={() => { setSourceName('Wikipedia Movie Plots with AI Plot Summaries'); setSourceLicense('CC BY-SA 4.0 — preserve attribution and share-alike terms; verify source record provenance.') }}>Prepare for Wikipedia plots dataset</button>
@@ -351,7 +377,7 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
         </div>
       )}
 
-      <p className="mt-4 text-[10px] leading-5 text-[var(--muted)]">Imports are draft-only and do not change the movie catalogue. A missing copyright notice does not itself establish permission to republish text. Keep the original URL, verify reuse terms, and write an original synopsis when the source text cannot be reused. File imports are capped at 50,000 records and 150 MB; URL imports are capped at 2 MB. Large files may require a desktop browser with sufficient memory. Excel reading loads the official SheetJS 0.20.3 browser module from its CDN.</p>
+      <p className="mt-4 text-[10px] leading-5 text-[var(--muted)]">Imports are draft-only and do not change the movie catalogue. A missing copyright notice does not itself establish permission to republish text. Keep the original URL, verify reuse terms, and write an original synopsis when the source text cannot be reused. File imports are capped at 50,000 records and 150 MB; URL imports are capped at 2 MB. Large files may require a desktop browser with sufficient memory. For CMU, extract the archive first and select movie.metadata.tsv, plot_summaries.txt, and optionally character.metadata.tsv together. Excel reading loads the official SheetJS 0.20.3 browser module from its CDN.</p>
     </section>
   )
 }
