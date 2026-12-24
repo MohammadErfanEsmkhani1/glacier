@@ -13,13 +13,17 @@ Subtitle tracks are independent from the existing Experience feature. A track be
 
 ## Apply the migration
 
-Run both migrations manually in the Supabase SQL Editor, in this order, after the AI Discovery migration has been applied:\n\n1. **supabase/migrations/202612240001_ai_subtitle_tracks.sql**\n2. **supabase/migrations/202612240002_ai_subtitle_workflow_sync.sql**
+Run both migrations manually in the Supabase SQL Editor, in this order, after the AI Discovery migration has been applied:
+
+1. **supabase/migrations/202612240001_ai_subtitle_tracks.sql**
+2. **supabase/migrations/202612240002_ai_subtitle_workflow_sync.sql**
 
 It creates:
 - public.ai_subtitle_tracks for track metadata and independent AI/download permissions.
 - A private Storage bucket named glacier-subtitles.
 - Admin-only upload/update/delete policies.
-- A public read/signing policy limited to tracks that are both approved and explicitly allowed for download.\n- A synchronization trigger that approves or hides all AI chunks when the parent track's approval or AI permission changes, plus a one-time backfill for existing tracks.
+- A public read/signing policy limited to tracks that are both approved and explicitly allowed for download.
+- A synchronization trigger that approves or hides all AI chunks when the parent track's approval or AI permission changes, plus a one-time backfill for existing tracks.
 
 The migration does not copy, modify, or delete existing title data or Experience tables. It creates a new AI-specific table and bucket. Review the SQL before applying it to a shared Supabase project.
 
