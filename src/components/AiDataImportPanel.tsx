@@ -307,6 +307,7 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
             <button type="button" className="text-xs text-[var(--accent)] underline" onClick={() => { setSourceName('IMVBox Persian movie dataset'); setSourceLicense('Dataset repository is MIT-licensed; underlying IMVBox content reuse rights are not verified.') }}>Prepare for IMVBox dataset</button>
             <button type="button" className="text-xs text-[var(--accent)] underline" onClick={() => { setSourceName('Wikipedia Movie Plots with AI Plot Summaries'); setSourceLicense('CC BY-SA 4.0 — preserve attribution and share-alike terms; verify source record provenance.') }}>Prepare for Wikipedia plots dataset</button>
             <a href="https://huggingface.co/datasets/vishnupriyavr/wiki-movie-plots-with-summaries/resolve/main/wiki_movie_plots_deduped_with_summaries.csv" target="_blank" rel="noreferrer" className="text-xs text-[var(--accent)] underline">Download Wikipedia plots CSV (94.6 MB)</a>
+            <a href="https://www.cs.cmu.edu/~ark/personas/data/MovieSummaries.tar.gz" target="_blank" rel="noreferrer" className="text-xs text-[var(--accent)] underline">Download CMU corpus archive (46 MB)</a>
             <a href="https://github.com/mohammad26845/persian_movie_dataset" target="_blank" rel="noreferrer" className="text-xs text-[var(--accent)] underline">Dataset repository</a>
           </div>
         </div>
