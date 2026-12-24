@@ -1,4 +1,4 @@
-const fa: Record<string, string> = {
+const fa: Record<string, string> = {\n  'Subtitle files': 'فایل‌های زیرنویس',\n  'Available subtitles': 'زیرنویس‌های موجود',\n  'Download subtitle tracks for this title.': 'زیرنویس‌های این عنوان را دریافت کنید.',
   "Find a story worth staying for.": "داستانی پیدا کنید که ارزش ماندن داشته باشد.",
   "Discover remarkable movies and series, find your next favourite, and keep the stories you love close.": "فیلم‌ها و سریال‌های تماشایی را کشف کنید، انتخاب بعدی‌تان را پیدا کنید و داستان‌های محبوبتان را نزدیک خود نگه دارید.",
   "Explore categories": "کاوش دسته‌بندی‌ها",
