@@ -57,7 +57,7 @@ export async function searchAiTitles(query: string): Promise<{
   // additional, lower-weight retrieval signal, not a rewrite of the query.
   if (embedding && persianExpansion) {
     try {
-      synonymEmbedding = await embedQuery(persianExpansion.synonymQueryText)
+      synonymEmbedding = await embedQuery(persianExpansion.synonymEmbeddingText)
     } catch (error) {
       console.info('Persian synonym embedding unavailable; keeping lexical expansion only:', error)
     }
