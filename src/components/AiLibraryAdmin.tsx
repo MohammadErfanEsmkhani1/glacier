@@ -95,19 +95,20 @@ export default function AiLibraryAdmin() {
     }
 
     let active = true
-    void Promise.resolve(
-      client.from('titles').select('id,title,kind,release_year').order('title', { ascending: true }),
-    ).then(({ data, error: queryError }) => {
+    void fetchAllPages<TitleOption>((from, to) => client
+      .from('titles')
+      .select('id,title,kind,release_year')
+      .order('title', { ascending: true })
+      .range(from, to))
+      .then((rows) => {
         if (!active) return
-        if (queryError) setError(queryError.message)
-        else {
-          const rows = (data ?? []) as TitleOption[]
-          setTitles(rows)
-          if (rows[0]) {
-            setSelectedTitleId(rows[0].id)
-            setSourceQuery(rows[0].title)
-          }
+        setTitles(rows)
+        if (rows[0]) {
+          setSelectedTitleId(rows[0].id)
+          setSourceQuery(rows[0].title)
         }
+      }).catch((queryError: unknown) => {
+        if (active) setError(queryError instanceof Error ? queryError.message : 'The catalogue titles could not be loaded.')
       }).finally(() => { if (active) setLoadingTitles(false) })
     return () => { active = false }
   }, [])
