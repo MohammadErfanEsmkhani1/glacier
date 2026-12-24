@@ -72,8 +72,8 @@ function parseAss(source: string): SubtitleCue[] {
     }
     values.push(remainder)
     const row = Object.fromEntries(fields.map((field, index) => [field.toLowerCase(), values[index] ?? '']))
-    const startMs = timestampMs((row.start ?? '').replace(/\.(\d{2})$/, '.$100'))
-    const endMs = timestampMs((row.end ?? '').replace(/\.(\d{2})$/, '.$100'))
+    const startMs = timestampMs(row.start ?? '')
+    const endMs = timestampMs(row.end ?? '')
     const text = cleanCueText(row.text ?? '')
     if (startMs === null || endMs === null || endMs <= startMs || !text) continue
     cues.push({ startMs, endMs, text })
