@@ -1,2 +1,5 @@
 [functions.email-verification-handoff]
 verify_jwt = false
+
+[functions.ai-source-search]
+verify_jwt = true
