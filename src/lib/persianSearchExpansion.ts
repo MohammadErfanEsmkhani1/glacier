@@ -16,6 +16,7 @@ const PERSIAN_EQUIVALENCE_GROUPS: readonly (readonly string[])[] = [
 
 export type PersianSearchExpansion = {
   synonymQueryText: string
+  synonymEmbeddingText: string
   matchedGroups: string[][]
 }
 
@@ -60,7 +61,8 @@ export function expandPersianSearchQuery(query: string): PersianSearchExpansion 
   // A matched group always contributes at least one synonym. Keep the text
   // separate so SQL can score it below the original query.
   const synonymQueryText = synonyms.join(' OR ')
+  const synonymEmbeddingText = synonyms.join('، ')
   return synonymQueryText
-    ? { synonymQueryText, matchedGroups }
+    ? { synonymQueryText, synonymEmbeddingText, matchedGroups }
     : null
 }
