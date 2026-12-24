@@ -8,6 +8,8 @@ test('expands Persian شعبده‌بازی to close subtitle wording without re
   assert.ok(expansion)
   assert.match(expansion.synonymQueryText, /تردستی/)
   assert.match(expansion.synonymQueryText, /چشم بندی/)
+  assert.match(expansion.synonymEmbeddingText, /چشم بندی/)
+  assert.equal(expansion.synonymEmbeddingText.includes('OR'), false)
   assert.equal(expansion.synonymQueryText.includes('شعبده بازی'), false)
 })
 
