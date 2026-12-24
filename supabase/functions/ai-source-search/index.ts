@@ -36,7 +36,10 @@ async function requireGlacierAdmin(authorization: string) {
 
 function requireTmdbConfiguration() {
   if (Deno.env.get("TMDB_USAGE_LICENSE_CONFIRMED") !== "true") {
-    throw new Error("TMDB is disabled until its usage licence is confirmed. Enable it only for non-commercial use or after obtaining a commercial licence, and after adding the required TMDB attribution to Glacier.");
+    throw new Error("TMDB is disabled until its usage licence is confirmed. Enable it only for non-commercial use or after obtaining a commercial licence.");
+  }
+  if (Deno.env.get("TMDB_ATTRIBUTION_CONFIRMED") !== "true") {
+    throw new Error("TMDB is disabled until its approved logo and required notice are present in Glacier's About or Credits section.");
   }
   const token = Deno.env.get("TMDB_API_READ_ACCESS_TOKEN");
   if (!token) throw new Error("TMDB is not configured yet. Add TMDB_API_READ_ACCESS_TOKEN to Supabase Edge Function secrets.");
