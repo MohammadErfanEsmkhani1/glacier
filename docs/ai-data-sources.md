@@ -71,6 +71,15 @@ The URL collector is intentionally restricted to these domains: IMVBox, Filimo, 
 Excel files are read with the pinned SheetJS Community Edition 0.20.3 ESM module from the official SheetJS CDN. See https://docs.sheetjs.com/docs/getting-started/installation/standalone/.
 
 
+
+### CMU Movie Summary Corpus
+
+- Official source: https://www.cs.cmu.edu/~ark/personas/
+- Download the 46 MB `MovieSummaries.tar.gz` archive and extract it. It contains movie metadata, plot summaries, and character/actor alignments. The optional character metadata file adds character names and actor credits.
+- In Admin → AI Library → Data Import, choose **Select extracted CMU files** and select `movie.metadata.tsv`, `plot_summaries.txt`, and optionally `character.metadata.tsv` in the same file selection. The importer joins the files by the Wikipedia movie ID and creates records containing plot, year, genre, runtime, cast/character credits, and the Wikipedia source URL.
+- Only exact title matches in the current Glacier catalogue are eligible for import. Imported documents remain drafts.
+- Licence: Creative Commons Attribution-ShareAlike. Preserve attribution and comply with the applicable share-alike terms. Cite the CMU corpus paper when using the data in academic work.
+
 ### Wikipedia movie plot dataset (external bulk enrichment)
 
 - Dataset: https://huggingface.co/datasets/vishnupriyavr/wiki-movie-plots-with-summaries
