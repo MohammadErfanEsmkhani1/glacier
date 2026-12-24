@@ -89,6 +89,14 @@ Excel files are read with the pinned SheetJS Community Edition 0.20.3 ESM module
 - Use the Admin panel's “Prepare for Wikipedia plots dataset” preset, download the CSV, and upload it. The importer recognizes the dataset's `Title`, `Release Year`, `Plot`, `PlotSummary`, `Director`, `Cast`, `Genre`, and `Wiki Page` columns. It imports only exact title matches in the existing Glacier catalogue; ambiguous and unmatched records remain excluded.
 - This dataset is English-only. Glacier's existing Persian catalogue profiles/translations remain separate; this import does not claim to create Persian translations of the plot text.
 
+
+### Persian CSV and Filimo data compatibility
+
+- The generic importer accepts UTF-8 CSV/TSV, JSON, XLSX, and XLS files up to 150 MB, with up to 50,000 rows per import. It recognizes common Persian field headers such as عنوان/نام فیلم, خلاصه داستان, سال تولید, ژانر, کارگردان, بازیگران, مدت زمان, امتیاز, and لینک, as well as common English aliases.
+- The Filimo ASR dataset's `movie_ids.csv` is a headerless ID/title listing, not a plot dataset. The main Filimo Persian ASR corpus is approximately 36.7 GB of subtitle-derived utterances and is far beyond the current browser uploader's size limit; it needs a separate server-side preprocessing pipeline that groups utterances by video/episode and retains timestamps. Do not upload the raw corpus through the current Admin file picker.
+- A normal Filimo/Namava catalogue export with headers and synopsis fields can be imported using the standard workflow. Title-only files may help with catalogue matching but do not add story knowledge.
+- The Filimo ASR dataset card describes raw, unvalidated transcriptions. Check the dataset's stated licence and underlying subtitle/content rights before reuse or publication.
+
 ## Reuse and review rules
 
 1. A university/non-commercial purpose does not by itself cancel third-party copyright or website terms. The absence of a visible copyright notice does not mean that content is public domain or freely reusable.
