@@ -478,7 +478,6 @@ export default function AiLibraryAdmin() {
             </div>
             <AiDataImportPanel
               titles={titles}
-              selectedTitle={selectedTitle}
               onImported={() => setDocumentRefresh((current) => current + 1)}
             />
             <div className="mt-5 grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
