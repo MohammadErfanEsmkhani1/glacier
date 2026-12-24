@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { fetchAllPages } from '../lib/paginatedQuery'
 import { AI_EMBEDDING_MODEL, embedDocument } from '../lib/aiEmbeddings'
 import {
   buildKnowledgeDrafts,
@@ -93,12 +94,18 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
   async function loadTitleAliases() {
     const client = supabase
     if (!client) return new Map<string, string[]>()
-    const { data, error: queryError } = await client.from('title_translations')
-      .select('title_id,display_title')
-      .eq('language_code', 'fa')
-    if (queryError) return new Map<string, string[]>()
+    let rows: Array<{ title_id: string; display_title: string }> = []
+    try {
+      rows = await fetchAllPages<{ title_id: string; display_title: string }>((from, to) => client.from('title_translations')
+        .select('title_id,display_title')
+        .eq('language_code', 'fa')
+        .order('title_id', { ascending: true })
+        .range(from, to))
+    } catch {
+      return new Map<string, string[]>()
+    }
     const output = new Map<string, string[]>()
-    for (const row of data ?? []) {
+    for (const row of rows) {
       const titleId = String(row.title_id ?? '')
       const displayTitle = String(row.display_title ?? '')
       if (!titleId || !displayTitle) continue
