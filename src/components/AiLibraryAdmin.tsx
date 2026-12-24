@@ -482,6 +482,7 @@ export default function AiLibraryAdmin() {
               titles={titles}
               onImported={() => setDocumentRefresh((current) => current + 1)}
             />
+            <AiSubtitleAdmin titles={titles} />
             <div className="mt-5 grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
               <label className="admin-label">Search public knowledge sources
                 <input value={sourceQuery} onChange={(event) => setSourceQuery(event.target.value)} className="admin-field mt-2" placeholder={selectedTitle?.title ?? 'Enter a movie or series title'} />
