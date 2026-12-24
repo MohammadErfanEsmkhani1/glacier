@@ -182,7 +182,7 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
   async function importMatchedDrafts() {
     const client = supabase
     if (!client || importing) return
-    const batch = queue.filter((item) => item.titleId && !importedKeys.has(item.key)).slice(0, 40)
+    const batch = queue.filter((item) => item.titleId && !importedKeys.has(item.key)).slice(0, 100)
     if (batch.length === 0) {
       setError('There are no exact title matches waiting to be imported.')
       return
@@ -264,7 +264,7 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-[var(--line)] p-4">
           <h4 className="text-sm font-semibold text-[var(--text)]">Upload a dataset</h4>
-          <p className="mt-1 text-xs leading-5 text-[var(--muted)]">CSV, TSV, JSON, XLSX and XLS are supported. The first worksheet is used for Excel files. The IMVBox dataset has English and Persian titles and storylines.</p>
+          <p className="mt-1 text-xs leading-5 text-[var(--muted)]">CSV, TSV, JSON, XLSX and XLS are supported. The first worksheet is used for Excel files. The Wikipedia movie-plots dataset includes long plots and shorter summaries; this source is English-only.</p>
           <label className="admin-secondary mt-3 inline-flex cursor-pointer items-center justify-center">
             {reading ? 'Reading source…' : 'Choose CSV / Excel / JSON'}
             <input type="file" accept=".csv,.tsv,.txt,.json,.xlsx,.xls" disabled={reading || importing} onChange={(event) => void handleFile(event.target.files?.[0])} className="sr-only" />
@@ -272,6 +272,8 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
           <div className="mt-3 flex flex-wrap gap-2">
             <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent(importTemplate)} download="glacier-ai-import-template.csv" className="text-xs text-[var(--accent)] underline">Download CSV template</a>
             <button type="button" className="text-xs text-[var(--accent)] underline" onClick={() => { setSourceName('IMVBox Persian movie dataset'); setSourceLicense('Dataset repository is MIT-licensed; underlying IMVBox content reuse rights are not verified.') }}>Prepare for IMVBox dataset</button>
+            <button type="button" className="text-xs text-[var(--accent)] underline" onClick={() => { setSourceName('Wikipedia Movie Plots with AI Plot Summaries'); setSourceLicense('CC BY-SA 4.0 — preserve attribution and share-alike terms; verify source record provenance.') }}>Prepare for Wikipedia plots dataset</button>
+            <a href="https://huggingface.co/datasets/vishnupriyavr/wiki-movie-plots-with-summaries/resolve/main/wiki_movie_plots_deduped_with_summaries.csv" target="_blank" rel="noreferrer" className="text-xs text-[var(--accent)] underline">Download Wikipedia plots CSV (94.6 MB)</a>
             <a href="https://github.com/mohammad26845/persian_movie_dataset" target="_blank" rel="noreferrer" className="text-xs text-[var(--accent)] underline">Dataset repository</a>
           </div>
         </div>
@@ -329,7 +331,7 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
         <div className="mt-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-[var(--muted)]">{queue.length} records · {matchedCount} exact title matches · {queue.length - matchedCount} unmatched / ambiguous · {remainingCount} waiting for import</div>
-            <button type="button" disabled={importing || reading || remainingCount === 0} onClick={() => void importMatchedDrafts()} className="admin-primary">{importing ? 'Importing drafts…' : 'Import next 40 matched records as drafts'}</button>
+            <button type="button" disabled={importing || reading || remainingCount === 0} onClick={() => void importMatchedDrafts()} className="admin-primary">{importing ? 'Importing drafts…' : 'Import next 100 matched records as drafts'}</button>
           </div>
           <div className="mt-3 overflow-x-auto rounded-xl border border-[var(--line)]">
             <table className="w-full min-w-[620px] text-left text-xs">
@@ -349,7 +351,7 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
         </div>
       )}
 
-      <p className="mt-4 text-[10px] leading-5 text-[var(--muted)]">Imports are draft-only and do not change the movie catalogue. A missing copyright notice does not itself establish permission to republish text. Keep the original URL, verify reuse terms, and write an original synopsis when the source text cannot be reused. File imports are capped at 2,000 records and 12 MB; URL imports are capped at 2 MB. Excel reading loads the official SheetJS 0.20.3 browser module from its CDN.</p>
+      <p className="mt-4 text-[10px] leading-5 text-[var(--muted)]">Imports are draft-only and do not change the movie catalogue. A missing copyright notice does not itself establish permission to republish text. Keep the original URL, verify reuse terms, and write an original synopsis when the source text cannot be reused. File imports are capped at 50,000 records and 150 MB; URL imports are capped at 2 MB. Large files may require a desktop browser with sufficient memory. Excel reading loads the official SheetJS 0.20.3 browser module from its CDN.</p>
     </section>
   )
 }
