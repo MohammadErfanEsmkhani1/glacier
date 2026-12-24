@@ -90,14 +90,14 @@ async function fetchPublicSource(startUrl: URL) {
 }
 
 function attribute(tag: string, name: string) {
-  const expression = new RegExp("\\\\b" + name + "\\\\s*=\\\\s*([\\\"'])(.*?)\\\\1", "i");
+  const expression = new RegExp("\\b" + name + "\\s*=\\s*([\"'])(.*?)\\1", "i");
   return tag.match(expression)?.[2]?.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim() ?? "";
 }
 
 function plainText(value: unknown): string {
   if (typeof value !== "string") return "";
   return value.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\\s+/g, " ").trim().slice(0, 10000);
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim().slice(0, 10000);
 }
 
 function collectJsonLd(value: unknown, output: Record<string, unknown>[]) {
@@ -125,22 +125,22 @@ function nameOf(value: unknown): string {
 
 function extractHtmlRecord(html: string, sourceUrl: string) {
   const meta: Record<string, string> = {};
-  for (const match of html.matchAll(/<meta\\b[^>]*>/gi)) {
+  for (const match of html.matchAll(/<meta\b[^>]*>/gi)) {
     const tag = match[0];
     const key = (attribute(tag, "property") || attribute(tag, "name") || attribute(tag, "itemprop")).toLowerCase();
     const value = attribute(tag, "content");
     if (key && value && !meta[key]) meta[key] = plainText(value);
   }
 
-  const titleTag = html.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] ?? "";
-  const canonicalTag = html.match(/<link\\b[^>]*rel\\s*=\\s*["']canonical["'][^>]*>/i)?.[0] ?? "";
+  const titleTag = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "";
+  const canonicalTag = html.match(/<link\b[^>]*rel\s*=\s*["']canonical["'][^>]*>/i)?.[0] ?? "";
   const canonical = attribute(canonicalTag, "href");
-  const title = meta["og:title"] || meta["twitter:title"] || plainText(titleTag);
+  const pageTitle = meta["og:title"] || meta["twitter:title"] || plainText(titleTag);
   const description = meta["og:description"] || meta["twitter:description"] || meta.description || "";
-  const language = html.match(/<html\\b[^>]*\\blang\\s*=\\s*["']([^"']+)/i)?.[1]?.toLowerCase() ?? "";
+  const language = html.match(/<html\b[^>]*\blang\s*=\s*["']([^"']+)/i)?.[1]?.toLowerCase() ?? "";
   const jsonLdNodes: Record<string, unknown>[] = [];
 
-  for (const match of html.matchAll(/<script\\b[^>]*type\\s*=\\s*["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)) {
+  for (const match of html.matchAll(/<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
     try {
       collectJsonLd(JSON.parse(match[1]) as unknown, jsonLdNodes);
     } catch {
@@ -153,7 +153,7 @@ function extractHtmlRecord(html: string, sourceUrl: string) {
     return types.some((type) => ["Movie", "TVSeries", "TVEpisode", "CreativeWork", "Person"].includes(String(type)));
   }) ?? jsonLdNodes.find((item) => typeof item.name === "string");
   const record = candidate ?? {};
-  const name = plainText(String(record.name ?? title));
+  const name = plainText(String(record.name ?? pageTitle));
   const summary = plainText(String(record.description ?? description));
   const genreValue = record.genre;
   const genre = Array.isArray(genreValue) ? genreValue.map(String).join(", ") : plainText(String(genreValue ?? ""));
@@ -162,15 +162,15 @@ function extractHtmlRecord(html: string, sourceUrl: string) {
   const director = nameOf(record.director);
   const alternateName = nameOf(record.alternateName);
   const textForLanguage = name + " " + summary;
-  const inferredLanguage = language.startsWith("fa") || /[\\u0600-\\u06ff]/.test(textForLanguage) ? "fa" : "en";
+  const inferredLanguage = language.startsWith("fa") || /[\u0600-\u06ff]/.test(textForLanguage) ? "fa" : "en";
 
   if (!name && !summary) throw new Error("This page did not expose a title, description, or supported structured metadata.");
   return {
     titleEnglish: inferredLanguage === "en" ? name : alternateName,
     titlePersian: inferredLanguage === "fa" ? name : "",
-    title,
+    title: pageTitle,
     description: summary,
-    year: date.match(/(?:18|19|20|21)\\d{2}/)?.[0] ?? "",
+    year: date.match(/(?:18|19|20|21)\d{2}/)?.[0] ?? "",
     genre,
     director,
     cast: actor,
@@ -203,8 +203,8 @@ Deno.serve(async (req) => {
     const urlValue = typeof body?.url === "string" ? body.url.trim() : "";
     if (!urlValue || urlValue.length > 1500) throw new Error("Enter a public source URL.");
     const fetched = await fetchPublicSource(allowedSourceUrl(urlValue));
-    const looksJson = fetched.contentType.includes("json") || /\\.json(?:\\?|$)/i.test(fetched.url);
-    const looksCsv = fetched.contentType.includes("csv") || /\\.(?:csv|tsv)(?:\\?|$)/i.test(fetched.url);
+    const looksJson = fetched.contentType.includes("json") || /\.json(?:\?|$)/i.test(fetched.url);
+    const looksCsv = fetched.contentType.includes("csv") || /\.(?:csv|tsv)(?:\?|$)/i.test(fetched.url);
 
     if (looksJson) {
       let parsed: unknown;
