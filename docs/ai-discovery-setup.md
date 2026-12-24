@@ -15,7 +15,32 @@ The migration creates public.ai_title_documents, the vector/full-text indexes, r
 
 No service-role key is needed in the browser. The existing is_glacier_admin() function protects the private write operations.
 
-## 2. Build the baseline index
+## 2. Deploy the AI source-search Edge Function
+
+Deploy **supabase/functions/ai-source-search/index.ts** as the Supabase Edge Function named **ai-source-search**.
+
+It requires a signed-in Glacier administrator and checks the existing is_glacier_admin() function. The TMDB access token is read only from server-side Edge Function secrets; it is never sent to the browser.
+
+## 3. (Optional) Enable TMDB
+
+TMDB integration is present but disabled by default. Before enabling it:
+
+1. Confirm Glacier's use is non-commercial under TMDB's definition, or obtain a commercial licence from TMDB.
+2. Add the approved TMDB logo and the exact notice “This product uses the TMDB API but is not endorsed or certified by TMDB.” in a prominent About/Credits section of Glacier. The logo must be an unmodified approved version and less prominent than the Glacier brand.
+3. Create a TMDB API Read Access Token from your TMDB account's API settings.
+4. Add these secrets to the Supabase project (Dashboard → Edge Functions → Secrets, or the Supabase CLI):
+
+```sh
+supabase secrets set TMDB_API_READ_ACCESS_TOKEN=YOUR_TOKEN
+supabase secrets set TMDB_USAGE_LICENSE_CONFIRMED=true
+supabase secrets set TMDB_ATTRIBUTION_CONFIRMED=true
+```
+
+Set the two confirmation flags only after the licence and attribution requirements above have actually been satisfied. If Glacier is commercial and has no TMDB commercial licence, leave the flags unset and TMDB will stay disabled. Do not put the TMDB token in a VITE_ variable or commit it to GitHub.
+
+TMDB search covers movies and TV series in English and Persian. Importing a series can also collect up to 40 available episode overviews from the first four seasons. These are episode summaries, not scene transcripts.
+
+## 4. Build the baseline index
 
 1. Sign in with a Glacier administrator account.
 2. Open /admin.
@@ -27,20 +52,23 @@ This creates approved English documents from Glacier's existing title, genre, de
 
 The initial pass is intentionally sequential to keep memory use lower on older computers. You can run it again after changing catalogue descriptions; existing baseline records are updated instead of duplicated.
 
-## 3. Enrich titles with external knowledge
+## 5. Enrich titles with external knowledge
 
 Choose a catalogue title and use **Find free source material**.
 
-The AI Library can search:
+The AI Library searches:
 - Wikidata for structured title facts, genres, cast/crew relationships, dates, and multilingual labels (CC0).
 - Wikipedia for article extracts in English and Persian (CC BY-SA 4.0).
-- TVmaze for series overview, cast, and up to 40 episode summaries (CC BY-SA).
+- TVmaze for English television matches, including same-name TV adaptations, with series overview, cast, and up to 40 episode summaries (CC BY-SA).
+- TMDB for movie and series metadata and overviews when its optional server-side configuration is enabled.
 
-External information is loaded into the editor as a draft. Verify that the result refers to the exact title and review its contents and licence before using **Approve & index**. A synopsis is not a scene transcript: do not approve it as a scene description unless it actually describes that scene.
+Provider failures are displayed separately from successful results, so one unavailable service no longer makes it look as though a source was never searched.
+
+External information is loaded into the editor as a draft. Verify that the result refers to the exact title and review its contents and licence/terms before using **Approve & index**. A synopsis is not a scene transcript: do not approve it as a scene description unless it actually describes that scene.
 
 You can also write original plot, scene, character, theme, or setting notes manually.
 
-## 4. Try the public feature
+## 6. Try the public feature
 
 Open /ai-discovery or select **AI Discovery** from the navigation.
 
@@ -51,18 +79,19 @@ Open /ai-discovery or select **AI Discovery** from the navigation.
 
 The browser downloads the model from the Hugging Face model repository through Transformers.js. The first use requires a network connection; the browser can cache model files for later visits. No paid inference API is called.
 
-## 5. Data and licensing
+## 7. Data and licensing
 
 Read docs/ai-data-sources.md before approving external imports. In particular:
 
 - Wikidata structured data is CC0.
 - Wikipedia and TVmaze content has attribution/share-alike requirements.
-- TMDB is not enabled. Its free developer access is for non-commercial use; commercial use requires a separate licence and a server-side credential.
-- IMDb's downloadable datasets are not used as a public website database because their terms restrict republishing them as an online/offline movie-information database.
+- TMDB is disabled until licence eligibility, its approved logo, required notice, and a server-side API token are configured.
+- OMDb and AniList are not used as import sources because their current terms do not establish suitable permissions for Glacier's intended ingestion/use.
+- IMDb's downloadable datasets are not used as a public website database.
 
 ## Current limitations
 
 - Scene-level matching depends on having scene descriptions in the library. Existing catalogue fields only provide a starting point.
-- TVmaze episode summaries can help find episodes, but are not frame-by-frame scene descriptions.
+- TVmaze/TMDB episode summaries can help find episodes, but are not frame-by-frame scene descriptions.
 - Recommendations are content-based, not collaborative filtering. They do not learn from other visitors' private lists.
 - AI Discovery's SQL migration must be applied before the Admin library, search RPC, and recommendation RPC can operate.
