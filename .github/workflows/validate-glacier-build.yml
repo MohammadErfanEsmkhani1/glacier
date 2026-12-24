@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/glacier-pages-admin-foundation
+      - feature/ai-search-recommendations
     paths:
       - "src/**"
       - "tests/**"
