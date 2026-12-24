@@ -1,6 +1,4 @@
-import { supabase } from './supabase'
-
-export type KnowledgeSourceProvider = 'wikipedia' | 'wikidata' | 'tvmaze' | 'tmdb'
+export type KnowledgeSourceProvider = 'wikipedia' | 'wikidata' | 'tvmaze' | 'persian-cinema-json'
 export type KnowledgeSourceHit = {
   id: string
   provider: KnowledgeSourceProvider
@@ -8,6 +6,7 @@ export type KnowledgeSourceHit = {
   description: string
   url: string
   language: 'en' | 'fa'
+  recordType?: 'movie' | 'actor'
 }
 
 export type KnowledgeSourceSearchResult = {
@@ -26,6 +25,10 @@ export type ImportedKnowledge = {
 
 function cleanSnippet(value: string) {
   return value.replace(/<[^>]*>/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim()
+}
+
+function normalized(value: string) {
+  return value.normalize('NFKC').replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
 }
 
 async function searchWikipedia(query: string, language: 'en' | 'fa'): Promise<KnowledgeSourceHit[]> {
@@ -56,67 +59,20 @@ async function searchWikipedia(query: string, language: 'en' | 'fa'): Promise<Kn
   })
 }
 
-
-type TmdbSearchPayload = {
-  results?: Array<{
-    id: string
-    title: string
-    description: string
-    url: string
-  }>
-  error?: string
-}
-
-type TmdbImportPayload = {
-  imported?: ImportedKnowledge
-  error?: string
-}
-
-async function invokeTmdb<T>(body: Record<string, unknown>): Promise<T> {
-  if (!supabase) {
-    throw new Error('Supabase is not configured for this deployment.')
-  }
-  const { data, error } = await supabase.functions.invoke('ai-source-search', { body })
-  if (error) throw new Error('TMDB: ' + error.message)
-  const payload = data as (T & { error?: string }) | null
-  if (!payload) throw new Error('TMDB returned an empty response.')
-  if (payload.error) throw new Error(payload.error)
-  return payload
-}
-
-async function searchTmdb(query: string, language: 'en' | 'fa'): Promise<KnowledgeSourceHit[]> {
-  const payload = await invokeTmdb<TmdbSearchPayload>({
-    action: 'search',
-    query,
-    language,
-  })
-  return (payload.results ?? []).map((item) => ({
-    id: item.id,
-    provider: 'tmdb',
-    title: item.title,
-    description: item.description,
-    url: item.url,
-    language,
-  }))
-}
-
-type TvMazeSearchResult = {
-  score: number
-  show: {
-    id: number
-    name: string
-    url: string
-    summary?: string | null
-    genres?: string[]
-    premiered?: string | null
-    type?: string | null
-  }
-}
-
 async function searchTvMaze(query: string): Promise<KnowledgeSourceHit[]> {
   const response = await fetch('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(query))
   if (!response.ok) throw new Error('TVmaze search returned HTTP ' + response.status)
-  const payload = await response.json() as TvMazeSearchResult[]
+  const payload = await response.json() as Array<{
+    score: number
+    show: {
+      id: number
+      name: string
+      url: string
+      summary?: string | null
+      genres?: string[]
+      premiered?: string | null
+    }
+  }>
   return payload.slice(0, 5).map(({ show }) => ({
     id: String(show.id),
     provider: 'tvmaze',
@@ -158,6 +114,93 @@ async function searchWikidata(query: string, language: 'en' | 'fa'): Promise<Kno
   }))
 }
 
+type PersianMovie = {
+  name_english?: string
+  name_persian?: string
+  year?: number
+  story?: string
+  director?: string
+  cast?: string[]
+  imdb?: number
+  genre?: string[]
+  thumbnail?: string
+}
+
+type PersianPerson = {
+  name_english?: string
+  name_persian?: string
+  birth_year?: number
+  movies?: string[]
+  bio?: string
+}
+
+const persianCinemaSources = {
+  movies: 'https://modos.github.io/persian-cinema-json/top-imdb.json',
+  actors: 'https://modos.github.io/persian-cinema-json/actor.json',
+  actresses: 'https://modos.github.io/persian-cinema-json/actress.json',
+}
+const persianCinemaRepository = 'https://github.com/modos/persian-cinema-json'
+
+async function getJson<T>(url: string): Promise<T> {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error('Source returned HTTP ' + response.status)
+  return await response.json() as T
+}
+
+async function searchPersianCinemaJson(query: string): Promise<KnowledgeSourceHit[]> {
+  const needle = normalized(query)
+  if (!needle) return []
+  const [moviesResult, actorsResult, actressesResult] = await Promise.allSettled([
+    getJson<PersianMovie[]>(persianCinemaSources.movies),
+    getJson<PersianPerson[]>(persianCinemaSources.actors),
+    getJson<PersianPerson[]>(persianCinemaSources.actresses),
+  ])
+  const movieHits = moviesResult.status === 'fulfilled'
+    ? moviesResult.value.filter((item) => [item.name_english ?? '', item.name_persian ?? ''].some((name) => normalized(name).includes(needle) || needle.includes(normalized(name))))
+      .slice(0, 5)
+      .map((item) => ({
+        id: 'movie:' + normalized(item.name_english ?? item.name_persian ?? '') + ':' + String(item.year ?? ''),
+        provider: 'persian-cinema-json' as const,
+        recordType: 'movie' as const,
+        title: item.name_english || item.name_persian || 'Untitled movie',
+        description: [
+          item.name_persian ? item.name_persian : '',
+          item.year ? String(item.year) : '',
+          item.genre?.join(', ') ?? '',
+          item.story ? cleanSnippet(item.story).slice(0, 320) : '',
+        ].filter(Boolean).join(' · '),
+        url: persianCinemaSources.movies,
+        language: 'fa' as const,
+      }))
+    : []
+  const actorSources = [
+    ...(actorsResult.status === 'fulfilled' ? actorsResult.value.map((item) => ({ item, source: 'actor' as const })) : []),
+    ...(actressesResult.status === 'fulfilled' ? actressesResult.value.map((item) => ({ item, source: 'actress' as const })) : []),
+  ]
+  const actorHits = actorSources.filter(({ item }) => {
+    const nameMatch = [item.name_english ?? '', item.name_persian ?? ''].some((name) => normalized(name).includes(needle))
+    const filmMatch = (item.movies ?? []).some((movie) => normalized(movie).includes(needle) || needle.includes(normalized(movie)))
+    return nameMatch || filmMatch
+  }).slice(0, 5).map(({ item, source }) => ({
+    id: source + ':' + normalized(item.name_english ?? item.name_persian ?? ''),
+    provider: 'persian-cinema-json' as const,
+    recordType: 'actor' as const,
+    title: item.name_english || item.name_persian || 'Untitled performer',
+    description: [
+      item.name_persian ?? '',
+      item.birth_year ? 'Born ' + item.birth_year : '',
+      (item.movies ?? []).slice(0, 5).join(', '),
+    ].filter(Boolean).join(' · '),
+    url: persianCinemaSources[source === 'actor' ? 'actors' : 'actresses'],
+    language: 'fa' as const,
+  }))
+  const failures = [moviesResult, actorsResult, actressesResult].filter((result) => result.status === 'rejected')
+  if (movieHits.length === 0 && actorHits.length === 0 && failures.length === 3) {
+    throw new Error('Persian Cinema JSON could not be reached.')
+  }
+  return [...movieHits, ...actorHits]
+}
+
 export async function searchKnowledgeSources(
   query: string,
   language: 'en' | 'fa',
@@ -169,8 +212,10 @@ export async function searchKnowledgeSources(
   const requests: Array<{ provider: string; run: () => Promise<KnowledgeSourceHit[]> }> = [
     { provider: 'Wikipedia', run: () => searchWikipedia(cleaned, language) },
     { provider: 'Wikidata', run: () => searchWikidata(cleaned, language) },
-    { provider: 'TMDB', run: () => searchTmdb(cleaned, language) },
   ]
+  if (language === 'fa') {
+    requests.push({ provider: 'Persian Cinema JSON', run: () => searchPersianCinemaJson(cleaned) })
+  }
   if (options.includeTvmaze && language === 'en') {
     requests.push({ provider: 'TVmaze', run: () => searchTvMaze(cleaned) })
   }
@@ -182,9 +227,7 @@ export async function searchKnowledgeSources(
   settled.forEach((result, index) => {
     if (result.status === 'fulfilled') hits.push(...result.value)
     else {
-      const detail = result.reason instanceof Error
-        ? result.reason.message
-        : 'Request failed.'
+      const detail = result.reason instanceof Error ? result.reason.message : 'Request failed.'
       errors.push(requests[index].provider + ': ' + detail)
     }
   })
@@ -279,16 +322,74 @@ async function loadWikidataFacts(hit: KnowledgeSourceHit) {
   return lines
 }
 
-export async function importKnowledgeSource(hit: KnowledgeSourceHit): Promise<ImportedKnowledge> {
-  if (hit.provider === 'tmdb') {
-    const payload = await invokeTmdb<TmdbImportPayload>({
-      action: 'import',
-      sourceId: hit.id,
-      language: hit.language,
-    })
-    if (!payload.imported) throw new Error('TMDB did not return an importable record.')
-    return payload.imported
+async function importPersianCinemaJson(hit: KnowledgeSourceHit): Promise<ImportedKnowledge> {
+  const parts = hit.id.split(':')
+  const type = parts[0]
+  const targetId = parts.slice(1).join(':')
+  let content = ''
+  let sourceUrl = hit.url
+  if (type === 'movie') {
+    const movies = await getJson<PersianMovie[]>(persianCinemaSources.movies)
+    const movie = movies.find((item) => normalized(item.name_english ?? item.name_persian ?? '') === targetId.split(':')[0]
+      && String(item.year ?? '') === (parts[2] ?? ''))
+    if (!movie) throw new Error('The Persian Cinema JSON movie record is no longer available.')
+    content = [
+      'English title: ' + (movie.name_english ?? ''),
+      'Persian title: ' + (movie.name_persian ?? ''),
+      movie.year ? 'Release year: ' + movie.year : '',
+      movie.genre?.length ? 'Genres: ' + movie.genre.join(', ') : '',
+      movie.director ? 'Director: ' + movie.director : '',
+      movie.cast?.length ? 'Cast: ' + movie.cast.join(', ') : '',
+      typeof movie.imdb === 'number' ? 'IMDb rating shown by source: ' + movie.imdb : '',
+      movie.story ? 'Persian synopsis: ' + cleanSnippet(movie.story) : '',
+    ].filter(Boolean).join('\n')
+  } else if (type === 'actor' || type === 'actress') {
+    const endpoint = type === 'actor' ? persianCinemaSources.actors : persianCinemaSources.actresses
+    const people = await getJson<PersianPerson[]>(endpoint)
+    const person = people.find((item) => normalized(item.name_english ?? item.name_persian ?? '') === targetId)
+    if (!person) throw new Error('The Persian Cinema JSON performer record is no longer available.')
+    content = [
+      'Performer: ' + (person.name_english ?? ''),
+      'Persian name: ' + (person.name_persian ?? ''),
+      person.birth_year ? 'Birth year: ' + person.birth_year : '',
+      person.movies?.length ? 'Filmography: ' + person.movies.join(', ') : '',
+      person.bio ? 'Persian biography: ' + cleanSnippet(person.bio) : '',
+    ].filter(Boolean).join('\n')
+  } else {
+    throw new Error('This Persian Cinema JSON record type is not supported.')
   }
+
+  return {
+    content,
+    source_name: 'Persian Cinema JSON',
+    source_url: sourceUrl,
+    source_license: 'Repository README states non-commercial use; upstream content permissions are not independently documented. Review before approval.',
+    source_attribution: 'Persian Cinema JSON project (modos/persian-cinema-json). Its README lists Salam Cinema and Up TV as sources.',
+    source_external_id: hit.id,
+  }
+}
+
+type TvMazeCast = { person?: { name?: string }; character?: { name?: string } }
+type TvMazeEpisode = {
+  name?: string
+  season?: number
+  number?: number
+  airdate?: string
+  summary?: string | null
+}
+type TvMazeShow = {
+  name?: string
+  url?: string
+  summary?: string | null
+  genres?: string[]
+  premiered?: string | null
+  ended?: string | null
+  language?: string | null
+  _embedded?: { cast?: TvMazeCast[] }
+}
+
+export async function importKnowledgeSource(hit: KnowledgeSourceHit): Promise<ImportedKnowledge> {
+  if (hit.provider === 'persian-cinema-json') return importPersianCinemaJson(hit)
 
   if (hit.provider === 'tvmaze') {
     const [showResponse, episodesResponse] = await Promise.all([
@@ -297,26 +398,6 @@ export async function importKnowledgeSource(hit: KnowledgeSourceHit): Promise<Im
     ])
     if (!showResponse.ok) throw new Error('TVmaze show lookup returned HTTP ' + showResponse.status)
     if (!episodesResponse.ok) throw new Error('TVmaze episode lookup returned HTTP ' + episodesResponse.status)
-
-    type TvMazeCast = { person?: { name?: string }; character?: { name?: string } }
-    type TvMazeEpisode = {
-      name?: string
-      season?: number
-      number?: number
-      airdate?: string
-      summary?: string | null
-      url?: string
-    }
-    type TvMazeShow = {
-      name?: string
-      url?: string
-      summary?: string | null
-      genres?: string[]
-      premiered?: string | null
-      ended?: string | null
-      language?: string | null
-      _embedded?: { cast?: TvMazeCast[] }
-    }
     const show = await showResponse.json() as TvMazeShow
     const episodes = await episodesResponse.json() as TvMazeEpisode[]
     const lines = [
@@ -335,8 +416,6 @@ export async function importKnowledgeSource(hit: KnowledgeSourceHit): Promise<Im
     })
     if (cast.length) lines.push('Cast: ' + cast.join('; '))
 
-    // Limit the first import to 40 episode descriptions. Admin can add
-    // individual episode/scene notes later if a series has more episodes.
     for (const episode of episodes.filter((item) => item.summary?.trim()).slice(0, 40)) {
       const episodeName = episode.name || 'Episode'
       const number = episode.season && episode.number
