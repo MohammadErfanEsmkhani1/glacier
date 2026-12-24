@@ -139,7 +139,6 @@ const persianCinemaSources = {
   actors: 'https://modos.github.io/persian-cinema-json/actor.json',
   actresses: 'https://modos.github.io/persian-cinema-json/actress.json',
 }
-const persianCinemaRepository = 'https://github.com/modos/persian-cinema-json'
 
 async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url)
