@@ -34,7 +34,6 @@ type RemoteImportResponse = {
 
 type Props = {
   titles: TitleOption[]
-  selectedTitle: TitleOption | undefined
   onImported: () => void
 }
 
@@ -73,12 +72,11 @@ function toQueue(records: ImportedSourceRecord[], titles: TitleOption[], aliases
   })
 }
 
-export default function AiDataImportPanel({ titles, selectedTitle, onImported }: Props) {
+export default function AiDataImportPanel({ titles, onImported }: Props) {
   const [sourceName, setSourceName] = useState('External dataset')
   const [sourceLicense, setSourceLicense] = useState('Unverified — administrator review required')
   const [sourceUrl, setSourceUrl] = useState('')
   const [queue, setQueue] = useState<QueueItem[]>([])
-  const [aliases, setAliases] = useState<Map<string, string[]>>(new Map())
   const [reading, setReading] = useState(false)
   const [importing, setImporting] = useState(false)
   const [importedKeys, setImportedKeys] = useState<Set<string>>(new Set())
@@ -109,7 +107,6 @@ export default function AiDataImportPanel({ titles, selectedTitle, onImported }:
 
   async function prepareRows(rows: Record<string, unknown>[], url: string, label: string) {
     const nextAliases = await loadTitleAliases()
-    setAliases(nextAliases)
     const normalized = recordsFromRows(rows, url)
     if (normalized.length === 0) throw new Error('No film or series records with a recognizable title were found.')
     setQueue(toQueue(normalized, titles, nextAliases))
@@ -206,17 +203,24 @@ export default function AiDataImportPanel({ titles, selectedTitle, onImported }:
         for (const draft of drafts) {
           const selected = titles.find((title) => title.id === item.titleId)
           if (!selected) continue
+          const { data: existing, error: existingError } = await client.from('ai_title_documents')
+            .select('id,status')
+            .eq('title_id', selected.id)
+            .eq('document_type', draft.document_type)
+            .eq('language_code', draft.language_code)
+            .eq('source_external_id', draft.source_external_id)
+            .maybeSingle()
+          if (existingError) throw existingError
+          if (existing) continue
           setProgress('Embedding ' + (index + 1) + ' of ' + batch.length + ' matched records…')
           const embedding = await embedDocument([selected.title, draft.document_title, draft.content].join('. '))
-          const { error: saveError } = await client.from('ai_title_documents').upsert({
+          const { error: saveError } = await client.from('ai_title_documents').insert({
             title_id: selected.id,
             ...draft,
             status: 'draft',
             embedding,
             embedding_model: AI_EMBEDDING_MODEL,
             updated_at: new Date().toISOString(),
-          }, {
-            onConflict: 'title_id,document_type,language_code,source_external_id',
           })
           if (saveError) throw saveError
           saved += 1
@@ -224,7 +228,7 @@ export default function AiDataImportPanel({ titles, selectedTitle, onImported }:
         completed.add(item.key)
       }
       setImportedKeys(completed)
-      setStatus('Saved ' + saved + ' AI knowledge document(s) as drafts. ' + (queue.filter((item) => item.titleId && !completed.has(item.key)).length) + ' matched record(s) remain in the next batch.')
+      setStatus('Saved ' + saved + ' new AI knowledge document(s) as drafts. Existing records were left unchanged. ' + (queue.filter((item) => item.titleId && !completed.has(item.key)).length) + ' matched record(s) remain in the next batch.')
       onImported()
     } catch (importError) {
       setImportedKeys(completed)
