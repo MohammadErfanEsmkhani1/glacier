@@ -1,6 +1,12 @@
 -- Keep subtitle track approval and AI permission synchronized with all derived chunks.
 -- This is additive and safe to apply after 202612240001_ai_subtitle_tracks.sql.
 
+-- Ensure administrators can read private originals for re-indexing when AI permission is enabled later.
+drop policy if exists "Admins can read Glacier subtitles" on storage.objects;
+create policy "Admins can read Glacier subtitles"
+  on storage.objects for select to authenticated
+  using (bucket_id = 'glacier-subtitles' and public.is_glacier_admin());
+
 create or replace function public.sync_ai_subtitle_track_documents()
 returns trigger
 language plpgsql
