@@ -60,15 +60,25 @@ The AI Library keeps source metadata beside every imported document. Imported ma
 
 The AI Library Admin's **External data gathering** panel supports:
 
-- CSV, TSV, JSON, XLSX, and XLS file uploads (maximum 12 MB and 2,000 records per import).
+- CSV, TSV, JSON, XLSX, and XLS file uploads (maximum 150 MB and 50,000 records per import). Large files may require a desktop browser with sufficient memory.
 - Public HTTPS URLs for JSON/CSV/TSV feeds and pages on the supported source domains (maximum 2 MB per fetched response).
 - HTML pages with Open Graph metadata or schema.org JSON-LD fields such as Movie, TVSeries, and TVEpisode. A page without structured metadata may not be importable.
 - English/Persian field aliases, title normalization for Persian ی/ي and ک/ك, and exact matching against Glacier titles and known Persian title translations.
-- Batches of up to 40 exact-matched records. Each imported synopsis/metadata document gets a browser-generated embedding and is saved as a draft. Unmatched or ambiguous records are not automatically attached to a Glacier title.
+- Batches of up to 100 exact-matched records. Each imported synopsis/metadata document gets a browser-generated embedding and is saved as a draft. Unmatched or ambiguous records are not automatically attached to a Glacier title.
 
 The URL collector is intentionally restricted to these domains: IMVBox, Filimo, Namava, Owrang, modos.github.io, raw.githubusercontent.com, and github.com. It follows only a small number of redirects and re-checks the destination host at each step. It does not crawl entire websites.
 
 Excel files are read with the pinned SheetJS Community Edition 0.20.3 ESM module from the official SheetJS CDN. See https://docs.sheetjs.com/docs/getting-started/installation/standalone/.
+
+
+### Wikipedia movie plot dataset (external bulk enrichment)
+
+- Dataset: https://huggingface.co/datasets/vishnupriyavr/wiki-movie-plots-with-summaries
+- Direct CSV: https://huggingface.co/datasets/vishnupriyavr/wiki-movie-plots-with-summaries/resolve/main/wiki_movie_plots_deduped_with_summaries.csv
+- Contains approximately 34,900 records with English titles, release years, origin/ethnicity, director, cast, genre, Wikipedia page URL, long plot text, and a shorter plot summary.
+- Dataset card declares CC BY-SA 4.0. Preserve attribution and comply with share-alike terms; retain the Wikipedia page URL and review provenance for each record.
+- Use the Admin panel's “Prepare for Wikipedia plots dataset” preset, download the CSV, and upload it. The importer recognizes the dataset's `Title`, `Release Year`, `Plot`, `PlotSummary`, `Director`, `Cast`, `Genre`, and `Wiki Page` columns. It imports only exact title matches in the existing Glacier catalogue; ambiguous and unmatched records remain excluded.
+- This dataset is English-only. Glacier's existing Persian catalogue profiles/translations remain separate; this import does not claim to create Persian translations of the plot text.
 
 ## Reuse and review rules
 
