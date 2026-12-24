@@ -237,7 +237,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         const signed = await Promise.all(data.map(async (track) => {
           const { data: urlData, error: urlError } = await supabase.storage
             .from('glacier-subtitles')
-            .createSignedUrl(track.storage_path, 3600)
+            .createSignedUrl(track.storage_path, 3600, { download: track.file_name })
           if (urlError || !urlData?.signedUrl) return null
           return { ...track, signedUrl: urlData.signedUrl } as SubtitleDownload
         }))
