@@ -27,6 +27,14 @@ type Props = { titles: TitleOption[] }
 const formatOf = (fileName: string) => fileName.split('.').pop()?.toLowerCase() ?? ''
 const allowedFormats = ['srt', 'vtt', 'ass', 'ssa']
 
+function formatTimestamp(milliseconds: number) {
+  const totalSeconds = Math.floor(milliseconds / 1000)
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+  return [hours, minutes, seconds].map((part) => String(part).padStart(2, '0')).join(':')
+}
+
 export default function AiSubtitleAdmin({ titles }: Props) {
   const [titleId, setTitleId] = useState('')
   const [file, setFile] = useState<File | null>(null)
@@ -116,18 +124,19 @@ export default function AiSubtitleAdmin({ titles }: Props) {
       if (allowAi) {
         setMessage('Subtitle file saved. Generating timestamped AI chunks…')
         for (const chunk of chunks) {
+          setMessage('Embedding subtitle chunk ' + (chunk.index + 1) + ' of ' + chunks.length + '…')
           const content = [
             selectedTitle.title,
             season ? 'Season ' + season + ', Episode ' + episode : '',
             language === 'fa' ? 'Persian dialogue' : 'English dialogue',
-            'Timestamp ' + Math.floor(chunk.startMs / 1000) + 's–' + Math.floor(chunk.endMs / 1000) + 's.',
+            'Timestamp ' + formatTimestamp(chunk.startMs) + '–' + formatTimestamp(chunk.endMs) + '.',
             chunk.text,
           ].filter(Boolean).join('\n')
           const embedding = await embedDocument(content)
           const { error: documentError } = await supabase.from('ai_title_documents').insert({
             title_id: titleId,
             document_type: 'scene',
-            document_title: (label.trim() || file.name) + ' · ' + (season ? 'S' + season + 'E' + episode + ' · ' : '') + '00:' + Math.floor(chunk.startMs / 60000).toString().padStart(2, '0') + ':' + Math.floor((chunk.startMs % 60000) / 1000).toString().padStart(2, '0'),
+            document_title: (label.trim() || file.name) + ' · ' + (season ? 'S' + season + 'E' + episode + ' · ' : '') + formatTimestamp(chunk.startMs),
             content,
             language_code: language,
             source_name: sourceName.trim() || 'Subtitle track',
