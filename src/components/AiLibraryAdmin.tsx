@@ -4,7 +4,7 @@ import { getCurrentLocale } from '../lib/i18n'
 import { fetchAllPages } from '../lib/paginatedQuery'
 import { AI_EMBEDDING_MODEL, embedDocument } from '../lib/aiEmbeddings'
 import { importKnowledgeSource, searchKnowledgeSources, type KnowledgeSourceHit } from '../lib/aiKnowledgeSources'
-import AiDataImportPanel from './AiDataImportPanel'
+import AiDataImportPanel from './AiDataImportPanel'\nimport AiSubtitleAdmin from './AiSubtitleAdmin'
 
 type AiDocumentType = 'overview' | 'plot' | 'scene' | 'character' | 'theme' | 'setting' | 'cast' | 'other'
 type AiDocumentStatus = 'draft' | 'approved'
