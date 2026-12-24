@@ -36,7 +36,7 @@ supabase secrets set TMDB_USAGE_LICENSE_CONFIRMED=true
 supabase secrets set TMDB_ATTRIBUTION_CONFIRMED=true
 ```
 
-Set the two confirmation flags only after the licence and attribution requirements above have actually been satisfied. If Glacier is commercial and has no TMDB commercial licence, leave the flags unset and TMDB will stay disabled. Do not put the TMDB token in a VITE_ variable or commit it to GitHub.
+Set the two confirmation flags only after the licence and attribution requirements above have actually been satisfied. Set `VITE_TMDB_ATTRIBUTION_ENABLED=true` in Vercel so the approved logo and exact notice appear in the AI Discovery Credits section; this is a public display switch, not a secret. Redeploy after changing it. If Glacier is commercial and has no TMDB commercial licence, leave the server-side flags unset and TMDB will stay disabled. Do not put the TMDB token in a VITE_ variable or commit it to GitHub.
 
 TMDB search covers movies and TV series in English and Persian. Importing a series can also collect up to 40 available episode overviews from the first four seasons. These are episode summaries, not scene transcripts.
 
