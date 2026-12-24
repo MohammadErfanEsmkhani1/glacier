@@ -26,7 +26,7 @@ It requires a signed-in Glacier administrator and checks the existing is_glacier
 TMDB integration is present but disabled by default. Before enabling it:
 
 1. Confirm Glacier's use is non-commercial under TMDB's definition, or obtain a commercial licence from TMDB.
-2. Add the approved TMDB logo and the exact notice “This product uses the TMDB API but is not endorsed or certified by TMDB.” in a prominent About/Credits section of Glacier. The logo must be an unmodified approved version and less prominent than the Glacier brand.
+2. The AI Discovery page includes a dedicated Credits area for TMDB. Enable it by setting the public Vercel environment variable `VITE_TMDB_ATTRIBUTION_ENABLED=true`. The page uses TMDB's official blue wordmark asset and the exact notice “This product uses the TMDB API but is not endorsed or certified by TMDB.” The logo must remain unmodified and less prominent than the Glacier brand. Verify the approved asset against TMDB's current Logos & Attribution page before enabling.
 3. Create a TMDB API Read Access Token from your TMDB account's API settings.
 4. Add these secrets to the Supabase project (Dashboard → Edge Functions → Secrets, or the Supabase CLI):
 
