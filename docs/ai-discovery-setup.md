@@ -57,7 +57,7 @@ Open **External data gathering** within AI Library.
 
 ### Upload a file
 
-Supported formats: CSV, TSV, JSON, XLSX, and XLS. The file limit is 12 MB and 2,000 rows. Excel uses the first worksheet. The importer recognizes common English/Persian column names such as English title, Persian title, year, genre, director, cast, English synopsis, and Persian story.
+Supported formats: CSV, TSV, JSON, XLSX, and XLS. The file limit is 150 MB and 50,000 rows. Excel uses the first worksheet. The importer recognizes common English/Persian column names such as English title, Persian title, year, genre, director, cast, English synopsis, and Persian story.
 
 There are one-click starting points for:
 - The IMVBox Persian movie dataset CSV.
@@ -75,7 +75,7 @@ The importer:
 1. Normalizes English and Persian fields.
 2. Matches exact English/Persian titles against Glacier and its available Persian title translations.
 3. Leaves unmatched or ambiguous records out of the batch.
-4. Shows a preview and processes up to 40 matched records at a time.
+4. Shows a preview and processes up to 100 matched records at a time.
 5. Generates multilingual browser embeddings and saves all imported documents as **drafts**.
 
 The import does not alter Glacier's movie/series catalogue. Review each imported document in AI Library, verify the source and licence basis, then approve it for public AI search and recommendations. If the external text cannot be reused, write an original synopsis instead.
@@ -91,7 +91,11 @@ Open /ai-discovery or select **AI Discovery** from the navigation.
 
 The browser downloads the model from the Hugging Face model repository through Transformers.js. The first use requires a network connection; the browser can cache model files for later visits. No paid inference API is called.
 
-## 7. Data, source attribution, and rights
+## 7. Add subtitle tracks
+
+See **docs/ai-subtitles.md** for the separate subtitle-track migration and workflow. Subtitle tracks support Persian and English SRT, VTT, ASS, and SSA files, episode-specific attachment, timestamped AI dialogue chunks, and separately controlled visitor downloads. Run the subtitle migration manually before using this Admin panel.
+
+## 8. Data, source attribution, and rights
 
 Read **docs/ai-data-sources.md** before approving external imports. A university/non-commercial project is not automatically exempt from third-party copyright or website terms, and the lack of a visible copyright notice does not grant reuse permission. Keep the original URL and source details, distinguish open factual data from copied narrative text, and approve only material with a suitable reuse basis.
 
