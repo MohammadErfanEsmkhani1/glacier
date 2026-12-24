@@ -361,7 +361,7 @@ export default function AiSubtitleAdmin({ titles }: Props) {
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                 <span className="text-[10px] text-[var(--muted)]">AI: {track.allow_ai ? 'permitted' : 'off'} · Download: {track.allow_download ? 'permitted' : 'off'}</span>
-                <button type="button" disabled={Boolean(updatingTrackId) || !permissionsChanged} onClick={() => void saveTrackPermissions(track)} className="admin-secondary disabled:opacity-50">{busy ? 'Saving…' : 'Save permissions'}</button>
+                <button type="button" disabled={Boolean(updatingTrackId) || (!permissionsChanged && !permissions.allowAi)} onClick={() => void saveTrackPermissions(track)} className="admin-secondary disabled:opacity-50">{busy ? 'Saving…' : permissions.allowAi && !permissionsChanged ? 'Sync AI chunks' : 'Save permissions'}</button>
               </div>
             </article>
           })}
