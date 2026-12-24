@@ -1,67 +1,91 @@
 # Glacier AI Discovery — knowledge sources and licensing
 
-The AI Library keeps source metadata beside every imported document. Imported data remains a draft until a Glacier administrator has reviewed it. Search and import are deliberately separated: a search result is only a candidate, not an automatic match.
+The AI Library keeps source metadata beside every imported document. Imported material remains a draft until a Glacier administrator has reviewed the exact title match, content, and reuse basis. Search and import are deliberately separated: a search result or public URL is only a candidate, not an automatic match.
 
-## Sources enabled in the code
-
-### TVmaze (television series)
-
-- Use: series overview, genre, premiere/end dates, cast, and episode summaries.
-- Licence: the free public API uses CC BY-SA with attribution and share-alike requirements.
-- Good for: episode-level plot discovery in television series; it does not provide frame-by-frame scene descriptions.
-- Public access: the CORS-enabled API. Glacier checks TVmaze during English source searches, including when the selected catalogue title is a movie, because a same-name television adaptation may still be useful. Confirm the format and year before importing.
-- The importer initially stores up to 40 episode summaries per series. Later episodes can be added selectively.
-- Source: https://www.tvmaze.com/api
+## Sources connected in the code
 
 ### Wikidata
 
-- Use: structured facts, multilingual labels, descriptions, identifiers, cast/crew relationships, dates, genres, and other metadata when populated.
-- Licence: CC0 for structured data.
-- Good for: identity matching and factual metadata.
-- Not a replacement for plot or scene descriptions.
-- Public access: Wikidata Action API and entity pages.
+- Use: structured facts, multilingual English/Persian labels and aliases, descriptions, identifiers, cast/crew relationships, dates, and genres when populated.
+- Licence: structured Wikidata data is released under CC0.
+- Best for: identity matching and factual metadata. It is not a replacement for plot or scene descriptions.
+- Access: Wikidata Action API and entity pages.
 
 ### Wikipedia
 
-- Use: article summaries and background context.
-- Licence: Wikipedia text is generally available under CC BY-SA; the importer labels summaries CC BY-SA 4.0 and stores an attribution link.
-- Good for: plot overview and general context when an article contains it.
-- Review before approval; an article summary may contain spoilers or may not describe individual scenes.
-- Attribution must remain visible when sourced text is displayed. Adapted text must be handled under the applicable share-alike terms.
+- Use: English and Persian article extracts and background context.
+- Licence: Wikipedia text is generally available under CC BY-SA; each import records an article URL and attribution.
+- Best for: plot overview and general context when an article contains it. Review for accuracy and spoilers. An article summary is not a scene transcript.
+- Attribution and share-alike requirements must be respected when displaying or adapting imported text.
 
-### The Movie Database (TMDB) — integrated, disabled until configured
+### TVmaze (series only)
 
-- Use: film and series search, overviews, genres, release/air dates, cast/crew, production facts, and up to 40 available episode overviews from the first four seasons of a series.
-- API access: requires a TMDB API Read Access Token stored as a Supabase Edge Function secret. The token is never placed in the browser bundle.
-- Licence eligibility: TMDB's developer API is free only for non-commercial use. TMDB defines commercial use by whether the primary purpose is to create revenue for the owner; commercial use requires a separate licence. Do not enable this source until Glacier's intended use is eligible or a commercial licence is obtained.
-- Attribution: TMDB requires its approved logo and the notice “This product uses the TMDB API but is not endorsed or certified by TMDB.” in a prominent About/Credits area. Link to https://www.themoviedb.org. Do not modify the approved logo.
-- Activation is intentionally blocked until the server-side licence and attribution confirmation flags are set.
-- Official sources: https://developer.themoviedb.org/docs/faq and https://developer.themoviedb.org/docs/getting-started
+- Use: television-series overview, genres, premiere/end dates, cast, and episode summaries.
+- Licence: TVmaze API content is provided under CC BY-SA terms with attribution/share-alike requirements.
+- Best for: episode-level plot discovery in television series. It does not provide frame-by-frame scene descriptions.
+- Glacier only searches TVmaze when the selected Glacier title is a series. The importer initially stores up to 40 episode descriptions; later episodes can be added selectively.
+- Source: https://www.tvmaze.com/api
 
-## Sources deliberately not imported
+### Persian Cinema JSON
 
-### OMDb
+- Public endpoints:
+  - https://modos.github.io/persian-cinema-json/top-imdb.json
+  - https://modos.github.io/persian-cinema-json/actor.json
+  - https://modos.github.io/persian-cinema-json/actress.json
+- Fields include English/Persian names, release year, Persian story, director, cast, genres, ratings, and performer biographies/filmographies.
+- The GitHub project is archived and its README describes non-commercial use. No standalone LICENSE file was found in the repository when this integration was reviewed. Its README lists Salam Cinema and Up TV as upstream sources; that project statement does not independently establish a licence for every underlying text or image.
+- Glacier searches this source from the Persian source-search pass. Imports are drafts and retain source attribution.
 
-OMDb offers a free API key tier with a daily request limit, but its public API description says the data is contributed and maintained by users; it does not establish a clear open licence granting Glacier the right to retain, re-embed, and republish the returned plot/cast data. It is therefore not used as an AI knowledge ingestion source until a suitable reuse licence is confirmed. See https://www.omdbapi.com/.
+### IMVBox Persian movie dataset
 
-### AniList
+- Repository: https://github.com/mohammad26845/persian_movie_dataset
+- Format: CSV/XLSX with English and Persian title fields, Persian and English storylines, year, genre, score, and runtime. The repository reported more than 1,400 records and its last listed update was in 2021, so it is a useful historical starting point rather than a current complete catalogue.
+- The repository carries an MIT licence for the repository/code. The README says the data were crawled from IMVBox and requests citation for research. That repository licence does not automatically grant redistribution rights for the underlying IMVBox text.
+- IMVBox's own FAQ says its catalogue content is protected by copyright. Use the dataset as a research/identity-matching candidate; do not approve copied synopses for public display without a suitable reuse basis. Prefer original summaries or facts that can be used lawfully.
 
-AniList's API terms prohibit bulk collection/hoarding and restrict use in competing services of the same nature. Glacier is a discovery/recommendation service, so AniList is not treated as an eligible catalogue backend without written permission. See https://docs.anilist.co/guide/terms-of-use.
+### Filimo and Namava
 
-### IMDb datasets
+- Websites: https://www.filimo.com/ and https://www.namava.ir/
+- These are useful Persian-language catalogues for title pages, synopses, genres, ratings, cast, directors, and series episode information when exposed publicly.
+- The community project https://github.com/sepehr071/iran-vod-mcp is an unofficial read-only connector for their public catalogues. Its current software is licensed PolyForm Noncommercial 1.0.0. That licence applies to the connector software, not automatically to the catalogue data or text from Filimo/Namava.
+- Glacier's URL collector supports public page metadata and schema.org JSON-LD when a page exposes it. It is not a full crawler and does not bypass login, access controls, or anti-bot measures. Some pages may not expose enough structured information to import.
 
-IMDb publishes downloadable datasets for limited non-commercial use, but its terms prohibit republishing or repurposing the data to create an online/offline movie-information database. For that reason Glacier does not bulk-import IMDb data into its public catalogue.
+### Owrang Ganjineh Films
 
-### Other datasets
+- Website: https://owrang.org/films/
+- A bilingual Persian/English film metadata index for Iranian and world cinema. Some translations are automated, so check names and synopsis accuracy.
+- Owrang describes itself as a metadata index and provides a contact route for copyright concerns. Treat it as a discovery/matching source; assess any text or images separately before public reuse.
 
-Do not ingest Kaggle, subtitle, script, or fan-wiki collections merely because a copy is downloadable. Check the original source, licence, redistribution rights, freshness, and field-level provenance first. Subtitle and screenplay text is commonly copyrighted and should not be copied into Glacier without permission.
+## Import formats and collection workflow
 
-## Data quality rules
+The AI Library Admin's **External data gathering** panel supports:
 
-1. Match external records to a Glacier title using title, year, format, and people; never rely on title text alone.
-2. Keep the provider, source URL, licence/terms, attribution, language, and retrieval time with each item.
-3. Store external imports as drafts. Approve only after checking that the title match and content are correct.
-4. Keep plot summaries distinct from scene-level descriptions. Do not invent a scene from a synopsis.
-5. Keep English and Persian documents separate so visitors can search in either language.
-6. Re-embed approved content whenever its text or embedding model changes.
-7. Do not expose private API keys or Supabase service-role credentials in browser code.
+- CSV, TSV, JSON, XLSX, and XLS file uploads (maximum 12 MB and 2,000 records per import).
+- Public HTTPS URLs for JSON/CSV/TSV feeds and pages on the supported source domains (maximum 2 MB per fetched response).
+- HTML pages with Open Graph metadata or schema.org JSON-LD fields such as Movie, TVSeries, and TVEpisode. A page without structured metadata may not be importable.
+- English/Persian field aliases, title normalization for Persian ی/ي and ک/ك, and exact matching against Glacier titles and known Persian title translations.
+- Batches of up to 40 exact-matched records. Each imported synopsis/metadata document gets a browser-generated embedding and is saved as a draft. Unmatched or ambiguous records are not automatically attached to a Glacier title.
+
+The URL collector is intentionally restricted to these domains: IMVBox, Filimo, Namava, Owrang, modos.github.io, raw.githubusercontent.com, and github.com. It follows only a small number of redirects and re-checks the destination host at each step. It does not crawl entire websites.
+
+Excel files are read with the pinned SheetJS Community Edition 0.20.3 ESM module from the official SheetJS CDN. See https://docs.sheetjs.com/docs/getting-started/installation/standalone/.
+
+## Reuse and review rules
+
+1. A university/non-commercial purpose does not by itself cancel third-party copyright or website terms. The absence of a visible copyright notice does not mean that content is public domain or freely reusable.
+2. Keep provider/source name, source URL, licence or permission basis, attribution, language, and retrieval context with every item.
+3. Check title, year, format, language, and people before attaching an external record. Ambiguous records stay out of the database until manually matched.
+4. Save external imports as drafts. Approve only after checking content accuracy and the applicable reuse basis.
+5. Where a synopsis cannot be reused, use factual metadata where appropriate and write an original summary rather than copying the source text.
+6. Keep English and Persian documents separate so visitors can search in either language.
+7. Keep plot summaries distinct from scene-level descriptions. Do not invent a scene from a synopsis.
+8. Do not import images, posters, subtitles, screenplays, reviews, or large scraped datasets without separately checking their rights.
+9. Do not expose private API keys or Supabase service-role credentials in browser code.
+
+## Sources not connected
+
+- TMDB: removed from this project at the user's request.
+- OMDb: no clearly suitable open licence for retaining and re-embedding its plot/cast response data was established for this project.
+- AniList: its API terms restrict bulk collection/hoarding and constrain competing-service uses; it is not treated as an eligible catalogue backend.
+- IMDb downloadable datasets: their terms do not make them a suitable source for building a public online/offline movie-information database.
+- Kaggle, subtitle, script, and fan-wiki datasets: availability for download is not proof of permission to reuse their contents.
