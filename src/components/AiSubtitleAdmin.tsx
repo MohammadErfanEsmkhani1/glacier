@@ -25,7 +25,7 @@ type Track = {
   created_at: string
 }
 type PermissionEdit = { allowAi: boolean; allowDownload: boolean }
-type Props = { titles: TitleOption[] }
+type Props = { titles: TitleOption[]; onChanged: () => void }
 
 const formatOf = (fileName: string) => fileName.split('.').pop()?.toLowerCase() ?? ''
 const allowedFormats = ['srt', 'vtt', 'ass', 'ssa']
@@ -38,7 +38,7 @@ function formatTimestamp(milliseconds: number) {
   return [hours, minutes, seconds].map((part) => String(part).padStart(2, '0')).join(':')
 }
 
-export default function AiSubtitleAdmin({ titles }: Props) {
+export default function AiSubtitleAdmin({ titles, onChanged }: Props) {
   const [titleId, setTitleId] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [language, setLanguage] = useState<'en' | 'fa'>('fa')
@@ -205,6 +205,7 @@ export default function AiSubtitleAdmin({ titles }: Props) {
       setFile(null)
       setLabel(''); setSourceUrl(''); setAttribution(''); setSeason(''); setEpisode('')
       await loadTracks()
+      onChanged()
     } catch (uploadError) {
       if (storagePath && !trackCreated) {
         await client.storage.from('glacier-subtitles').remove([storagePath])
@@ -246,6 +247,7 @@ export default function AiSubtitleAdmin({ titles }: Props) {
       if (updateError) throw updateError
       setMessage('Permissions saved. ' + (next.allowAi ? 'The AI chunks follow this track’s approval status.' : 'AI chunks are now hidden from AI search; they are retained as drafts and can be re-enabled later.'))
       await loadTracks()
+      onChanged()
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'The subtitle permissions could not be saved.')
     } finally {
@@ -267,6 +269,7 @@ export default function AiSubtitleAdmin({ titles }: Props) {
       const chunkMessage = track.allow_ai ? ' The track and all its AI chunks are approved together.' : ''
       setMessage('Track status updated.' + chunkMessage)
       await loadTracks()
+      onChanged()
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : 'The subtitle track could not be updated.')
     } finally {
@@ -289,6 +292,7 @@ export default function AiSubtitleAdmin({ titles }: Props) {
       if (rowError) throw rowError
       setMessage('Subtitle track and its derived AI chunks were deleted.')
       await loadTracks()
+      onChanged()
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : 'The subtitle track could not be deleted.')
     } finally {
