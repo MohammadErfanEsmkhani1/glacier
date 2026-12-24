@@ -45,7 +45,15 @@ create index if not exists ai_title_documents_search_idx
   on public.ai_title_documents using gin (search_document);
 create index if not exists titles_ai_search_idx
   on public.titles using gin (
-    to_tsvector('simple', concat_ws(' ', title, genre, short_description, full_description, actors, director))
+    to_tsvector(
+    'simple'::regconfig,
+    coalesce(title, '') || ' ' ||
+    coalesce(genre, '') || ' ' ||
+    coalesce(short_description, '') || ' ' ||
+    coalesce(full_description, '') || ' ' ||
+    coalesce(actors, '') || ' ' ||
+    coalesce(director, '')
+  )
   );
 
 create index if not exists ai_title_documents_embedding_hnsw_idx
