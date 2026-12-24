@@ -19,7 +19,7 @@ It creates:
 - public.ai_subtitle_tracks for track metadata and independent AI/download permissions.
 - A private Storage bucket named glacier-subtitles.
 - Admin-only upload/update/delete policies.
-- A public read/signing policy limited to tracks that are both approved and explicitly allowed for download.
+- A public read/signing policy limited to tracks that are both approved and explicitly allowed for download.\n- A synchronization trigger that approves or hides all AI chunks when the parent track's approval or AI permission changes, plus a one-time backfill for existing tracks.
 
 The migration does not copy, modify, or delete existing title data or Experience tables. It creates a new AI-specific table and bucket. Review the SQL before applying it to a shared Supabase project.
 
@@ -32,7 +32,7 @@ The migration does not copy, modify, or delete existing title data or Experience
 5. Explicitly select **Permit AI processing** if the source terms permit AI processing.
 6. Explicitly select **Permit visitor downloads** only if redistribution of the original file is permitted.
 7. Upload. The original file and track metadata are saved as a draft. If AI processing was selected, timestamped AI documents are also created as drafts.
-8. Approve the track in Subtitle library. Separately review and approve its AI documents in the Knowledge documents list. Track approval does not automatically publish AI text.
+8. Approve the track once in Subtitle library. Its trigger approves every AI chunk derived from that track together. There is no need to approve the chunks one by one. Returning the track to draft or rejecting it also synchronizes all of its chunks.
 
 A draft or rejected track remains private. An approved track with download permission is displayed on its title page using a short-lived signed URL. If download permission is disabled, the original file remains private even if the track is approved for internal management.
 
