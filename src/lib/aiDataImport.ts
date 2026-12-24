@@ -175,7 +175,7 @@ export function recordsFromRows(rows: Record<string, unknown>[], sourceUrl = '')
     const persian = synopsisPersian || (fallbackLanguage === 'fa' ? genericDescription : '')
     const english = synopsisEnglish || (fallbackLanguage === 'en' ? genericDescription : '')
     const id = getField(row, ['external_id', 'externalid', 'source_id', 'id', 'imdb_id', 'slug'])
-    const rowUrl = getField(row, ['source_url', 'sourceurl', 'url', 'link', 'movie_link'])
+    const rowUrl = getField(row, ['source_url', 'sourceurl', 'url', 'link', 'movie_link', 'links'])
     const kindText = getField(row, ['kind', 'type', 'media_type', 'format']).toLowerCase()
     return [{
       titleEnglish,
