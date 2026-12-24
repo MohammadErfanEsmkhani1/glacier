@@ -1,5 +1,7 @@
 name: Validate Glacier build
 
+# Also validates the independent AI Discovery and subtitle-track branch.
+
 on:
   push:
     branches:
