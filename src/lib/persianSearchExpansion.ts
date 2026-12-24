@@ -47,7 +47,6 @@ export function expandPersianSearchQuery(query: string): PersianSearchExpansion 
 
   if (matchedGroups.length === 0) return null
 
-  const originalPhrases = new Set(PERSIAN_EQUIVALENCE_GROUPS.flat().map(normalizePersianSearchPhrase))
   const queryPhrases = new Set(normalizedQuery.split(' '))
   const synonyms = [...new Set(matchedGroups.flat()
     .filter((phrase) => !normalizedQuery.includes(normalizePersianSearchPhrase(phrase)))
