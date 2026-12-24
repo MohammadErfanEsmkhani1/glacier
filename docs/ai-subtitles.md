@@ -13,7 +13,7 @@ Subtitle tracks are independent from the existing Experience feature. A track be
 
 ## Apply the migration
 
-Run **supabase/migrations/202612240001_ai_subtitle_tracks.sql** manually in the Supabase SQL Editor after the AI Discovery migration has been applied.
+Run both migrations manually in the Supabase SQL Editor, in this order, after the AI Discovery migration has been applied:\n\n1. **supabase/migrations/202612240001_ai_subtitle_tracks.sql**\n2. **supabase/migrations/202612240002_ai_subtitle_workflow_sync.sql**
 
 It creates:
 - public.ai_subtitle_tracks for track metadata and independent AI/download permissions.
@@ -40,7 +40,7 @@ A draft or rejected track remains private. An approved track with download permi
 
 The chunks preserve timestamps and, for series, season/episode numbers. The current search RPC returns the best document per title, so a dialogue match points to the relevant title and its matched excerpt. Detailed player seek links are not generated because Glacier does not host or control the video playback timeline.
 
-AI document approval and subtitle-file download permission are separate. A subtitle source may be suitable for internal AI processing but not redistribution, or suitable for download but not AI processing.
+AI processing permission and subtitle-file download permission can be edited later from each track's permission controls. Turning AI off returns its derived chunks to drafts, so they stop appearing in AI search without deleting them. Turning AI back on checks the original subtitle file, creates any missing chunks without duplicating existing ones, and then follows the track's approval status. Download permission can be enabled or disabled independently; visitors only see approved tracks with download permission enabled.
 
 ## Large corpora
 
