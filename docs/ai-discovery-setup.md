@@ -91,11 +91,19 @@ Open /ai-discovery or select **AI Discovery** from the navigation.
 
 The browser downloads the model from the Hugging Face model repository through Transformers.js. The first use requires a network connection; the browser can cache model files for later visits. No paid inference API is called.
 
-## 7. Add subtitle tracks
+## 7. Persian synonym-assisted search
+
+Apply **supabase/migrations/202612240003_ai_persian_synonym_search.sql** after the original AI Discovery migration. It updates only the AI search RPC; it does not re-index subtitle files or modify existing documents.
+
+When the query contains Persian text, Glacier checks a conservative built-in equivalence list (for example, **شعبده‌بازی → تردستی / چشم‌بندی**). It sends the original query and embedding unchanged, then adds a separate synonym text/vector signal at a lower ranking weight. The original query remains dominant, and the matched excerpt still shows the wording found in the source subtitle.
+
+This expansion is detected from the query text, not the page locale. English-only searches receive no Persian synonyms and keep their existing search scoring. The built-in list is intentionally conservative and can be extended with additional verified Persian equivalents; it is not a general-purpose Persian thesaurus.
+
+## 8. Add subtitle tracks
 
 See **docs/ai-subtitles.md** for the separate subtitle-track migration and workflow. Subtitle tracks support Persian and English SRT, VTT, ASS, and SSA files, episode-specific attachment, timestamped AI dialogue chunks, and separately controlled visitor downloads. Run the subtitle migration manually before using this Admin panel.
 
-## 8. Data, source attribution, and rights
+## 9. Data, source attribution, and rights
 
 Read **docs/ai-data-sources.md** before approving external imports. A university/non-commercial project is not automatically exempt from third-party copyright or website terms, and the lack of a visible copyright notice does not grant reuse permission. Keep the original URL and source details, distinguish open factual data from copied narrative text, and approve only material with a suitable reuse basis.
 
