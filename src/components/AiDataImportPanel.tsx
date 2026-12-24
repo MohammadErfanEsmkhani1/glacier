@@ -39,6 +39,7 @@ type Props = {
 
 const imvboxCsv = 'https://raw.githubusercontent.com/mohammad26845/persian_movie_dataset/master/dataset.csv'
 const persianCinemaJson = 'https://modos.github.io/persian-cinema-json/top-imdb.json'
+const importTemplate = '\uFEFFenglish_title,persian_title,year,kind,genre,director,cast,synopsis_en,synopsis_fa,source_url,external_id\nThe Shawshank Redemption,رستگاری در شاوشنک,1994,movie,Drama,Frank Darabont,"Tim Robbins; Morgan Freeman",,"خلاصه داستان فارسی",https://example.org/title/1,example-1\n'
 
 function inferMatch(record: ImportedSourceRecord, titles: TitleOption[], aliases: Map<string, string[]>) {
   const keys = [record.titleEnglish, record.titlePersian].filter(Boolean).map(normalizeImportTitle)
@@ -124,7 +125,7 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
     setStatus('Reading ' + file.name + '…')
     try {
       const rows = await parseKnowledgeFile(file)
-      await prepareRows(rows, '', sourceName.trim() || file.name)
+      await prepareRows(rows, sourceUrl.trim(), sourceName.trim() || file.name)
       setStatus('Read ' + rows.length + ' rows from ' + file.name + '. ' + recordsFromRows(rows).length + ' film/series records were recognized.')
     } catch (fileError) {
       setError(fileError instanceof Error ? fileError.message : 'The selected file could not be read.')
@@ -269,6 +270,7 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
             <input type="file" accept=".csv,.tsv,.txt,.json,.xlsx,.xls" disabled={reading || importing} onChange={(event) => void handleFile(event.target.files?.[0])} className="sr-only" />
           </label>
           <div className="mt-3 flex flex-wrap gap-2">
+            <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent(importTemplate)} download="glacier-ai-import-template.csv" className="text-xs text-[var(--accent)] underline">Download CSV template</a>
             <button type="button" className="text-xs text-[var(--accent)] underline" onClick={() => { setSourceName('IMVBox Persian movie dataset'); setSourceLicense('Dataset repository is MIT-licensed; underlying IMVBox content reuse rights are not verified.') }}>Prepare for IMVBox dataset</button>
             <a href="https://github.com/mohammad26845/persian_movie_dataset" target="_blank" rel="noreferrer" className="text-xs text-[var(--accent)] underline">Dataset repository</a>
           </div>
