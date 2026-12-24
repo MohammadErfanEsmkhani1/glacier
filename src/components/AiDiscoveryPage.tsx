@@ -171,12 +171,7 @@ export default function AiDiscoveryPage() {
         </section>
 
         <p className="mt-16 border-t border-[var(--line)] pt-5 text-center text-[11px] leading-5 text-[var(--muted)]">{translate('AI Discovery uses a free browser model and Glacier-approved knowledge sources. Search snippets show their original sources.')}</p>
-        {import.meta.env.VITE_TMDB_ATTRIBUTION_ENABLED === 'true' && <section aria-label="Credits" className="mt-5 flex flex-col items-center gap-2 text-center">
-          <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer" aria-label="The Movie Database">
-            <img src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg" alt="The Movie Database logo" loading="lazy" className="h-7 w-auto" />
-          </a>
-          <p className="max-w-2xl text-[10px] leading-5 text-[var(--muted)]">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
-        </section>}
+
       </div>
     </main>
   )
