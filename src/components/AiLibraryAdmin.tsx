@@ -68,6 +68,7 @@ export default function AiLibraryAdmin() {
   const [searchText, setSearchText] = useState('')
   const [sourceQuery, setSourceQuery] = useState('')
   const [sourceHits, setSourceHits] = useState<KnowledgeSourceHit[]>([])
+  const [sourceWarnings, setSourceWarnings] = useState<string[]>([])
   const [loadingTitles, setLoadingTitles] = useState(true)
   const [loadingDocuments, setLoadingDocuments] = useState(false)
   const [searchingSources, setSearchingSources] = useState(false)
@@ -163,20 +164,24 @@ export default function AiLibraryAdmin() {
     setSearchingSources(true)
     setNotice('')
     setError('')
+    setSourceWarnings([])
     try {
       const query = sourceQuery.trim() || selectedTitle.title
-      // Search both supported languages so administrators can enrich a title
-      // with English and Persian source material from the same catalogue entry.
+      // Search both languages. TVmaze is always checked in English so a
+      // same-name television adaptation can be found even for a film entry.
       const languageResults = await Promise.allSettled([
-        searchKnowledgeSources(query, 'en', { includeTvmaze: selectedTitle.kind === 'series' }),
+        searchKnowledgeSources(query, 'en', { includeTvmaze: true }),
         searchKnowledgeSources(query, 'fa'),
       ])
-      const hits = languageResults.flatMap((result) => result.status === 'fulfilled' ? result.value : [])
+      const hits = languageResults.flatMap((result) => result.status === 'fulfilled' ? result.value.hits : [])
+      const warnings = languageResults.flatMap((result) => result.status === 'fulfilled'
+        ? result.value.errors
+        : [result.reason instanceof Error ? result.reason.message : 'A public source failed.'])
       const uniqueHits = [...new Map(hits.map((hit) => [hit.provider + ':' + hit.language + ':' + hit.id, hit])).values()]
       setSourceHits(uniqueHits)
+      setSourceWarnings(warnings)
       if (uniqueHits.length === 0) {
-        const failures = languageResults.flatMap((result) => result.status === 'rejected' ? [result.reason instanceof Error ? result.reason.message : 'A public source failed.'] : [])
-        setNotice(failures.length ? failures.join(' · ') : 'No matching Wikipedia or Wikidata records were found. You can still add information manually.')
+        setNotice(warnings.length ? 'No source returned a result. Check the source warnings below.' : 'No matching records were found in the enabled sources. You can still add information manually.')
       }
     } catch (sourceError) {
       setError(sourceError instanceof Error ? sourceError.message : 'Free knowledge sources could not be searched.')
@@ -192,7 +197,7 @@ export default function AiLibraryAdmin() {
       const imported = await importKnowledgeSource(hit)
       setDraft((current) => ({
         ...current,
-        document_type: hit.provider === 'wikidata' ? 'other' : hit.provider === 'tvmaze' ? 'plot' : 'overview',
+        document_type: hit.provider === 'wikidata' ? 'other' : hit.provider === 'tvmaze' || hit.provider === 'tmdb' ? 'plot' : 'overview',
         document_title: hit.title,
         content: imported.content,
         language_code: hit.language,
@@ -477,6 +482,7 @@ export default function AiLibraryAdmin() {
               <button type="button" onClick={startNewDocument} className="admin-secondary">New knowledge document</button>
               <span className="text-xs text-[var(--muted)]">{documents.length} saved document(s) · {documents.filter((document) => document.status === 'approved').length} approved</span>
             </div>
+            {sourceWarnings.length > 0 && <p role="status" className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">Some sources could not be searched: {sourceWarnings.join(' · ')}</p>}
             {sourceHits.length > 0 && <div className="mt-5 space-y-2">
               <h3 className="text-sm font-semibold text-[var(--text)]">Public source matches</h3>
               {sourceHits.map((hit) => <div key={hit.provider + ':' + hit.id} className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-3 sm:flex-row sm:items-center">
@@ -528,7 +534,7 @@ export default function AiLibraryAdmin() {
                 <label className="admin-label">Source URL<input type="url" value={draft.source_url ?? ''} onChange={(event) => updateDraft('source_url', event.target.value || null)} className="admin-field" placeholder="https://…" /></label>
                 <label className="admin-label">Source licence<input value={draft.source_license} onChange={(event) => updateDraft('source_license', event.target.value)} className="admin-field" placeholder="CC0, CC BY-SA 4.0, Original…" /></label>
                 <label className="admin-label">Attribution<textarea rows={2} value={draft.source_attribution} onChange={(event) => updateDraft('source_attribution', event.target.value)} className="admin-field" placeholder="Attribution shown with public search results" /></label>
-                <p className="text-[11px] leading-5 text-[var(--muted)]">Wikidata structured data is CC0. Wikipedia and TVmaze text use CC BY-SA terms and require attribution and share-alike treatment. Verify the source, title match, and licence before approval.</p>
+                <p className="text-[11px] leading-5 text-[var(--muted)]">Wikidata structured data is CC0. Wikipedia and TVmaze content has attribution and share-alike requirements. TMDB is governed by its API terms, requires its approved logo and notice in Glacier’s About/Credits section, and is only enabled for a confirmed eligible licence. Verify the source, title match, and terms before approval.</p>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" disabled={saving || !draft.content.trim()} onClick={() => void saveDocument('draft')} className="admin-secondary">{saving ? 'Saving…' : 'Save as draft'}</button>
                   <button type="button" disabled={saving || !draft.content.trim()} onClick={() => void saveDocument('approved')} className="admin-primary">{saving ? 'Indexing…' : 'Approve & index'}</button>
