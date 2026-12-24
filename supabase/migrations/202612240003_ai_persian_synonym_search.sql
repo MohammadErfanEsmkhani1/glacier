@@ -212,9 +212,9 @@ as $function$
           then 1.0
         -- When both embeddings exist, keep original-query similarity dominant.
         when p_query_embedding is not null and p_synonym_embedding is not null then (
-          candidates.original_vector_score * 0.70
-          + candidates.synonym_vector_score * 0.12
-          + (candidates.original_keyword_score / (candidates.original_keyword_score + 0.10)) * 0.15
+          candidates.original_vector_score * 0.68
+          + candidates.synonym_vector_score * 0.17
+          + (candidates.original_keyword_score / (candidates.original_keyword_score + 0.10)) * 0.12
           + (candidates.synonym_keyword_score / (candidates.synonym_keyword_score + 0.10)) * 0.03
         )
         -- If only the auxiliary embedding failed, retain a small lexical synonym hint.
