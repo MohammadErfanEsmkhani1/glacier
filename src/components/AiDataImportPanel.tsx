@@ -341,6 +341,7 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
           </div>
           <div className="text-xs leading-5">
             <p className="font-semibold text-[var(--text)]">Filimo / Namava</p>
+            <p className="text-xs text-[var(--muted)]">Persian CSV/Excel/JSON files with title and synopsis columns are supported. Filimo's movie_ids.csv is only an ID/title list; its 36.7 GB subtitle corpus needs a separate preprocessing pipeline and cannot be uploaded here directly.</p>
             <p className="text-[var(--muted)]">Use a public movie or episode page URL. Site layout and access may change; only metadata exposed by the page is extracted.</p>
             <span className="flex gap-2"><a href="https://www.filimo.com/" target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">Filimo</a><a href="https://www.namava.ir/" target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">Namava</a></span>
           </div>
