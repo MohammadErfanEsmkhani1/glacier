@@ -1,4 +1,6 @@
-export type KnowledgeSourceProvider = 'wikipedia' | 'wikidata' | 'tvmaze'
+import { supabase } from './supabase'
+
+export type KnowledgeSourceProvider = 'wikipedia' | 'wikidata' | 'tvmaze' | 'tmdb'
 export type KnowledgeSourceHit = {
   id: string
   provider: KnowledgeSourceProvider
@@ -6,6 +8,11 @@ export type KnowledgeSourceHit = {
   description: string
   url: string
   language: 'en' | 'fa'
+}
+
+export type KnowledgeSourceSearchResult = {
+  hits: KnowledgeSourceHit[]
+  errors: string[]
 }
 
 export type ImportedKnowledge = {
@@ -47,6 +54,50 @@ async function searchWikipedia(query: string, language: 'en' | 'fa'): Promise<Kn
       language,
     }
   })
+}
+
+
+type TmdbSearchPayload = {
+  results?: Array<{
+    id: string
+    title: string
+    description: string
+    url: string
+  }>
+  error?: string
+}
+
+type TmdbImportPayload = {
+  imported?: ImportedKnowledge
+  error?: string
+}
+
+async function invokeTmdb<T>(body: Record<string, unknown>): Promise<T> {
+  if (!supabase) {
+    throw new Error('Supabase is not configured for this deployment.')
+  }
+  const { data, error } = await supabase.functions.invoke('ai-source-search', { body })
+  if (error) throw new Error('TMDB: ' + error.message)
+  const payload = data as (T & { error?: string }) | null
+  if (!payload) throw new Error('TMDB returned an empty response.')
+  if (payload.error) throw new Error(payload.error)
+  return payload
+}
+
+async function searchTmdb(query: string, language: 'en' | 'fa'): Promise<KnowledgeSourceHit[]> {
+  const payload = await invokeTmdb<TmdbSearchPayload>({
+    action: 'search',
+    query,
+    language,
+  })
+  return (payload.results ?? []).map((item) => ({
+    id: item.id,
+    provider: 'tmdb',
+    title: item.title,
+    description: item.description,
+    url: item.url,
+    language,
+  }))
 }
 
 type TvMazeSearchResult = {
@@ -107,29 +158,38 @@ async function searchWikidata(query: string, language: 'en' | 'fa'): Promise<Kno
   }))
 }
 
-export async function searchKnowledgeSources(query: string, language: 'en' | 'fa', options: { includeTvmaze?: boolean } = {}) {
+export async function searchKnowledgeSources(
+  query: string,
+  language: 'en' | 'fa',
+  options: { includeTvmaze?: boolean } = {},
+): Promise<KnowledgeSourceSearchResult> {
   const cleaned = query.trim()
   if (!cleaned) throw new Error('Choose a catalogue title or enter a source-search phrase.')
 
-  const requests = [
-    searchWikipedia(cleaned, language),
-    searchWikidata(cleaned, language),
+  const requests: Array<{ provider: string; run: () => Promise<KnowledgeSourceHit[]> }> = [
+    { provider: 'Wikipedia', run: () => searchWikipedia(cleaned, language) },
+    { provider: 'Wikidata', run: () => searchWikidata(cleaned, language) },
+    { provider: 'TMDB', run: () => searchTmdb(cleaned, language) },
   ]
-  if (options.includeTvmaze && language === 'en') requests.push(searchTvMaze(cleaned))
-  const settled = await Promise.allSettled(requests)
-  const results: KnowledgeSourceHit[] = []
+  if (options.includeTvmaze && language === 'en') {
+    requests.push({ provider: 'TVmaze', run: () => searchTvMaze(cleaned) })
+  }
+
+  const settled = await Promise.allSettled(requests.map((request) => request.run()))
+  const hits: KnowledgeSourceHit[] = []
   const errors: string[] = []
 
-  for (const result of settled) {
-    if (result.status === 'fulfilled') results.push(...result.value)
-    else errors.push(result.reason instanceof Error ? result.reason.message : 'A knowledge source could not be reached.')
-  }
+  settled.forEach((result, index) => {
+    if (result.status === 'fulfilled') hits.push(...result.value)
+    else {
+      const detail = result.reason instanceof Error
+        ? result.reason.message
+        : 'Request failed.'
+      errors.push(requests[index].provider + ': ' + detail)
+    }
+  })
 
-  if (results.length === 0 && errors.length > 0) {
-    throw new Error(errors.join(' · '))
-  }
-
-  return results
+  return { hits, errors }
 }
 
 type WikidataClaim = {
@@ -220,6 +280,16 @@ async function loadWikidataFacts(hit: KnowledgeSourceHit) {
 }
 
 export async function importKnowledgeSource(hit: KnowledgeSourceHit): Promise<ImportedKnowledge> {
+  if (hit.provider === 'tmdb') {
+    const payload = await invokeTmdb<TmdbImportPayload>({
+      action: 'import',
+      sourceId: hit.id,
+      language: hit.language,
+    })
+    if (!payload.imported) throw new Error('TMDB did not return an importable record.')
+    return payload.imported
+  }
+
   if (hit.provider === 'tvmaze') {
     const [showResponse, episodesResponse] = await Promise.all([
       fetch('https://api.tvmaze.com/shows/' + encodeURIComponent(hit.id) + '?embed=cast'),
