@@ -14,7 +14,7 @@ type TitlePageProps = { titleId?: string; titleSlug?: string }
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
 type DownloadVersion = 'subbed' | 'dubbed'
 type TitlePerson = Person & { sort_order: number }
-type DisplayPerson = { id: string; name: string; profilePosterUrl: string | null }
+type DisplayPerson = { id: string; name: string; profilePosterUrl: string | null }\ntype SubtitleDownload = { id: string; language_code: 'en' | 'fa'; track_label: string; file_name: string; file_format: string; season_number: number | null; episode_number: number | null; signedUrl: string }
 
 const downloadQualities: {
   value: DownloadQuality
@@ -76,7 +76,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
   const [loadError, setLoadError] = useState('')
   const [selectedQuality, setSelectedQuality] = useState<DownloadQuality>('720p')
   const [selectedVersion, setSelectedVersion] = useState<DownloadVersion>('subbed')
-  const [downloadLinks, setDownloadLinks] = useState<Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>>>({})
+  const [downloadLinks, setDownloadLinks] = useState<Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>>>({})\n  const [subtitleDownloads, setSubtitleDownloads] = useState<SubtitleDownload[]>([])
 
   useEffect(() => {
     let active = true
@@ -219,6 +219,36 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
     void loadTitle()
     return () => { active = false }
   }, [titleId, titleSlug, branding.name])
+
+  useEffect(() => {
+    let active = true
+    const loadSubtitleDownloads = async () => {
+      if (!supabase || !title) { setSubtitleDownloads([]); return }
+      try {
+        const { data, error } = await supabase.from('ai_subtitle_tracks')
+          .select('id,language_code,track_label,file_name,file_format,storage_path,season_number,episode_number')
+          .eq('title_id', title.id)
+          .eq('status', 'approved')
+          .eq('allow_download', true)
+          .order('language_code', { ascending: true })
+          .order('season_number', { ascending: true })
+          .order('episode_number', { ascending: true })
+        if (error || !data) { if (active) setSubtitleDownloads([]); return }
+        const signed = await Promise.all(data.map(async (track) => {
+          const { data: urlData, error: urlError } = await supabase.storage
+            .from('glacier-subtitles')
+            .createSignedUrl(track.storage_path, 3600)
+          if (urlError || !urlData?.signedUrl) return null
+          return { ...track, signedUrl: urlData.signedUrl } as SubtitleDownload
+        }))
+        if (active) setSubtitleDownloads(signed.filter((item): item is SubtitleDownload => item !== null))
+      } catch {
+        if (active) setSubtitleDownloads([])
+      }
+    }
+    void loadSubtitleDownloads()
+    return () => { active = false }
+  }, [title])
 
   // Record only after the shared auth store exposes the signed-in user.
   // This avoids losing the local update when the title query wins the race
@@ -441,7 +471,20 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                   </a>
                 </div>
               </div>
-            </motion.section>}
+            </motion.section>}\n            {subtitleDownloads.length > 0 && <section className="mt-8 rounded-2xl border border-[var(--line)] bg-[var(--surface)]/70 p-5 sm:p-7" aria-labelledby="subtitle-downloads-heading">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">{translate('Subtitle files')}</p>
+                <h2 id="subtitle-downloads-heading" className="mt-2 font-serif text-2xl text-[var(--text)]">{translate('Available subtitles')}</h2>
+                <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{translate('Download subtitle tracks for this title.')}</p>
+              </div>
+              <div className="mt-5 grid gap-2 sm:grid-cols-2">
+                {subtitleDownloads.map((track) => <a key={track.id} href={track.signedUrl} download={track.file_name} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--line)] p-3 text-sm text-[var(--text)] transition hover:border-[var(--accent)]">
+                  <span className="min-w-0"><span className="block font-medium">{track.track_label || (track.language_code === 'fa' ? 'Persian subtitles' : 'English subtitles')}</span><span className="mt-1 block text-[10px] text-[var(--muted)]">{track.language_code.toUpperCase()} · {track.file_format.toUpperCase()}{track.season_number ? ' · S' + track.season_number + ' E' + track.episode_number : ''}</span></span>
+                  <span className="shrink-0 text-xs text-[var(--accent)]">{translate('Download')} ↓</span>
+                </a>)}
+              </div>
+            </section>}
+
           </>
         )}
       </div>
