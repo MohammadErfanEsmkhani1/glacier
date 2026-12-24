@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { normalizeSearchText, type CatalogTitle } from '../lib/catalog'
 import { supabase } from '../lib/supabase'
 import { AI_EMBEDDING_MODEL, embedDocument } from '../lib/aiEmbeddings'
 import { chunkSubtitleCues, parseSubtitleFile } from '../lib/subtitles'
 
-type TitleOption = { id: string; title: string; kind: string; release_year: number | null }
 type Track = {
   id: string
   title_id: string
@@ -25,7 +25,7 @@ type Track = {
   created_at: string
 }
 type PermissionEdit = { allowAi: boolean; allowDownload: boolean }
-type Props = { titles: TitleOption[]; onChanged: () => void }
+type Props = { titles: CatalogTitle[] }
 
 const formatOf = (fileName: string) => fileName.split('.').pop()?.toLowerCase() ?? ''
 const allowedFormats = ['srt', 'vtt', 'ass', 'ssa']
@@ -38,8 +38,11 @@ function formatTimestamp(milliseconds: number) {
   return [hours, minutes, seconds].map((part) => String(part).padStart(2, '0')).join(':')
 }
 
-export default function AiSubtitleAdmin({ titles, onChanged }: Props) {
+export default function AiSubtitleAdmin({ titles }: Props) {
   const [titleId, setTitleId] = useState('')
+  const [titleSearch, setTitleSearch] = useState('')
+  const [titleSearchOpen, setTitleSearchOpen] = useState(false)
+  const titlePickerRef = useRef<HTMLDivElement>(null)
   const [file, setFile] = useState<File | null>(null)
   const [language, setLanguage] = useState<'en' | 'fa'>('fa')
   const [label, setLabel] = useState('')
@@ -59,6 +62,36 @@ export default function AiSubtitleAdmin({ titles, onChanged }: Props) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const selectedTitle = titles.find((item) => item.id === titleId)
+  const filteredTitles = useMemo(() => {
+    const query = normalizeSearchText(titleSearch)
+    return titles.filter((item) => !query || normalizeSearchText([
+      item.title,
+      item.persianTitle,
+      item.year,
+      item.genre,
+    ].join(' ')).includes(query))
+  }, [titles, titleSearch])
+
+  useEffect(() => {
+    if (!titleSearchOpen) return
+    const handleOutsidePointerDown = (event: PointerEvent) => {
+      if (titlePickerRef.current && !titlePickerRef.current.contains(event.target as Node)) {
+        setTitleSearchOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', handleOutsidePointerDown)
+    return () => document.removeEventListener('pointerdown', handleOutsidePointerDown)
+  }, [titleSearchOpen])
+
+  function chooseTitle(nextTitleId: string) {
+    setTitleId(nextTitleId)
+    setTitleSearch('')
+    setTitleSearchOpen(false)
+    setSeason('')
+    setEpisode('')
+    setMessage('')
+    setError('')
+  }
 
   async function loadTracks() {
     const client = supabase
@@ -205,7 +238,6 @@ export default function AiSubtitleAdmin({ titles, onChanged }: Props) {
       setFile(null)
       setLabel(''); setSourceUrl(''); setAttribution(''); setSeason(''); setEpisode('')
       await loadTracks()
-      onChanged()
     } catch (uploadError) {
       if (storagePath && !trackCreated) {
         await client.storage.from('glacier-subtitles').remove([storagePath])
@@ -247,7 +279,6 @@ export default function AiSubtitleAdmin({ titles, onChanged }: Props) {
       if (updateError) throw updateError
       setMessage('Permissions saved. ' + (next.allowAi ? 'The AI chunks follow this track’s approval status.' : 'AI chunks are now hidden from AI search; they are retained as drafts and can be re-enabled later.'))
       await loadTracks()
-      onChanged()
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'The subtitle permissions could not be saved.')
     } finally {
@@ -269,7 +300,6 @@ export default function AiSubtitleAdmin({ titles, onChanged }: Props) {
       const chunkMessage = track.allow_ai ? ' The track and all its AI chunks are approved together.' : ''
       setMessage('Track status updated.' + chunkMessage)
       await loadTracks()
-      onChanged()
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : 'The subtitle track could not be updated.')
     } finally {
@@ -292,7 +322,6 @@ export default function AiSubtitleAdmin({ titles, onChanged }: Props) {
       if (rowError) throw rowError
       setMessage('Subtitle track and its derived AI chunks were deleted.')
       await loadTracks()
-      onChanged()
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : 'The subtitle track could not be deleted.')
     } finally {
@@ -301,76 +330,156 @@ export default function AiSubtitleAdmin({ titles, onChanged }: Props) {
   }
 
   return (
-    <section className="mt-8 rounded-2xl border border-[var(--line)] bg-[var(--page)]/60 p-4 sm:p-5">
-      <div>
-        <h3 className="font-serif text-xl text-[var(--text)]">Subtitle library</h3>
-        <p className="mt-1 max-w-3xl text-xs leading-5 text-[var(--muted)]">Approve a subtitle track once and all of its AI chunks are approved together. AI processing and visitor downloads can be changed independently at any time.</p>
-      </div>
-      <div className="mt-5 grid gap-3 md:grid-cols-2">
-        <label className="admin-label md:col-span-2">Catalogue title
-          <select value={titleId} onChange={(event) => setTitleId(event.target.value)} className="admin-field mt-2">
-            <option value="">Choose a title…</option>
-            {titles.map((item) => <option key={item.id} value={item.id}>{item.title} · {item.kind} · {item.release_year ?? 'Year unknown'}</option>)}
-          </select>
-        </label>
-        <label className="admin-label">Language
-          <select value={language} onChange={(event) => setLanguage(event.target.value as 'en' | 'fa')} className="admin-field mt-2"><option value="fa">Persian</option><option value="en">English</option></select>
-        </label>
-        <label className="admin-label">Track label
-          <input value={label} onChange={(event) => setLabel(event.target.value)} className="admin-field mt-2" placeholder="e.g. Persian release subtitles" />
-        </label>
-        {selectedTitle?.kind === 'series' && <>
-          <label className="admin-label">Season number<input type="number" min="1" value={season} onChange={(event) => setSeason(event.target.value)} className="admin-field mt-2" /></label>
-          <label className="admin-label">Episode number<input type="number" min="1" value={episode} onChange={(event) => setEpisode(event.target.value)} className="admin-field mt-2" /></label>
-        </>}
-        <label className="admin-label">Subtitle file
-          <input type="file" accept=".srt,.vtt,.ass,.ssa" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="admin-field mt-2" />
-        </label>
-        <label className="admin-label">Source name<input value={sourceName} onChange={(event) => setSourceName(event.target.value)} className="admin-field mt-2" /></label>
-        <label className="admin-label">Source URL<input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} className="admin-field mt-2" placeholder="https://…" /></label>
-        <label className="admin-label">Licence / permission basis<input value={license} onChange={(event) => setLicense(event.target.value)} className="admin-field mt-2" /></label>
-        <label className="admin-label md:col-span-2">Attribution<textarea rows={2} value={attribution} onChange={(event) => setAttribution(event.target.value)} className="admin-field mt-2" placeholder="Required credit or source notice…" /></label>
-      </div>
-      <div className="mt-4 grid gap-3 rounded-xl border border-[var(--line)] p-4 sm:grid-cols-2">
-        <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={allowAi} onChange={(event) => setAllowAi(event.target.checked)} className="mt-0.5" /><span><strong>Permit AI processing</strong><br /><span className="text-[var(--muted)]">Generate timestamped dialogue chunks. They are approved automatically with the subtitle track.</span></span></label>
-        <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={allowDownload} onChange={(event) => setAllowDownload(event.target.checked)} className="mt-0.5" /><span><strong>Permit visitor downloads</strong><br /><span className="text-[var(--muted)]">Makes the original file eligible for download only after this track is approved.</span></span></label>
-      </div>
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="button" disabled={!titleId || !file || saving} onClick={() => void uploadSubtitle()} className="admin-primary disabled:opacity-50">{saving ? 'Processing…' : 'Upload subtitle track'}</button>
-        <span className="text-xs text-[var(--muted)]">Maximum 25 MB per track · UTF-8 text · multilingual-e5-small embeddings</span>
-      </div>
-      {message && <p className="mt-3 text-xs text-emerald-500">{message}</p>}
-      {error && <p className="mt-3 text-xs text-rose-500">{error}</p>}
-      <div className="mt-7">
-        <div className="flex items-center justify-between gap-3"><h4 className="text-sm font-semibold text-[var(--text)]">Uploaded tracks</h4><button type="button" onClick={() => void loadTracks()} className="text-xs text-[var(--accent)] underline">Refresh</button></div>
-        {loading ? <p className="mt-3 text-xs text-[var(--muted)]">Loading tracks…</p> : tracks.length === 0 ? <p className="mt-3 rounded-xl border border-dashed border-[var(--line)] p-4 text-xs text-[var(--muted)]">No subtitle tracks have been uploaded.</p> : <div className="mt-3 space-y-3">
-          {tracks.map((track) => {
-            const item = titles.find((candidate) => candidate.id === track.title_id)
-            const permissions = permissionEdits[track.id] ?? { allowAi: track.allow_ai, allowDownload: track.allow_download }
-            const permissionsChanged = permissions.allowAi !== track.allow_ai || permissions.allowDownload !== track.allow_download
-            const busy = updatingTrackId === track.id
-            return <article key={track.id} className="rounded-xl border border-[var(--line)] p-3">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0"><p className="text-sm font-medium text-[var(--text)]">{item?.title ?? 'Unknown title'} · {track.language_code.toUpperCase()} · {track.track_label || track.file_name}</p><p className="mt-1 text-[10px] text-[var(--muted)]">{track.season_number ? 'S' + track.season_number + ' E' + track.episode_number + ' · ' : ''}{track.cue_count} cues · {track.source_name}</p><span className="mt-2 inline-flex rounded-full border border-[var(--line)] px-2 py-1 text-[10px] text-[var(--muted)]">{track.status}</span></div>
-                <div className="flex flex-wrap gap-2">
-                  {track.status !== 'approved' && <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void setTrackStatus(track, 'approved')} className="admin-secondary disabled:opacity-50">Approve track{track.allow_ai ? ' + all AI chunks' : ''}</button>}
-                  {track.status !== 'rejected' && <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void setTrackStatus(track, 'rejected')} className="admin-secondary disabled:opacity-50">Reject</button>}
-                  {track.status !== 'draft' && <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void setTrackStatus(track, 'draft')} className="admin-secondary disabled:opacity-50">Return to draft</button>}
-                  <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void deleteTrack(track)} className="admin-secondary disabled:opacity-50">Delete</button>
-                </div>
+    <section className="mt-7">
+      <header className="mb-6">
+        <h2 className="font-serif text-2xl text-[var(--text)]">Subtitle library</h2>
+        <p className="mt-2 max-w-xl text-sm leading-7 text-[var(--muted)]">Upload and manage subtitle tracks independently from AI knowledge documents. Approve a track once to approve all of its AI chunks together; AI processing and visitor downloads remain separate permissions.</p>
+      </header>
+      {titles.length === 0 ? (
+        <div className="admin-panel">
+          <p className="text-sm text-[var(--muted)]">Add a title to the catalogue first.</p>
+        </div>
+      ) : (
+        <div className="admin-panel">
+          <div ref={titlePickerRef} className="relative w-full">
+            <label className="admin-label">Search or choose a title
+              <div className="admin-search-wrap mt-2">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-search-icon"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+                <input
+                  type="text"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded={titleSearchOpen}
+                  aria-controls="subtitle-title-results"
+                  value={titleSearchOpen ? titleSearch : (selectedTitle?.title ?? '')}
+                  onFocus={() => { setTitleSearch(selectedTitle?.title ?? ''); setTitleSearchOpen(true) }}
+                  onChange={(event) => { setTitleSearch(event.target.value); setTitleSearchOpen(true) }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') {
+                      setTitleSearchOpen(false)
+                      event.preventDefault()
+                    } else if (event.key === 'Enter' && titleSearchOpen && filteredTitles.length > 0) {
+                      event.preventDefault()
+                      chooseTitle(filteredTitles[0].id)
+                    }
+                  }}
+                  className={selectedTitle && !titleSearchOpen ? "admin-field admin-search-field is-selected pr-14" : "admin-field admin-search-field pr-14"}
+                  placeholder="Type to search, or open to browse all titles"
+                />
+                {titleSearchOpen && titleSearch.length > 0 && (
+                  <button
+                    type="button"
+                    aria-label="Clear title search"
+                    title="Clear search"
+                    onClick={() => setTitleSearch('')}
+                    className="absolute right-2 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 active:scale-95"
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="h-5 w-5"><path d="m18 6-12 12M6 6l12 12" /></svg>
+                  </button>
+                )}
               </div>
-              <div className="mt-3 grid gap-3 rounded-lg bg-[var(--page)]/70 p-3 sm:grid-cols-2">
-                <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={permissions.allowAi} disabled={Boolean(updatingTrackId)} onChange={(event) => editPermissions(track, { allowAi: event.target.checked })} className="mt-0.5" /><span><strong>AI processing</strong><br /><span className="text-[var(--muted)]">Turn off to remove this track’s chunks from search. Turn on to create any missing chunks.</span></span></label>
-                <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={permissions.allowDownload} disabled={Boolean(updatingTrackId)} onChange={(event) => editPermissions(track, { allowDownload: event.target.checked })} className="mt-0.5" /><span><strong>Visitor downloads</strong><br /><span className="text-[var(--muted)]">Changes whether the original file can be downloaded after track approval.</span></span></label>
+            </label>
+            {titleSearchOpen && (
+              <div id="subtitle-title-results" role="listbox" aria-label="Matching titles" className="absolute left-0 right-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-2xl">
+                <p className="px-3 py-2 text-xs text-[var(--muted)]">
+                  {titleSearch.trim()
+                    ? filteredTitles.length === 0
+                      ? 'No matching titles'
+                      : ` ${filteredTitles.length} matching ${filteredTitles.length === 1 ? 'title' : 'titles'}`
+                    : `Browse all ${titles.length} titles`}
+                </p>
+                {filteredTitles.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="option"
+                    aria-selected={item.id === titleId}
+                    onClick={() => chooseTitle(item.id)}
+                    className={item.id === titleId
+                      ? 'flex w-full items-center justify-between gap-3 rounded-lg border border-[var(--accent)] bg-[var(--surface)] p-3 text-left'
+                      : 'flex w-full items-center justify-between gap-3 rounded-lg border border-transparent p-3 text-left transition hover:border-[var(--line)] hover:bg-[var(--surface)]'}
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      {item.poster_url
+                        ? <img src={item.poster_url} alt="" loading="lazy" className="h-12 w-8 shrink-0 rounded-md border border-[var(--line)] object-cover shadow-sm" />
+                        : <span aria-hidden="true" className="flex h-12 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--page)] text-[var(--muted)]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4m8 0h4M4 16h4m8 0h4" /></svg></span>}
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium text-[var(--text)]">{item.title} <span className="text-xs text-[var(--muted)]">({item.year})</span></span>
+                        <span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? 'Movie' : 'Series'} · {item.genre || 'No genre set'}</span>
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{item.id === titleId ? 'Selected' : 'Select'}</span>
+                  </button>
+                ))}
+                {filteredTitles.length === 0 && <p className="px-3 pb-3 text-sm text-[var(--muted)]">Try another title, release year, or genre.</p>}
               </div>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                <span className="text-[10px] text-[var(--muted)]">AI: {track.allow_ai ? 'permitted' : 'off'} · Download: {track.allow_download ? 'permitted' : 'off'}</span>
-                <button type="button" disabled={Boolean(updatingTrackId) || (!permissionsChanged && !permissions.allowAi)} onClick={() => void saveTrackPermissions(track)} className="admin-secondary disabled:opacity-50">{busy ? 'Saving…' : permissions.allowAi && !permissionsChanged ? 'Sync AI chunks' : 'Save permissions'}</button>
-              </div>
-            </article>
-          })}
-        </div>}
-      </div>
+            )}
+            {selectedTitle && <p className="mt-3 text-xs text-[var(--muted)]">Selected title: <span className="font-medium text-[var(--text)]">{selectedTitle.title} ({selectedTitle.year})</span> · Click the field to change it.</p>}
+          </div>
+
+          <div className="mt-6 grid gap-3 md:grid-cols-2">
+            <label className="admin-label">Language
+              <select value={language} onChange={(event) => setLanguage(event.target.value as 'en' | 'fa')} className="admin-field mt-2"><option value="fa">Persian</option><option value="en">English</option></select>
+            </label>
+            <label className="admin-label">Track label
+              <input value={label} onChange={(event) => setLabel(event.target.value)} className="admin-field mt-2" placeholder="e.g. Persian release subtitles" />
+            </label>
+            {selectedTitle?.kind === 'series' && <>
+              <label className="admin-label">Season number<input type="number" min="1" value={season} onChange={(event) => setSeason(event.target.value)} className="admin-field mt-2" /></label>
+              <label className="admin-label">Episode number<input type="number" min="1" value={episode} onChange={(event) => setEpisode(event.target.value)} className="admin-field mt-2" /></label>
+            </>}
+            <label className="admin-label">Subtitle file
+              <input type="file" accept=".srt,.vtt,.ass,.ssa" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="admin-field mt-2" />
+            </label>
+            <label className="admin-label">Source name<input value={sourceName} onChange={(event) => setSourceName(event.target.value)} className="admin-field mt-2" /></label>
+            <label className="admin-label">Source URL<input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} className="admin-field mt-2" placeholder="https://…" /></label>
+            <label className="admin-label">Licence / permission basis<input value={license} onChange={(event) => setLicense(event.target.value)} className="admin-field mt-2" /></label>
+            <label className="admin-label md:col-span-2">Attribution<textarea rows={2} value={attribution} onChange={(event) => setAttribution(event.target.value)} className="admin-field mt-2" placeholder="Required credit or source notice…" /></label>
+          </div>
+          <div className="mt-4 grid gap-3 rounded-xl border border-[var(--line)] p-4 sm:grid-cols-2">
+            <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={allowAi} onChange={(event) => setAllowAi(event.target.checked)} className="mt-0.5" /><span><strong>Permit AI processing</strong><br /><span className="text-[var(--muted)]">Generate timestamped dialogue chunks. They are approved automatically with the subtitle track.</span></span></label>
+            <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={allowDownload} onChange={(event) => setAllowDownload(event.target.checked)} className="mt-0.5" /><span><strong>Permit visitor downloads</strong><br /><span className="text-[var(--muted)]">Makes the original file eligible for download only after this track is approved.</span></span></label>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button type="button" disabled={!titleId || !file || saving} onClick={() => void uploadSubtitle()} className="admin-primary disabled:opacity-50">{saving ? 'Processing…' : 'Upload subtitle track'}</button>
+            <span className="text-xs text-[var(--muted)]">Maximum 25 MB per track · UTF-8 text · multilingual-e5-small embeddings</span>
+          </div>
+          {message && <p role="status" className="mt-3 text-xs text-emerald-500">{message}</p>}
+          {error && <p role="alert" className="mt-3 text-xs text-rose-500">{error}</p>}
+
+          <div className="mt-7">
+            <div className="flex items-center justify-between gap-3"><h3 className="font-serif text-xl text-[var(--text)]">Uploaded tracks</h3><button type="button" onClick={() => void loadTracks()} className="text-xs text-[var(--accent)] underline">Refresh</button></div>
+            {loading ? <p className="mt-3 text-xs text-[var(--muted)]">Loading tracks…</p> : tracks.length === 0 ? <p className="mt-3 rounded-xl border border-dashed border-[var(--line)] p-4 text-xs text-[var(--muted)]">No subtitle tracks have been uploaded.</p> : <div className="mt-3 space-y-3">
+              {tracks.map((track) => {
+                const item = titles.find((candidate) => candidate.id === track.title_id)
+                const permissions = permissionEdits[track.id] ?? { allowAi: track.allow_ai, allowDownload: track.allow_download }
+                const permissionsChanged = permissions.allowAi !== track.allow_ai || permissions.allowDownload !== track.allow_download
+                const busy = updatingTrackId === track.id
+                return <article key={track.id} className="rounded-xl border border-[var(--line)] p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0"><p className="text-sm font-medium text-[var(--text)]">{item?.title ?? 'Unknown title'} · {track.language_code.toUpperCase()} · {track.track_label || track.file_name}</p><p className="mt-1 text-[10px] text-[var(--muted)]">{track.season_number ? 'S' + track.season_number + ' E' + track.episode_number + ' · ' : ''}{track.cue_count} cues · {track.source_name}</p><span className="mt-2 inline-flex rounded-full border border-[var(--line)] px-2 py-1 text-[10px] text-[var(--muted)]">{track.status}</span></div>
+                    <div className="flex flex-wrap gap-2">
+                      {track.status !== 'approved' && <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void setTrackStatus(track, 'approved')} className="admin-secondary disabled:opacity-50">Approve track{track.allow_ai ? ' + all AI chunks' : ''}</button>}
+                      {track.status !== 'rejected' && <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void setTrackStatus(track, 'rejected')} className="admin-secondary disabled:opacity-50">Reject</button>}
+                      {track.status !== 'draft' && <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void setTrackStatus(track, 'draft')} className="admin-secondary disabled:opacity-50">Return to draft</button>}
+                      <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void deleteTrack(track)} className="admin-secondary disabled:opacity-50">Delete</button>
+                    </div>
+                  </div>
+                  <div className="mt-3 grid gap-3 rounded-lg bg-[var(--page)]/70 p-3 sm:grid-cols-2">
+                    <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={permissions.allowAi} disabled={Boolean(updatingTrackId)} onChange={(event) => editPermissions(track, { allowAi: event.target.checked })} className="mt-0.5" /><span><strong>AI processing</strong><br /><span className="text-[var(--muted)]">Turn off to remove this track’s chunks from search. Turn on to create any missing chunks.</span></span></label>
+                    <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={permissions.allowDownload} disabled={Boolean(updatingTrackId)} onChange={(event) => editPermissions(track, { allowDownload: event.target.checked })} className="mt-0.5" /><span><strong>Visitor downloads</strong><br /><span className="text-[var(--muted)]">Changes whether the original file can be downloaded after track approval.</span></span></label>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-[10px] text-[var(--muted)]">AI: {track.allow_ai ? 'permitted' : 'off'} · Download: {track.allow_download ? 'permitted' : 'off'}</span>
+                    <button type="button" disabled={Boolean(updatingTrackId) || (!permissionsChanged && !permissions.allowAi)} onClick={() => void saveTrackPermissions(track)} className="admin-secondary disabled:opacity-50">{busy ? 'Saving…' : permissions.allowAi && !permissionsChanged ? 'Sync AI chunks' : 'Save permissions'}</button>
+                  </div>
+                </article>
+              })}
+            </div>}
+          </div>
+        </div>
+      )}
     </section>
   )
+}
 }
