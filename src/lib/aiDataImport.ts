@@ -155,10 +155,10 @@ export async function parseKnowledgeFile(file: File): Promise<Record<string, unk
 export function recordsFromRows(rows: Record<string, unknown>[], sourceUrl = ''): ImportedSourceRecord[] {
   return rows.slice(0, 2000).flatMap((row, index) => {
     const titleEnglish = getField(row, [
-      'english_title', 'en_title', 'title_en', 'name_english', 'original_title', 'movie_title_en', 'title', 'name',
+      'english_title', 'en_title', 'title_en', 'titleenglish', 'name_english', 'original_title', 'movie_title_en', 'title', 'name',
     ])
     const titlePersian = getField(row, [
-      'persian_title', 'fa_title', 'title_fa', 'name_persian', 'local_title', 'penglish_title', 'title_persian',
+      'persian_title', 'fa_title', 'title_fa', 'titlepersian', 'name_persian', 'local_title', 'penglish_title', 'title_persian',
     ])
     const title = titleEnglish || titlePersian
     if (!title) return []
@@ -174,8 +174,8 @@ export function recordsFromRows(rows: Record<string, unknown>[], sourceUrl = '')
     const fallbackLanguage = genericLanguage.toLowerCase().startsWith('fa') ? 'fa' : detectLanguage(genericDescription)
     const persian = synopsisPersian || (fallbackLanguage === 'fa' ? genericDescription : '')
     const english = synopsisEnglish || (fallbackLanguage === 'en' ? genericDescription : '')
-    const id = getField(row, ['external_id', 'source_id', 'id', 'imdb_id', 'slug'])
-    const rowUrl = getField(row, ['source_url', 'url', 'link', 'movie_link'])
+    const id = getField(row, ['external_id', 'externalid', 'source_id', 'id', 'imdb_id', 'slug'])
+    const rowUrl = getField(row, ['source_url', 'sourceurl', 'url', 'link', 'movie_link'])
     const kindText = getField(row, ['kind', 'type', 'media_type', 'format']).toLowerCase()
     return [{
       titleEnglish,
