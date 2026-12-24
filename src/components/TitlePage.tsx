@@ -225,9 +225,10 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
   useEffect(() => {
     let active = true
     const loadSubtitleDownloads = async () => {
-      if (!supabase || !title) { setSubtitleDownloads([]); return }
+      const client = supabase
+      if (!client || !title) { setSubtitleDownloads([]); return }
       try {
-        const { data, error } = await supabase.from('ai_subtitle_tracks')
+        const { data, error } = await client.from('ai_subtitle_tracks')
           .select('id,language_code,track_label,file_name,file_format,storage_path,season_number,episode_number')
           .eq('title_id', title.id)
           .eq('status', 'approved')
@@ -237,7 +238,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
           .order('episode_number', { ascending: true })
         if (error || !data) { if (active) setSubtitleDownloads([]); return }
         const signed = await Promise.all(data.map(async (track) => {
-          const { data: urlData, error: urlError } = await supabase.storage
+          const { data: urlData, error: urlError } = await client.storage
             .from('glacier-subtitles')
             .createSignedUrl(track.storage_path, 3600, { download: track.file_name })
           if (urlError || !urlData?.signedUrl) return null
