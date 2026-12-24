@@ -32,5 +32,18 @@ when (
 )
 execute function public.sync_ai_subtitle_track_documents();
 
+-- Bring previously uploaded tracks into sync when this migration is first applied.
+update public.ai_title_documents as document
+set
+  status = case
+    when track.allow_ai and track.status = 'approved' then 'approved'
+    when track.allow_ai and track.status = 'rejected' then 'rejected'
+    else 'draft'
+  end,
+  updated_at = now()
+from public.ai_subtitle_tracks as track
+where document.title_id = track.title_id
+  and document.source_external_id like ('subtitle:' || track.id::text || ':%');
+
 comment on function public.sync_ai_subtitle_track_documents() is
   'Synchronizes the approval state of every AI document derived from a subtitle track. Track approval is the single bulk approval action; disabling AI permission returns derived documents to drafts.';
