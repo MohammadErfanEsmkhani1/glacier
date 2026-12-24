@@ -14,7 +14,8 @@ type TitlePageProps = { titleId?: string; titleSlug?: string }
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
 type DownloadVersion = 'subbed' | 'dubbed'
 type TitlePerson = Person & { sort_order: number }
-type DisplayPerson = { id: string; name: string; profilePosterUrl: string | null }\ntype SubtitleDownload = { id: string; language_code: 'en' | 'fa'; track_label: string; file_name: string; file_format: string; season_number: number | null; episode_number: number | null; signedUrl: string }
+type DisplayPerson = { id: string; name: string; profilePosterUrl: string | null }
+type SubtitleDownload = { id: string; language_code: 'en' | 'fa'; track_label: string; file_name: string; file_format: string; season_number: number | null; episode_number: number | null; signedUrl: string }
 
 const downloadQualities: {
   value: DownloadQuality
@@ -76,7 +77,8 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
   const [loadError, setLoadError] = useState('')
   const [selectedQuality, setSelectedQuality] = useState<DownloadQuality>('720p')
   const [selectedVersion, setSelectedVersion] = useState<DownloadVersion>('subbed')
-  const [downloadLinks, setDownloadLinks] = useState<Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>>>({})\n  const [subtitleDownloads, setSubtitleDownloads] = useState<SubtitleDownload[]>([])
+  const [downloadLinks, setDownloadLinks] = useState<Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>>>({})
+  const [subtitleDownloads, setSubtitleDownloads] = useState<SubtitleDownload[]>([])
 
   useEffect(() => {
     let active = true
@@ -471,7 +473,8 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                   </a>
                 </div>
               </div>
-            </motion.section>}\n            {subtitleDownloads.length > 0 && <section className="mt-8 rounded-2xl border border-[var(--line)] bg-[var(--surface)]/70 p-5 sm:p-7" aria-labelledby="subtitle-downloads-heading">
+            </motion.section>}
+            {subtitleDownloads.length > 0 && <section className="mt-8 rounded-2xl border border-[var(--line)] bg-[var(--surface)]/70 p-5 sm:p-7" aria-labelledby="subtitle-downloads-heading">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">{translate('Subtitle files')}</p>
                 <h2 id="subtitle-downloads-heading" className="mt-2 font-serif text-2xl text-[var(--text)]">{translate('Available subtitles')}</h2>
