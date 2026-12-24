@@ -225,12 +225,19 @@ export async function parseKnowledgeFile(file: File): Promise<Record<string, unk
 
 export function recordsFromRows(rows: Record<string, unknown>[], sourceUrl = ''): ImportedSourceRecord[] {
   return rows.slice(0, 50000).flatMap((row, index) => {
-    const titleEnglish = getField(row, [
-      'english_title', 'en_title', 'title_en', 'titleenglish', 'name_english', 'original_title', 'movie_title_en', 'title', 'name',
+    const explicitEnglishTitle = getField(row, [
+      'english_title', 'en_title', 'title_en', 'titleenglish', 'name_english', 'original_title', 'movie_title_en',
     ])
-    const titlePersian = getField(row, [
+    const explicitPersianTitle = getField(row, [
       'persian_title', 'fa_title', 'title_fa', 'titlepersian', 'name_persian', 'local_title', 'penglish_title', 'title_persian',
+      'عنوان فارسی', 'نام فارسی', 'نام فیلم فارسی',
     ])
+    const genericTitle = getField(row, [
+      'title', 'name', 'movie_name', 'video_title', 'film_name', 'عنوان', 'نام', 'نام فیلم', 'عنوان فیلم', 'نام اثر', 'عنوان اثر',
+    ])
+    const genericTitleLanguage = detectLanguage(genericTitle)
+    const titleEnglish = explicitEnglishTitle || (!explicitPersianTitle && genericTitle && genericTitleLanguage === 'en' ? genericTitle : '')
+    const titlePersian = explicitPersianTitle || (!explicitEnglishTitle && genericTitle && genericTitleLanguage === 'fa' ? genericTitle : '')
     const title = titleEnglish || titlePersian
     if (!title) return []
 
@@ -238,10 +245,10 @@ export function recordsFromRows(rows: Record<string, unknown>[], sourceUrl = '')
       'content_2', 'english_storyline', 'storyline_en', 'synopsis_en', 'plot_en', 'overview_en', 'description_en', 'summary_en',
     ])
     const explicitPersian = getField(row, [
-      'content_1', 'persian_storyline', 'storyline_fa', 'synopsis_fa', 'plot_fa', 'overview_fa', 'description_fa', 'summary_fa',
+      'content_1', 'persian_storyline', 'storyline_fa', 'synopsis_fa', 'plot_fa', 'overview_fa', 'description_fa', 'summary_fa', 'خلاصه داستان', 'شرح داستان', 'داستان', 'توضیحات',
     ])
-    const genericSummary = getField(row, ['plot_summary', 'plotsummary', 'short_summary', 'summary'])
-    const genericPlot = getField(row, ['plot', 'story', 'synopsis', 'description', 'overview', 'bio'])
+    const genericSummary = getField(row, ['plot_summary', 'plotsummary', 'short_summary', 'summary', 'خلاصه داستان', 'خلاصه', 'خلاصه فیلم'])
+    const genericPlot = getField(row, ['plot', 'story', 'synopsis', 'description', 'overview', 'bio', 'شرح داستان', 'داستان', 'توضیحات', 'متن داستان'])
     const genericDescription = [genericSummary, genericPlot].filter(Boolean).join('\n\nDetailed plot: ')
     const genericLanguage = getField(row, ['language', 'language_code', 'lang'])
     const detectedLanguage = genericLanguage.toLowerCase().startsWith('fa')
@@ -251,21 +258,21 @@ export function recordsFromRows(rows: Record<string, unknown>[], sourceUrl = '')
         : detectLanguage(genericDescription)
     const persian = explicitPersian || (detectedLanguage === 'fa' ? genericDescription : '')
     const english = explicitEnglish || (detectedLanguage === 'en' ? genericDescription : '')
-    const id = getField(row, ['external_id', 'externalid', 'source_id', 'id', 'imdb_id', 'slug', 'wiki_page'])
-    const rowUrl = getField(row, ['source_url', 'sourceurl', 'wiki_page', 'wikipage', 'url', 'link', 'movie_link', 'links'])
+    const id = getField(row, ['external_id', 'externalid', 'source_id', 'id', 'imdb_id', 'slug', 'wiki_page', 'شناسه', 'کد فیلم', 'کد'])
+    const rowUrl = getField(row, ['source_url', 'sourceurl', 'wiki_page', 'wikipage', 'url', 'link', 'movie_link', 'links', 'لینک', 'آدرس'])
     const kindText = getField(row, ['kind', 'type', 'media_type', 'format']).toLowerCase()
     return [{
       titleEnglish,
       titlePersian,
-      year: parseYear(getField(row, ['year', 'release_year', 'production_year', 'released'])),
+      year: parseYear(getField(row, ['year', 'release_year', 'production_year', 'released', 'سال', 'سال تولید', 'سال انتشار'])),
       kind: /series|tv|show|سریال/.test(kindText) ? 'series' : /movie|film|فیلم/.test(kindText) ? 'movie' : null,
       synopsisEnglish: english,
       synopsisPersian: persian,
-      genre: getField(row, ['genre', 'genres', 'category']),
-      director: getField(row, ['director', 'directors', 'created_by']),
-      cast: getField(row, ['cast', 'actors', 'actor', 'starring']),
-      runtime: getField(row, ['runtime', 'duration', 'time']),
-      rating: getField(row, ['rating', 'score', 'imdb']),
+      genre: getField(row, ['genre', 'genres', 'category', 'ژانر', 'ژانرها', 'دسته بندی']),
+      director: getField(row, ['director', 'directors', 'created_by', 'کارگردان', 'کارگردانان']),
+      cast: getField(row, ['cast', 'actors', 'actor', 'starring', 'بازیگران', 'بازیگر']),
+      runtime: getField(row, ['runtime', 'duration', 'time', 'مدت زمان', 'مدت', 'زمان']),
+      rating: getField(row, ['rating', 'score', 'imdb', 'امتیاز', 'نمره']),
       sourceUrl: rowUrl || sourceUrl,
       externalId: id || (keyOf(title) + '-' + (parseYear(getField(row, ['year', 'release_year', 'production_year'])) ?? 'undated') + '-' + (index + 1)),
       language: persian && !english ? 'fa' : 'en',
