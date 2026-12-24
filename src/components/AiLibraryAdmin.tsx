@@ -4,6 +4,7 @@ import { getCurrentLocale } from '../lib/i18n'
 import { fetchAllPages } from '../lib/paginatedQuery'
 import { AI_EMBEDDING_MODEL, embedDocument } from '../lib/aiEmbeddings'
 import { importKnowledgeSource, searchKnowledgeSources, type KnowledgeSourceHit } from '../lib/aiKnowledgeSources'
+import AiDataImportPanel from './AiDataImportPanel'
 
 type AiDocumentType = 'overview' | 'plot' | 'scene' | 'character' | 'theme' | 'setting' | 'cast' | 'other'
 type AiDocumentStatus = 'draft' | 'approved'
@@ -74,6 +75,7 @@ export default function AiLibraryAdmin() {
   const [searchingSources, setSearchingSources] = useState(false)
   const [saving, setSaving] = useState(false)
   const [indexingMetadata, setIndexingMetadata] = useState(false)
+  const [documentRefresh, setDocumentRefresh] = useState(0)
   const [indexProgress, setIndexProgress] = useState('')
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
@@ -130,7 +132,7 @@ export default function AiLibraryAdmin() {
         else setDocuments((data ?? []) as AiDocument[])
       }).finally(() => { if (active) setLoadingDocuments(false) })
     return () => { active = false }
-  }, [selectedTitleId])
+  }, [selectedTitleId, documentRefresh])
 
   function updateDraft<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft((current) => ({ ...current, [key]: value }))
@@ -167,10 +169,10 @@ export default function AiLibraryAdmin() {
     setSourceWarnings([])
     try {
       const query = sourceQuery.trim() || selectedTitle.title
-      // Search both languages. TVmaze is always checked in English so a
-      // same-name television adaptation can be found even for a film entry.
+      // TVmaze is limited to series. Persian Cinema JSON is searched from
+      // the Persian pass; Wikidata and Wikipedia are checked in both languages.
       const languageResults = await Promise.allSettled([
-        searchKnowledgeSources(query, 'en', { includeTvmaze: true }),
+        searchKnowledgeSources(query, 'en', { includeTvmaze: selectedTitle.kind === 'series' }),
         searchKnowledgeSources(query, 'fa'),
       ])
       const hits = languageResults.flatMap((result) => result.status === 'fulfilled' ? result.value.hits : [])
@@ -197,7 +199,7 @@ export default function AiLibraryAdmin() {
       const imported = await importKnowledgeSource(hit)
       setDraft((current) => ({
         ...current,
-        document_type: hit.provider === 'wikidata' ? 'other' : hit.provider === 'tvmaze' || hit.provider === 'tmdb' ? 'plot' : 'overview',
+        document_type: hit.provider === 'wikidata' ? 'other' : hit.provider === 'tvmaze' || (hit.provider === 'persian-cinema-json' && hit.recordType === 'movie') ? 'plot' : hit.provider === 'persian-cinema-json' && hit.recordType === 'actor' ? 'cast' : 'overview',
         document_title: hit.title,
         content: imported.content,
         language_code: hit.language,
@@ -474,6 +476,11 @@ export default function AiLibraryAdmin() {
                 </select>
               </label>
             </div>
+            <AiDataImportPanel
+              titles={titles}
+              selectedTitle={selectedTitle}
+              onImported={() => setDocumentRefresh((current) => current + 1)}
+            />
             <div className="mt-5 grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
               <label className="admin-label">Search public knowledge sources
                 <input value={sourceQuery} onChange={(event) => setSourceQuery(event.target.value)} className="admin-field mt-2" placeholder={selectedTitle?.title ?? 'Enter a movie or series title'} />
@@ -534,7 +541,7 @@ export default function AiLibraryAdmin() {
                 <label className="admin-label">Source URL<input type="url" value={draft.source_url ?? ''} onChange={(event) => updateDraft('source_url', event.target.value || null)} className="admin-field" placeholder="https://…" /></label>
                 <label className="admin-label">Source licence<input value={draft.source_license} onChange={(event) => updateDraft('source_license', event.target.value)} className="admin-field" placeholder="CC0, CC BY-SA 4.0, Original…" /></label>
                 <label className="admin-label">Attribution<textarea rows={2} value={draft.source_attribution} onChange={(event) => updateDraft('source_attribution', event.target.value)} className="admin-field" placeholder="Attribution shown with public search results" /></label>
-                <p className="text-[11px] leading-5 text-[var(--muted)]">Wikidata structured data is CC0. Wikipedia and TVmaze content has attribution and share-alike requirements. TMDB is governed by its API terms, requires its approved logo and notice in Glacier’s About/Credits section, and is only enabled for a confirmed eligible licence. Verify the source, title match, and terms before approval.</p>
+                <p className="text-[11px] leading-5 text-[var(--muted)]">Wikidata structured data is CC0. Wikipedia and TVmaze content has attribution and share-alike requirements. External datasets and scraped page metadata must retain their source URL and be checked for reuse rights before approval.</p>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" disabled={saving || !draft.content.trim()} onClick={() => void saveDocument('draft')} className="admin-secondary">{saving ? 'Saving…' : 'Save as draft'}</button>
                   <button type="button" disabled={saving || !draft.content.trim()} onClick={() => void saveDocument('approved')} className="admin-primary">{saving ? 'Indexing…' : 'Approve & index'}</button>
