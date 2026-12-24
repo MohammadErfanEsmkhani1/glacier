@@ -13,7 +13,9 @@ type Track = {
   file_format: string
   storage_path: string
   source_name: string
+  source_url: string | null
   source_license: string
+  source_attribution: string
   season_number: number | null
   episode_number: number | null
   status: 'draft' | 'approved' | 'rejected'
@@ -22,6 +24,7 @@ type Track = {
   cue_count: number
   created_at: string
 }
+type PermissionEdit = { allowAi: boolean; allowDownload: boolean }
 type Props = { titles: TitleOption[] }
 
 const formatOf = (fileName: string) => fileName.split('.').pop()?.toLowerCase() ?? ''
@@ -49,28 +52,98 @@ export default function AiSubtitleAdmin({ titles }: Props) {
   const [allowAi, setAllowAi] = useState(false)
   const [allowDownload, setAllowDownload] = useState(false)
   const [tracks, setTracks] = useState<Track[]>([])
+  const [permissionEdits, setPermissionEdits] = useState<Record<string, PermissionEdit>>({})
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [updatingTrackId, setUpdatingTrackId] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const selectedTitle = titles.find((item) => item.id === titleId)
 
   async function loadTracks() {
-    if (!supabase) return
+    const client = supabase
+    if (!client) return
     setLoading(true)
-    const { data, error: queryError } = await supabase.from('ai_subtitle_tracks')
-      .select('id,title_id,language_code,track_label,file_name,file_format,storage_path,source_name,source_license,season_number,episode_number,status,allow_ai,allow_download,cue_count,created_at')
+    const { data, error: queryError } = await client.from('ai_subtitle_tracks')
+      .select('id,title_id,language_code,track_label,file_name,file_format,storage_path,source_name,source_url,source_license,source_attribution,season_number,episode_number,status,allow_ai,allow_download,cue_count,created_at')
       .order('created_at', { ascending: false })
       .limit(150)
-    if (queryError) setError(queryError.message)
-    else setTracks((data ?? []) as Track[])
+    if (queryError) {
+      setError(queryError.message)
+    } else {
+      const rows = (data ?? []) as Track[]
+      setTracks(rows)
+      setPermissionEdits(Object.fromEntries(rows.map((track) => [track.id, {
+        allowAi: track.allow_ai,
+        allowDownload: track.allow_download,
+      }])))
+    }
     setLoading(false)
   }
 
   useEffect(() => { void loadTracks() }, [])
 
+  async function ensureAiDocuments(track: Track, reportProgress?: (text: string) => void) {
+    const client = supabase
+    if (!client) throw new Error('Supabase is not configured.')
+    const { data: storedFile, error: downloadError } = await client.storage
+      .from('glacier-subtitles')
+      .download(track.storage_path)
+    if (downloadError || !storedFile) throw downloadError ?? new Error('The original subtitle file could not be read.')
+
+    const cues = parseSubtitleFile(await storedFile.text(), track.file_format)
+    const chunks = chunkSubtitleCues(cues)
+    const { data: existingRows, error: existingError } = await client.from('ai_title_documents')
+      .select('source_external_id')
+      .eq('title_id', track.title_id)
+      .eq('document_type', 'scene')
+      .like('source_external_id', 'subtitle:' + track.id + ':%')
+    if (existingError) throw existingError
+
+    const existingIds = new Set((existingRows ?? []).map((row) => row.source_external_id).filter(Boolean))
+    const title = titles.find((item) => item.id === track.title_id)
+    if (!title) throw new Error('The linked catalogue title could not be found. Refresh the AI Library and retry.')
+
+    let added = 0
+    for (const chunk of chunks) {
+      const externalId = 'subtitle:' + track.id + ':' + chunk.index
+      if (existingIds.has(externalId)) continue
+      reportProgress?.('Embedding subtitle chunk ' + (chunk.index + 1) + ' of ' + chunks.length + '…')
+      const content = [
+        title.title,
+        track.season_number ? 'Season ' + track.season_number + ', Episode ' + track.episode_number : '',
+        track.language_code === 'fa' ? 'Persian dialogue' : 'English dialogue',
+        'Timestamp ' + formatTimestamp(chunk.startMs) + '–' + formatTimestamp(chunk.endMs) + '.',
+        chunk.text,
+      ].filter(Boolean).join('\n')
+      const embedding = await embedDocument(content)
+      const { error: insertError } = await client.from('ai_title_documents').insert({
+        title_id: track.title_id,
+        document_type: 'scene',
+        document_title: (track.track_label || track.file_name) + ' · ' + (track.season_number ? 'S' + track.season_number + 'E' + track.episode_number + ' · ' : '') + formatTimestamp(chunk.startMs),
+        content,
+        language_code: track.language_code,
+        source_name: track.source_name || 'Subtitle track',
+        source_url: track.source_url,
+        source_license: track.source_license || 'Unverified — administrator review required',
+        source_attribution: track.source_attribution || '',
+        source_external_id: externalId,
+        // The track-level trigger publishes these together when permission and approval allow it.
+        status: track.allow_ai && track.status === 'approved' ? 'approved' : 'draft',
+        embedding,
+        embedding_model: AI_EMBEDDING_MODEL,
+        updated_at: new Date().toISOString(),
+      })
+      if (insertError) throw insertError
+      existingIds.add(externalId)
+      added += 1
+    }
+    return { totalChunks: chunks.length, added }
+  }
+
   async function uploadSubtitle() {
-    if (!supabase || !selectedTitle || !file || saving) return
+    const client = supabase
+    if (!client || !selectedTitle || !file || saving) return
     const format = formatOf(file.name)
     if (!allowedFormats.includes(format)) { setError('Choose an SRT, VTT, ASS, or SSA file.'); return }
     if (file.size > 25 * 1024 * 1024) { setError('Subtitle files must be smaller than 25 MB.'); return }
@@ -85,19 +158,17 @@ export default function AiSubtitleAdmin({ titles }: Props) {
       const raw = await file.arrayBuffer()
       const digest = await crypto.subtle.digest('SHA-256', raw)
       const checksum = Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, '0')).join('')
-      const decoded = new TextDecoder('utf-8').decode(raw)
-      const cues = parseSubtitleFile(decoded, format)
-      const chunks = chunkSubtitleCues(cues)
+      const cues = parseSubtitleFile(new TextDecoder('utf-8').decode(raw), format)
       const trackId = crypto.randomUUID()
       const safeName = file.name.replace(/[^\p{L}\p{N}._-]+/gu, '_').slice(-150)
       storagePath = titleId + '/' + trackId + '/' + safeName
-      const { error: uploadError } = await supabase.storage.from('glacier-subtitles').upload(storagePath, file, {
+      const { error: uploadError } = await client.storage.from('glacier-subtitles').upload(storagePath, file, {
         upsert: false,
         contentType: format === 'vtt' ? 'text/vtt' : format === 'srt' ? 'application/x-subrip' : 'text/plain',
       })
       if (uploadError) throw uploadError
 
-      const { error: insertError } = await supabase.from('ai_subtitle_tracks').insert({
+      const newTrack: Track = {
         id: trackId,
         title_id: titleId,
         language_code: language,
@@ -109,82 +180,119 @@ export default function AiSubtitleAdmin({ titles }: Props) {
         source_url: sourceUrl.trim() || null,
         source_license: license.trim() || 'Unverified — administrator review required',
         source_attribution: attribution.trim(),
-        content_sha256: checksum,
         season_number: season ? Number(season) : null,
         episode_number: episode ? Number(episode) : null,
         status: 'draft',
         allow_ai: allowAi,
         allow_download: allowDownload,
         cue_count: cues.length,
+        created_at: new Date().toISOString(),
+      }
+      const { error: insertError } = await client.from('ai_subtitle_tracks').insert({
+        ...newTrack,
+        content_sha256: checksum,
       })
       if (insertError) throw insertError
       trackCreated = true
 
       let indexed = 0
       if (allowAi) {
-        setMessage('Subtitle file saved. Generating timestamped AI chunks…')
-        for (const chunk of chunks) {
-          setMessage('Embedding subtitle chunk ' + (chunk.index + 1) + ' of ' + chunks.length + '…')
-          const content = [
-            selectedTitle.title,
-            season ? 'Season ' + season + ', Episode ' + episode : '',
-            language === 'fa' ? 'Persian dialogue' : 'English dialogue',
-            'Timestamp ' + formatTimestamp(chunk.startMs) + '–' + formatTimestamp(chunk.endMs) + '.',
-            chunk.text,
-          ].filter(Boolean).join('\n')
-          const embedding = await embedDocument(content)
-          const { error: documentError } = await supabase.from('ai_title_documents').insert({
-            title_id: titleId,
-            document_type: 'scene',
-            document_title: (label.trim() || file.name) + ' · ' + (season ? 'S' + season + 'E' + episode + ' · ' : '') + formatTimestamp(chunk.startMs),
-            content,
-            language_code: language,
-            source_name: sourceName.trim() || 'Subtitle track',
-            source_url: sourceUrl.trim() || null,
-            source_license: license.trim() || 'Unverified — administrator review required',
-            source_attribution: attribution.trim(),
-            source_external_id: 'subtitle:' + trackId + ':' + chunk.index,
-            status: 'draft',
-            embedding,
-            embedding_model: AI_EMBEDDING_MODEL,
-            updated_at: new Date().toISOString(),
-          })
-          if (documentError) throw documentError
-          indexed += 1
-        }
+        setMessage('Subtitle file saved. Preparing timestamped AI chunks…')
+        const result = await ensureAiDocuments(newTrack, setMessage)
+        indexed = result.added
       }
-      setMessage('Saved the subtitle track as a draft (' + cues.length + ' cues). ' + (allowAi ? indexed + ' timestamped AI chunks were also saved as drafts.' : 'AI indexing was not requested.'))
+      setMessage('Saved the subtitle track as a draft (' + cues.length + ' cues). ' + (allowAi ? indexed + ' new AI chunks were created as drafts; approving the track will approve them all together.' : 'AI processing is currently disabled; you can enable it later.'))
       setFile(null)
       setLabel(''); setSourceUrl(''); setAttribution(''); setSeason(''); setEpisode('')
       await loadTracks()
     } catch (uploadError) {
       if (storagePath && !trackCreated) {
-        await supabase.storage.from('glacier-subtitles').remove([storagePath])
+        await client.storage.from('glacier-subtitles').remove([storagePath])
       }
       setError(uploadError instanceof Error ? uploadError.message : 'The subtitle file could not be saved.')
-      setMessage('')
+      setMessage(trackCreated ? 'The track and original file are saved. You can retry AI indexing using its permission controls below.' : '')
+      await loadTracks()
     } finally {
       setSaving(false)
     }
   }
 
+  function editPermissions(track: Track, change: Partial<PermissionEdit>) {
+    setPermissionEdits((current) => ({
+      ...current,
+      [track.id]: {
+        allowAi: current[track.id]?.allowAi ?? track.allow_ai,
+        allowDownload: current[track.id]?.allowDownload ?? track.allow_download,
+        ...change,
+      },
+    }))
+  }
+
+  async function saveTrackPermissions(track: Track) {
+    const client = supabase
+    if (!client || updatingTrackId) return
+    const next = permissionEdits[track.id] ?? { allowAi: track.allow_ai, allowDownload: track.allow_download }
+    setUpdatingTrackId(track.id); setError(''); setMessage('')
+    try {
+      // Generate any missing chunks before enabling the permission. Existing chunks are detected by stable IDs.
+      if (next.allowAi) {
+        setMessage('Checking and indexing missing subtitle chunks…')
+        const result = await ensureAiDocuments(track, setMessage)
+        if (result.added > 0) setMessage('Created ' + result.added + ' missing AI chunk(s). Saving permissions…')
+      }
+      const { error: updateError } = await client.from('ai_subtitle_tracks')
+        .update({ allow_ai: next.allowAi, allow_download: next.allowDownload })
+        .eq('id', track.id)
+      if (updateError) throw updateError
+      setMessage('Permissions saved. ' + (next.allowAi ? 'The AI chunks follow this track’s approval status.' : 'AI chunks are now hidden from AI search; they are retained as drafts and can be re-enabled later.'))
+      await loadTracks()
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'The subtitle permissions could not be saved.')
+    } finally {
+      setUpdatingTrackId('')
+    }
+  }
+
   async function setTrackStatus(track: Track, status: Track['status']) {
-    if (!supabase) return
-    setError(''); setMessage('')
-    const { error: updateError } = await supabase.from('ai_subtitle_tracks').update({ status }).eq('id', track.id)
-    if (updateError) setError(updateError.message)
-    else { setMessage('Track status updated.'); await loadTracks() }
+    const client = supabase
+    if (!client || updatingTrackId) return
+    setUpdatingTrackId(track.id); setError(''); setMessage('')
+    try {
+      if (status === 'approved' && track.allow_ai) {
+        setMessage('Checking that all AI chunks exist before approval…')
+        await ensureAiDocuments(track, setMessage)
+      }
+      const { error: updateError } = await client.from('ai_subtitle_tracks').update({ status }).eq('id', track.id)
+      if (updateError) throw updateError
+      const chunkMessage = track.allow_ai ? ' The track and all its AI chunks are approved together.' : ''
+      setMessage('Track status updated.' + chunkMessage)
+      await loadTracks()
+    } catch (updateError) {
+      setError(updateError instanceof Error ? updateError.message : 'The subtitle track could not be updated.')
+    } finally {
+      setUpdatingTrackId('')
+    }
   }
 
   async function deleteTrack(track: Track) {
-    if (!supabase || !window.confirm('Delete this subtitle track and its original file? AI documents already created from it are separate and will not be deleted.')) return
-    const { error: storageError } = await supabase.storage.from('glacier-subtitles').remove([track.storage_path])
-    const { error: rowError } = await supabase.from('ai_subtitle_tracks').delete().eq('id', track.id)
-    if (rowError) setError(rowError.message)
-    else {
-      if (storageError) setError('Track row deleted, but storage cleanup failed: ' + storageError.message)
-      else setMessage('Subtitle track deleted. AI documents remain unchanged.')
+    const client = supabase
+    if (!client || updatingTrackId || !window.confirm('Delete this subtitle track, its original file, and the AI chunks derived from it?')) return
+    setUpdatingTrackId(track.id); setError(''); setMessage('')
+    try {
+      const { error: documentError } = await client.from('ai_title_documents').delete()
+        .eq('title_id', track.title_id)
+        .like('source_external_id', 'subtitle:' + track.id + ':%')
+      if (documentError) throw documentError
+      const { error: storageError } = await client.storage.from('glacier-subtitles').remove([track.storage_path])
+      if (storageError) throw storageError
+      const { error: rowError } = await client.from('ai_subtitle_tracks').delete().eq('id', track.id)
+      if (rowError) throw rowError
+      setMessage('Subtitle track and its derived AI chunks were deleted.')
       await loadTracks()
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'The subtitle track could not be deleted.')
+    } finally {
+      setUpdatingTrackId('')
     }
   }
 
@@ -192,7 +300,7 @@ export default function AiSubtitleAdmin({ titles }: Props) {
     <section className="mt-8 rounded-2xl border border-[var(--line)] bg-[var(--page)]/60 p-4 sm:p-5">
       <div>
         <h3 className="font-serif text-xl text-[var(--text)]">Subtitle library</h3>
-        <p className="mt-1 max-w-3xl text-xs leading-5 text-[var(--muted)]">Attach original SRT, VTT, ASS or SSA tracks to a movie or a specific series episode. AI indexing and visitor downloads are separate permissions. Every upload starts private and unapproved.</p>
+        <p className="mt-1 max-w-3xl text-xs leading-5 text-[var(--muted)]">Approve a subtitle track once and all of its AI chunks are approved together. AI processing and visitor downloads can be changed independently at any time.</p>
       </div>
       <div className="mt-5 grid gap-3 md:grid-cols-2">
         <label className="admin-label md:col-span-2">Catalogue title
@@ -220,27 +328,40 @@ export default function AiSubtitleAdmin({ titles }: Props) {
         <label className="admin-label md:col-span-2">Attribution<textarea rows={2} value={attribution} onChange={(event) => setAttribution(event.target.value)} className="admin-field mt-2" placeholder="Required credit or source notice…" /></label>
       </div>
       <div className="mt-4 grid gap-3 rounded-xl border border-[var(--line)] p-4 sm:grid-cols-2">
-        <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={allowAi} onChange={(event) => setAllowAi(event.target.checked)} className="mt-0.5" /><span><strong>Permit AI processing</strong><br /><span className="text-[var(--muted)]">Generate timestamped dialogue chunks and semantic embeddings. They remain drafts until approved in the AI knowledge list.</span></span></label>
+        <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={allowAi} onChange={(event) => setAllowAi(event.target.checked)} className="mt-0.5" /><span><strong>Permit AI processing</strong><br /><span className="text-[var(--muted)]">Generate timestamped dialogue chunks. They are approved automatically with the subtitle track.</span></span></label>
         <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={allowDownload} onChange={(event) => setAllowDownload(event.target.checked)} className="mt-0.5" /><span><strong>Permit visitor downloads</strong><br /><span className="text-[var(--muted)]">Makes the original file eligible for download only after this track is approved.</span></span></label>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" disabled={!titleId || !file || saving} onClick={() => void uploadSubtitle()} className="admin-primary disabled:opacity-50">{saving ? 'Processing…' : 'Upload subtitle track'}</button>
-        <span className="text-xs text-[var(--muted)]">Maximum 25 MB per track · UTF-8 text · AI_EMBEDDING_MODEL</span>
+        <span className="text-xs text-[var(--muted)]">Maximum 25 MB per track · UTF-8 text · multilingual-e5-small embeddings</span>
       </div>
       {message && <p className="mt-3 text-xs text-emerald-500">{message}</p>}
       {error && <p className="mt-3 text-xs text-rose-500">{error}</p>}
       <div className="mt-7">
         <div className="flex items-center justify-between gap-3"><h4 className="text-sm font-semibold text-[var(--text)]">Uploaded tracks</h4><button type="button" onClick={() => void loadTracks()} className="text-xs text-[var(--accent)] underline">Refresh</button></div>
-        {loading ? <p className="mt-3 text-xs text-[var(--muted)]">Loading tracks…</p> : tracks.length === 0 ? <p className="mt-3 rounded-xl border border-dashed border-[var(--line)] p-4 text-xs text-[var(--muted)]">No subtitle tracks have been uploaded.</p> : <div className="mt-3 space-y-2">
+        {loading ? <p className="mt-3 text-xs text-[var(--muted)]">Loading tracks…</p> : tracks.length === 0 ? <p className="mt-3 rounded-xl border border-dashed border-[var(--line)] p-4 text-xs text-[var(--muted)]">No subtitle tracks have been uploaded.</p> : <div className="mt-3 space-y-3">
           {tracks.map((track) => {
             const item = titles.find((candidate) => candidate.id === track.title_id)
-            return <article key={track.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] p-3">
-              <div className="min-w-0"><p className="text-sm font-medium text-[var(--text)]">{item?.title ?? 'Unknown title'} · {track.language_code.toUpperCase()} · {track.track_label || track.file_name}</p><p className="mt-1 text-[10px] text-[var(--muted)]">{track.season_number ? 'S' + track.season_number + ' E' + track.episode_number + ' · ' : ''}{track.cue_count} cues · {track.source_name} · AI: {track.allow_ai ? 'yes' : 'no'} · Download: {track.allow_download ? 'yes' : 'no'}</p><span className="mt-2 inline-flex rounded-full border border-[var(--line)] px-2 py-1 text-[10px] text-[var(--muted)]">{track.status}</span></div>
-              <div className="flex flex-wrap gap-2">
-                {track.status !== 'approved' && <button type="button" onClick={() => void setTrackStatus(track, 'approved')} className="admin-secondary">Approve track</button>}
-                {track.status !== 'rejected' && <button type="button" onClick={() => void setTrackStatus(track, 'rejected')} className="admin-secondary">Reject</button>}
-                {track.status !== 'draft' && <button type="button" onClick={() => void setTrackStatus(track, 'draft')} className="admin-secondary">Return to draft</button>}
-                <button type="button" onClick={() => void deleteTrack(track)} className="admin-secondary">Delete</button>
+            const permissions = permissionEdits[track.id] ?? { allowAi: track.allow_ai, allowDownload: track.allow_download }
+            const permissionsChanged = permissions.allowAi !== track.allow_ai || permissions.allowDownload !== track.allow_download
+            const busy = updatingTrackId === track.id
+            return <article key={track.id} className="rounded-xl border border-[var(--line)] p-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0"><p className="text-sm font-medium text-[var(--text)]">{item?.title ?? 'Unknown title'} · {track.language_code.toUpperCase()} · {track.track_label || track.file_name}</p><p className="mt-1 text-[10px] text-[var(--muted)]">{track.season_number ? 'S' + track.season_number + ' E' + track.episode_number + ' · ' : ''}{track.cue_count} cues · {track.source_name}</p><span className="mt-2 inline-flex rounded-full border border-[var(--line)] px-2 py-1 text-[10px] text-[var(--muted)]">{track.status}</span></div>
+                <div className="flex flex-wrap gap-2">
+                  {track.status !== 'approved' && <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void setTrackStatus(track, 'approved')} className="admin-secondary disabled:opacity-50">Approve track{track.allow_ai ? ' + all AI chunks' : ''}</button>}
+                  {track.status !== 'rejected' && <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void setTrackStatus(track, 'rejected')} className="admin-secondary disabled:opacity-50">Reject</button>}
+                  {track.status !== 'draft' && <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void setTrackStatus(track, 'draft')} className="admin-secondary disabled:opacity-50">Return to draft</button>}
+                  <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void deleteTrack(track)} className="admin-secondary disabled:opacity-50">Delete</button>
+                </div>
+              </div>
+              <div className="mt-3 grid gap-3 rounded-lg bg-[var(--page)]/70 p-3 sm:grid-cols-2">
+                <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={permissions.allowAi} disabled={Boolean(updatingTrackId)} onChange={(event) => editPermissions(track, { allowAi: event.target.checked })} className="mt-0.5" /><span><strong>AI processing</strong><br /><span className="text-[var(--muted)]">Turn off to remove this track’s chunks from search. Turn on to create any missing chunks.</span></span></label>
+                <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={permissions.allowDownload} disabled={Boolean(updatingTrackId)} onChange={(event) => editPermissions(track, { allowDownload: event.target.checked })} className="mt-0.5" /><span><strong>Visitor downloads</strong><br /><span className="text-[var(--muted)]">Changes whether the original file can be downloaded after track approval.</span></span></label>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <span className="text-[10px] text-[var(--muted)]">AI: {track.allow_ai ? 'permitted' : 'off'} · Download: {track.allow_download ? 'permitted' : 'off'}</span>
+                <button type="button" disabled={Boolean(updatingTrackId) || !permissionsChanged} onClick={() => void saveTrackPermissions(track)} className="admin-secondary disabled:opacity-50">{busy ? 'Saving…' : 'Save permissions'}</button>
               </div>
             </article>
           })}
