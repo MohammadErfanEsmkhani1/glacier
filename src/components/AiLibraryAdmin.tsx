@@ -469,7 +469,7 @@ export default function AiLibraryAdmin() {
                 <input value={searchText} onChange={(event) => setSearchText(event.target.value)} className="admin-field mt-2" placeholder="Search title, category or year" />
               </label>
               <label className="admin-label">Selected title
-                <select value={selectedTitleId} onChange={(event) => { setSelectedTitleId(event.target.value); setSourceQuery(titles.find((title) => title.id === event.target.value)?.title ?? ''); setSourceHits([]); startNewDocument() }} className="admin-field mt-2">
+                <select value={selectedTitleId} onChange={(event) => { setSelectedTitleId(event.target.value); setSourceQuery(titles.find((title) => title.id === event.target.value)?.title ?? ''); setSourceHits([]); setSourceWarnings([]); startNewDocument() }} className="admin-field mt-2">
                   {filteredTitles.map((title) => <option key={title.id} value={title.id}>{title.title} · {title.kind} · {title.release_year ?? '—'}</option>)}
                 </select>
               </label>
