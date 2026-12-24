@@ -217,7 +217,14 @@ as $function$
           + (candidates.original_keyword_score / (candidates.original_keyword_score + 0.10)) * 0.15
           + (candidates.synonym_keyword_score / (candidates.synonym_keyword_score + 0.10)) * 0.03
         )
-        -- Without the auxiliary embedding, synonyms remain a small lexical hint.
+        -- If only the auxiliary embedding failed, retain a small lexical synonym hint.
+        when p_query_embedding is not null
+          and btrim(coalesce(p_synonym_query_text, '')) <> '' then (
+          candidates.original_vector_score * 0.75
+          + (candidates.original_keyword_score / (candidates.original_keyword_score + 0.10)) * 0.15
+          + (candidates.synonym_keyword_score / (candidates.synonym_keyword_score + 0.10)) * 0.10
+        )
+        -- With no Persian expansion, preserve the original scoring behavior exactly.
         when p_query_embedding is not null then (
           candidates.original_vector_score * 0.80
           + (candidates.original_keyword_score / (candidates.original_keyword_score + 0.10)) * 0.20
