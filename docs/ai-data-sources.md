@@ -81,10 +81,6 @@ Excel files are read with the pinned SheetJS Community Edition 0.20.3 ESM module
 7. Keep plot summaries distinct from scene-level descriptions. Do not invent a scene from a synopsis.
 8. Do not import images, posters, subtitles, screenplays, reviews, or large scraped datasets without separately checking their rights.
 9. Do not expose private API keys or Supabase service-role credentials in browser code.
-
-## Sources not connected
-
-- TMDB: removed from this project at the user's request.
 - OMDb: no clearly suitable open licence for retaining and re-embedding its plot/cast response data was established for this project.
 - AniList: its API terms restrict bulk collection/hoarding and constrain competing-service uses; it is not treated as an eligible catalogue backend.
 - IMDb downloadable datasets: their terms do not make them a suitable source for building a public online/offline movie-information database.
