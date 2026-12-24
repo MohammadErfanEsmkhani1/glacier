@@ -71,6 +71,7 @@ export default function AiSubtitleAdmin({ titles }: Props) {
     }
     setSaving(true); setError(''); setMessage('Reading and parsing the subtitle file…')
     let storagePath = ''
+    let trackCreated = false
     try {
       const raw = await file.arrayBuffer()
       const digest = await crypto.subtle.digest('SHA-256', raw)
@@ -108,6 +109,7 @@ export default function AiSubtitleAdmin({ titles }: Props) {
         cue_count: cues.length,
       })
       if (insertError) throw insertError
+      trackCreated = true
 
       let indexed = 0
       if (allowAi) {
@@ -146,7 +148,7 @@ export default function AiSubtitleAdmin({ titles }: Props) {
       setLabel(''); setSourceUrl(''); setAttribution(''); setSeason(''); setEpisode('')
       await loadTracks()
     } catch (uploadError) {
-      if (storagePath) {
+      if (storagePath && !trackCreated) {
         await supabase.storage.from('glacier-subtitles').remove([storagePath])
       }
       setError(uploadError instanceof Error ? uploadError.message : 'The subtitle file could not be saved.')
