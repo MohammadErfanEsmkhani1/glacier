@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { embedQuery, AI_EMBEDDING_MODEL } from './aiEmbeddings'
+import { expandPersianSearchQuery } from './persianSearchExpansion'
 
 export type AiSearchResult = {
   document_id: string
@@ -44,15 +45,29 @@ export async function searchAiTitles(query: string): Promise<{
 
   let embedding: number[] | null = null
   let modelError = ''
+  let synonymEmbedding: number[] | null = null
+  const persianExpansion = expandPersianSearchQuery(query)
   try {
     embedding = await embedQuery(query)
   } catch (error) {
     modelError = error instanceof Error ? error.message : 'The local embedding model could not start.'
   }
 
+  // Keep the original query embedding untouched. Persian synonyms are an
+  // additional, lower-weight retrieval signal, not a rewrite of the query.
+  if (embedding && persianExpansion) {
+    try {
+      synonymEmbedding = await embedQuery(persianExpansion.synonymQueryText)
+    } catch (error) {
+      console.info('Persian synonym embedding unavailable; keeping lexical expansion only:', error)
+    }
+  }
+
   const { data, error } = await supabase.rpc('search_ai_title_documents', {
     p_query_embedding: embedding ? '[' + embedding.join(',') + ']' : null,
     p_query_text: query,
+    p_synonym_query_text: persianExpansion?.synonymQueryText ?? '',
+    p_synonym_embedding: synonymEmbedding ? '[' + synonymEmbedding.join(',') + ']' : null,
     p_match_count: 16,
   })
 
