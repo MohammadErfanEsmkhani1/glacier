@@ -4,12 +4,13 @@ import { supabase } from '../lib/supabase'
 import PeoplePicker from './PeoplePicker'
 import ExperienceDnaAdmin from './ExperienceDnaAdmin'
 import AiLibraryAdmin from './AiLibraryAdmin'
+import AiSubtitleAdmin from './AiSubtitleAdmin'
 import { getPersonDisplayName, type Person, type PersonRole } from '../lib/people'
 import { normalizeSearchText, slugifyTitle, type CatalogKind, type CatalogTitle } from '../lib/catalog'
 import { getCurrentLocale } from '../lib/i18n'
 import { applyPalette, applySiteBranding, defaultBranding, defaultCopy, defaultSeo, getPalette, type BrandIcon, type LanguageCode, type LanguageFontFormat, type LanguageFontRecord, type LanguageFontSettings, type PageSeo, type Palette, type SiteBranding, type SiteCopy } from '../lib/siteStorage'
 
-type AdminTab = 'catalogue' | 'downloads' | 'people' | 'content' | 'seo' | 'experience' | 'ai-library' | 'appearance'
+type AdminTab = 'catalogue' | 'downloads' | 'subtitles' | 'people' | 'content' | 'seo' | 'experience' | 'ai-library' | 'appearance'
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
 type DownloadVersion = 'subbed' | 'dubbed'
 const downloadVersions: DownloadVersion[] = ['subbed', 'dubbed']
@@ -96,6 +97,8 @@ function AdminTabIcon({ tab }: { tab: AdminTab }) {
       return <svg {...common}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" /></svg>
     case 'downloads':
       return <svg {...common}><path d="M12 3v12m0 0 4-4m-4 4-4-4" /><path d="M5 17v3h14v-3" /></svg>
+    case 'subtitles':
+      return <svg {...common}><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M7 10h3m-3 4h3m4-4h3m-3 4h3" /></svg>
     case 'people':
       return <svg {...common}><circle cx="9" cy="8" r="3" /><path d="M3.5 20c.4-3 2.2-4.7 5.5-4.7s5.1 1.7 5.5 4.7M16 5.5a3 3 0 0 1 0 5.8M17 15.5c2.1.5 3.3 2 3.5 4.5" /></svg>
     case 'content':
@@ -926,7 +929,7 @@ export default function AdminPage() {
           <span className="w-fit rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-medium text-[var(--text)]">Supabase connected</span>
         </div>
         <div className="mt-8 flex flex-wrap gap-2" role="tablist" aria-label="Admin sections">
-          {tabButton('catalogue', 'Catalogue')}{tabButton('downloads', 'Download links')}{tabButton('people', 'Cast')}{tabButton('content', 'Section content')}{tabButton('seo', 'Page SEO')}{tabButton('experience', 'Experience')}{tabButton('ai-library', 'AI Library')}{tabButton('appearance', 'Appearance')}
+          {tabButton('catalogue', 'Catalogue')}{tabButton('downloads', 'Download links')}{tabButton('subtitles', 'Subtitles')}{tabButton('people', 'Cast')}{tabButton('content', 'Section content')}{tabButton('seo', 'Page SEO')}{tabButton('experience', 'Experience')}{tabButton('ai-library', 'AI Library')}{tabButton('appearance', 'Appearance')}
         </div>
         {notice && <p role="status" className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{notice}</p>}
         {tab === 'catalogue' && <>
@@ -1007,6 +1010,7 @@ export default function AdminPage() {
           </div>
           {selectedDownloadTitle && <><div className="mt-6 grid gap-6 md:grid-cols-2">{downloadVersions.map((version) => <div key={version} className="rounded-xl border border-[var(--line)] p-4"><h3 className="font-serif text-xl text-[var(--text)]">{version === 'subbed' ? 'Subtitled' : 'Dubbed'}</h3><p className="mt-2 text-sm text-[var(--muted)]">{version === 'subbed' ? 'Movie with Persian subtitles' : 'Movie dubbed in Persian'}</p><div className="mt-4 space-y-3">{downloadQualities.map((quality) => <label key={quality} className="admin-label">{quality} download URL<input type="url" value={downloadDraft[version][quality]} onChange={(e) => setDownloadDraft((current) => ({ ...current, [version]: { ...current[version], [quality]: e.target.value } }))} className="admin-field" placeholder="https://..." /></label>)}</div></div>)}</div><div className="mt-6 flex flex-wrap items-center gap-3"><button disabled={savingDownloadLinks || !downloadTitleId} type="button" onClick={() => void saveDownloadLinks()} className="admin-primary">{savingDownloadLinks ? 'Saving…' : 'Save download links'}</button><span className="text-xs text-[var(--muted)]">Only non-empty links appear to visitors.</span></div></>}
         </div>}</section>}
+        {tab === 'subtitles' && <AiSubtitleAdmin titles={sortedTitles} />}
         {tab === 'people' && <section className="mt-7 space-y-6">
           <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
