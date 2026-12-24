@@ -11,6 +11,7 @@ type Track = {
   track_label: string
   file_name: string
   file_format: string
+  storage_path: string
   source_name: string
   source_license: string
   season_number: number | null
@@ -50,7 +51,7 @@ export default function AiSubtitleAdmin({ titles }: Props) {
     if (!supabase) return
     setLoading(true)
     const { data, error: queryError } = await supabase.from('ai_subtitle_tracks')
-      .select('id,title_id,language_code,track_label,file_name,file_format,source_name,source_license,season_number,episode_number,status,allow_ai,allow_download,cue_count,created_at')
+      .select('id,title_id,language_code,track_label,file_name,file_format,storage_path,source_name,source_license,season_number,episode_number,status,allow_ai,allow_download,cue_count,created_at')
       .order('created_at', { ascending: false })
       .limit(150)
     if (queryError) setError(queryError.message)
@@ -168,7 +169,7 @@ export default function AiSubtitleAdmin({ titles }: Props) {
 
   async function deleteTrack(track: Track) {
     if (!supabase || !window.confirm('Delete this subtitle track and its original file? AI documents already created from it are separate and will not be deleted.')) return
-    const { error: storageError } = await supabase.storage.from('glacier-subtitles').remove([track.title_id + '/' + track.id + '/' + track.file_name.replace(/[^\p{L}\p{N}._-]+/gu, '_').slice(-150)])
+    const { error: storageError } = await supabase.storage.from('glacier-subtitles').remove([track.storage_path])
     const { error: rowError } = await supabase.from('ai_subtitle_tracks').delete().eq('id', track.id)
     if (rowError) setError(rowError.message)
     else {
