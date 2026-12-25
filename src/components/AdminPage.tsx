@@ -145,6 +145,7 @@ export default function AdminPage() {
   const [wikipediaLoading, setWikipediaLoading] = useState(false)
   const [wikipediaError, setWikipediaError] = useState('')
   const [wikipediaInfo, setWikipediaInfo] = useState('')
+  const [wikipediaSelectedUrl, setWikipediaSelectedUrl] = useState('')
   const [downloadSearch, setDownloadSearch] = useState('')
   const [downloadSearchOpen, setDownloadSearchOpen] = useState(false)
   const downloadPickerRef = useRef<HTMLDivElement>(null)
@@ -256,6 +257,7 @@ export default function AdminPage() {
     setWikipediaResults([])
     setWikipediaError('')
     setWikipediaInfo('')
+    setWikipediaSelectedUrl('')
     setWikipediaSearching(false)
     setWikipediaLoading(false)
     setAddModalOpen(true)
@@ -266,6 +268,7 @@ export default function AdminPage() {
     setWikipediaError('')
     setWikipediaResults([])
     setWikipediaInfo('')
+    setWikipediaSelectedUrl('')
     try {
       const results = await searchWikipediaTitleCatalog(wikipediaQuery)
       setWikipediaResults(results)
@@ -311,6 +314,7 @@ export default function AdminPage() {
       }))
       setWikipediaResults([])
       setWikipediaQuery(item.title)
+      setWikipediaSelectedUrl(item.url)
       const matchedCount = actorIds.length + directorIds.length
       const missingNames = [...unmatchedDirectors, ...unmatchedActors]
       setWikipediaInfo('Filled the title form from ' + item.language.toUpperCase() + ' Wikipedia' + (matchedCount ? '. Matched ' + matchedCount + ' existing cast/director entries.' : '.') + (missingNames.length ? ' Not found in the Cast directory: ' + missingNames.join(', ') + '. Add those people in the Cast tab to select them.' : ''))
@@ -1069,6 +1073,7 @@ export default function AdminPage() {
                 <div className="flex flex-col gap-2 sm:flex-row"><input value={wikipediaQuery} onChange={(event) => setWikipediaQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void searchWikipediaCatalog() } }} className="admin-field min-w-0 flex-1" placeholder="Search a movie or series title…" /><button type="button" disabled={wikipediaSearching || !wikipediaQuery.trim()} onClick={() => void searchWikipediaCatalog()} className="admin-secondary shrink-0">{wikipediaSearching ? 'Searching…' : 'Search Wikipedia'}</button></div>
                 {wikipediaError && <p role="alert" className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs text-[var(--muted)]">{wikipediaError}</p>}
                 {wikipediaInfo && <p role="status" className="text-xs leading-5 text-[var(--muted)]">{wikipediaInfo}</p>}
+                {wikipediaSelectedUrl && <p className="text-xs leading-5 text-[var(--muted)]">Source: <a href={wikipediaSelectedUrl} target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">Open selected Wikipedia article</a>. Wikipedia text is licensed under CC BY-SA 4.0; retain attribution when publishing it.</p>}
                 {wikipediaLoading && <p className="text-xs text-[var(--muted)]">Loading the selected article and its linked metadata…</p>}
                 {wikipediaResults.length > 0 && <div className="max-h-64 space-y-2 overflow-y-auto rounded-lg border border-[var(--line)] p-2">{wikipediaResults.map((item) => <button key={item.language + ':' + item.pageId} type="button" disabled={wikipediaLoading} onClick={() => void selectWikipediaCatalogTitle(item)} className="flex w-full items-start justify-between gap-3 rounded-lg border border-transparent p-3 text-left transition hover:border-[var(--line)] hover:bg-[var(--surface)]"><span className="min-w-0"><span className="block text-sm font-medium text-[var(--text)]">{item.title}</span>{item.description && <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">{item.description}</span>}</span><span className="shrink-0 rounded-full border border-[var(--line)] px-2 py-1 text-[10px] font-semibold uppercase text-[var(--accent)]">{item.language}</span></button>)}</div>}
               </section>}
