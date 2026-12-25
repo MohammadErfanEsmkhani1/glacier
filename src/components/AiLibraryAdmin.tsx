@@ -475,6 +475,8 @@ export default function AiLibraryAdmin() {
 
   return (
     <section className="mt-7 space-y-6">
+      <h2 className="font-serif text-2xl text-[var(--text)]">AI Library</h2>
+
       {(error || notice) && <div className="space-y-3">
         {error && <p role="alert" className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">{error}</p>}
         {notice && <p role="status" className="rounded-lg border border-[var(--line)] bg-[var(--page)] p-3 text-xs leading-5 text-[var(--muted)]">{notice}</p>}
