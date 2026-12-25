@@ -77,12 +77,14 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
   const [selectedVersion, setSelectedVersion] = useState<DownloadVersion>('subbed')
   const [downloadLinks, setDownloadLinks] = useState<Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>>>({})
   const [subtitleDownloads, setSubtitleDownloads] = useState<SubtitleDownload[]>([])
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false)
 
   useEffect(() => {
     let active = true
     const loadTitle = async () => {
       setTitlePeople([])
       setPeopleDirectoryReady(false)
+      setDescriptionExpanded(false)
       if (!supabase) {
         if (active) { setLoadError(`The ${branding.name} catalogue is not connected.`); setLoading(false) }
         return
@@ -282,6 +284,9 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
     : (title?.director ?? '').split(/\r?\n/).map((name, index) => ({ id: 'legacy-director-' + index, name: name.trim(), profilePosterUrl: null })).filter((person) => person.name)
   const isFavorite = Boolean(title && favoriteIds.includes(title.id))
   const returnTo = getSafeReturnPath()
+  // Use the configured wide banner unchanged. The poster transformer creates
+  // portrait crops, so it is only appropriate for the fallback poster.
+  const bannerImage = title?.banner_url || getPosterImageUrl(title?.poster_url, 1600)
 
   const renderDownloadGroup = (
     version: DownloadVersion,
@@ -335,9 +340,9 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
     <main dir={getCurrentLocale() === 'fa' ? 'rtl' : 'ltr'} data-preloader-pending={loading || favoritesLoading ? 'true' : undefined} className="title-page-main relative isolate min-h-screen px-5 pb-24 pt-36 sm:px-8">
       {!loading && title && (
         <div className="title-page-banner" aria-hidden="true">
-          {(title.banner_url || title.poster_url) && (
+          {bannerImage && (
             <img
-              src={getPosterImageUrl(title.banner_url || title.poster_url, 1600)}
+              src={bannerImage}
               alt=""
               className="title-page-banner-image"
             />
@@ -368,12 +373,43 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                 )}
                 <div className="mt-8 h-px w-20 bg-[var(--accent)]/60" />
                 <div className="title-info-stack mt-8">
-                  <details className="title-info-accordion">
-                    <summary><span>{translate("About the movie")}</span><span className="title-info-summary-hint">{translate("Full description")}</span></summary>
-                    <div className="title-info-content">
-                      <p className="whitespace-pre-line text-sm leading-7 text-[var(--muted)]">{(getCurrentLocale() === 'fa' ? title.persianFullDescription : title.full_description) || translate('A full description for this title will be added soon.')}</p>
-                    </div>
-                  </details>
+                  <section className="title-info-accordion" aria-labelledby="title-description-heading">
+                    <button
+                      type="button"
+                      className="title-info-toggle"
+                      aria-expanded={descriptionExpanded}
+                      aria-controls="title-full-description"
+                      onClick={() => setDescriptionExpanded((expanded) => !expanded)}
+                    >
+                      <span id="title-description-heading">{translate("About the movie")}</span>
+                      <span className="title-info-summary-hint">{translate("Full description")}</span>
+                      <motion.span
+                        className="title-info-toggle-icon"
+                        animate={{ rotate: descriptionExpanded ? 180 : 0 }}
+                        transition={{ duration: 0.28, ease: 'easeInOut' }}
+                        aria-hidden="true"
+                      >
+                        <svg viewBox="0 0 20 20" fill="none">
+                          <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </motion.span>
+                    </button>
+                    <motion.div
+                      id="title-full-description"
+                      className="title-info-content-clip"
+                      initial={false}
+                      animate={{
+                        height: descriptionExpanded ? 'auto' : 0,
+                        opacity: descriptionExpanded ? 1 : 0,
+                      }}
+                      transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+                      aria-hidden={!descriptionExpanded}
+                    >
+                      <div className="title-info-content">
+                        <p className="whitespace-pre-line text-base leading-8 text-start text-[var(--muted)]">{(getCurrentLocale() === 'fa' ? title.persianFullDescription : title.full_description) || translate('A full description for this title will be added soon.')}</p>
+                      </div>
+                    </motion.div>
+                  </section>
                   <section className="title-people-section" aria-labelledby="cast-heading">
                     <h2 id="cast-heading" className="title-people-heading">{translate("Cast")}</h2>
                     {castDisplay.length > 0 ? (
