@@ -73,8 +73,19 @@ export default function AdminFeedbackLayer({ busy, dialog, onConfirm, onClose }:
           aria-modal="true"
           aria-labelledby="admin-action-dialog-title"
           aria-describedby="admin-action-dialog-message"
-          className="admin-dialog-card"
+          className="admin-dialog-card relative"
         >
+          <button
+            type="button"
+            onClick={onClose}
+            className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--line)] text-[var(--muted)] transition hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 hover:text-[var(--text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            aria-label="Close dialog"
+            title="Close"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
           <div className={`admin-dialog-icon admin-dialog-icon--${dialog.variant}`} aria-hidden="true">
             {dialog.variant === 'success' ? (
               <svg viewBox="0 0 64 64" fill="none">
