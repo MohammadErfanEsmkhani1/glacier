@@ -1,16 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { getPersonDisplayName, type Person } from '../lib/people'
+import { getPersonDisplayName, type Person, type PersonRole } from '../lib/people'
 
 type PeoplePickerProps = {
   label: string
   people: Person[]
   selectedIds: string[]
   onChange: (ids: string[]) => void
+  role?: PersonRole
+  onQuickAdd?: (name: string, role: PersonRole) => Promise<Person>
 }
 
-export default function PeoplePicker({ label, people, selectedIds, onChange }: PeoplePickerProps) {
+export default function PeoplePicker({ label, people, selectedIds, onChange, role, onQuickAdd }: PeoplePickerProps) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
+  const [quickAddOpen, setQuickAddOpen] = useState(false)
+  const [quickAddName, setQuickAddName] = useState('')
+  const [quickAddBusy, setQuickAddBusy] = useState(false)
+  const [quickAddError, setQuickAddError] = useState('')
   const rootRef = useRef<HTMLDivElement>(null)
   const selectedPeople = useMemo(
     () => selectedIds.map((id) => people.find((person) => person.id === id)).filter((person): person is Person => Boolean(person)),
@@ -34,6 +40,23 @@ export default function PeoplePicker({ label, people, selectedIds, onChange }: P
 
   const togglePerson = (id: string) => {
     onChange(selectedIds.includes(id) ? selectedIds.filter((selectedId) => selectedId !== id) : [...selectedIds, id])
+  }
+
+  const addPersonQuickly = async () => {
+    if (!onQuickAdd || !role || !quickAddName.trim() || quickAddBusy) return
+    setQuickAddBusy(true)
+    setQuickAddError('')
+    try {
+      const person = await onQuickAdd(quickAddName, role)
+      onChange(selectedIds.includes(person.id) ? selectedIds : [...selectedIds, person.id])
+      setQuickAddName('')
+      setQuickAddOpen(false)
+      setOpen(false)
+    } catch (error) {
+      setQuickAddError(error instanceof Error ? error.message : 'This person could not be added.')
+    } finally {
+      setQuickAddBusy(false)
+    }
   }
 
   return (
@@ -79,6 +102,14 @@ export default function PeoplePicker({ label, people, selectedIds, onChange }: P
           </button>
         )}
       </div>
+      {onQuickAdd && role && <div className="mt-2">
+        <button type="button" onClick={() => { setQuickAddOpen((current) => !current); setQuickAddError('') }} className="text-xs font-semibold text-[var(--accent)] underline underline-offset-2">{quickAddOpen ? 'Cancel quick add' : '+ Quick add ' + (role === 'actor' ? 'cast member' : 'director')}</button>
+        {quickAddOpen && <div className="mt-2 rounded-lg border border-[var(--line)] bg-[var(--page)]/60 p-3">
+          <label className="admin-label">Full name<input autoFocus value={quickAddName} onChange={(event) => setQuickAddName(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void addPersonQuickly() } }} className="admin-field mt-2" placeholder="First and family name" /></label>
+          {quickAddError && <p role="alert" className="mt-2 text-xs text-amber-600">{quickAddError}</p>}
+          <button type="button" disabled={quickAddBusy || !quickAddName.trim()} onClick={() => void addPersonQuickly()} className="admin-secondary mt-2">{quickAddBusy ? 'Adding…' : 'Add & select'}</button>
+        </div>}
+      </div>}
       {selectedPeople.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
           {selectedPeople.map((person) => (
