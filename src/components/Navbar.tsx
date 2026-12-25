@@ -41,7 +41,7 @@ function InfoIcon() {
 
 function AiDiscoveryIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <svg width="16" height="16" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <path d="M8 3c16 5 0 21 16 26M24 3C8 8 24 24 8 29" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
                   <path d="M10 7h12M9 14h14M9 21h14M10 27h12" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" opacity=".55" />
     </svg>
@@ -52,7 +52,6 @@ const items = [
   { key: 'home', label: 'Home', Icon: HomeIcon },
   { key: 'exhibit', label: 'Recommended movies', Icon: FilmIcon },
   { key: 'visit', label: 'My movies', Icon: BookmarkIcon },
-  { key: 'ai-discovery', label: 'AI Discovery', Icon: AiDiscoveryIcon },
   { key: 'mission', label: 'About', Icon: InfoIcon },
 ]
 
