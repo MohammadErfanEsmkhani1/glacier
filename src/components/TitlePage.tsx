@@ -8,7 +8,7 @@ import { useSiteBranding } from '../lib/siteStorage'
 import { recordRecentlyWatched } from '../lib/personalLists'
 import { getPersonDisplayName, type Person } from '../lib/people'
 import LocalizedTitle from './LocalizedTitle'
-import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
+import { getCurrentLocale, getRoutePath, localizePath, translate } from '../lib/i18n'
 
 type TitlePageProps = { titleId?: string; titleSlug?: string }
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
@@ -34,9 +34,7 @@ function getSafeReturnPath() {
   try {
     if (!document.referrer) return fallback
     const previousPage = new URL(document.referrer)
-    const previousPagePath = previousPage.pathname.startsWith('/fa/')
-      ? previousPage.pathname.slice(3)
-      : previousPage.pathname
+    const previousPagePath = getRoutePath(previousPage.pathname)
     if (previousPage.origin !== window.location.origin || previousPagePath.startsWith('/title/')) return fallback
     return previousPage.pathname + previousPage.search + previousPage.hash
   } catch {
