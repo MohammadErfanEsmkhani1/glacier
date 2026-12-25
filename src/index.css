@@ -1479,3 +1479,187 @@ html[lang] body .title-people-heading {
     color: #fff;
     margin-bottom: auto;
 }
+
+
+/* Title-page layout: keep the poster/details grid stable in both writing directions. */
+.title-page-main {
+  overflow-x: clip;
+}
+.title-page-main .title-page-layout {
+  grid-template-columns: minmax(0, 11.5rem) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(2rem, 5vw, 4rem);
+}
+.title-page-main .title-page-poster-column {
+  width: 100%;
+  min-width: 0;
+  max-width: 11.5rem;
+  margin-inline: 0;
+}
+.title-page-main .title-page-poster-column img,
+.title-page-main .title-page-poster-column .catalogue-artwork {
+  display: block;
+  width: 100%;
+}
+.title-page-main .title-page-details {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.title-page-main .title-page-layout h1 {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.title-page-main .title-page-details > p {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.title-page-main .title-info-stack {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 1rem;
+}
+.title-page-main .title-info-accordion,
+.title-page-main .title-people-section {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  padding: 1rem 1.1rem;
+}
+.title-page-main .title-info-accordion > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .9rem;
+  cursor: pointer;
+  list-style: none;
+  color: var(--text);
+  font-size: .92rem;
+  font-weight: 650;
+  line-height: 1.6;
+}
+.title-page-main .title-info-accordion > summary::-webkit-details-marker {
+  display: none;
+}
+.title-page-main .title-info-accordion > summary::after {
+  flex: none;
+  color: var(--accent);
+  content: "+";
+  font-size: 1.2rem;
+  line-height: 1;
+}
+.title-page-main .title-info-accordion[open] > summary::after {
+  content: "−";
+}
+.title-page-main .title-info-summary-hint {
+  max-width: 48%;
+  color: var(--muted);
+  font-size: .72rem;
+  font-weight: 450;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.title-page-main .title-info-content {
+  padding-top: .9rem;
+}
+.title-page-main .title-info-content > p {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.title-page-main .title-people-section {
+  display: flex;
+  flex-direction: column;
+  gap: .9rem;
+}
+.title-page-main .title-people-heading {
+  margin: 0;
+  color: var(--text);
+  font-size: 1.12rem;
+  line-height: 1.55;
+}
+.title-page-main .title-people-scroll {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  gap: .85rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: .15rem .1rem .7rem;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+.title-page-main .title-person-card {
+  display: flex;
+  flex: 0 0 7.2rem;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: .6rem;
+  text-align: center;
+}
+.title-page-main .title-person-photo {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  background: color-mix(in srgb, var(--page) 72%, var(--surface));
+}
+.title-page-main .title-person-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.title-page-main .title-person-photo svg {
+  width: 2rem;
+  height: 2rem;
+  stroke: var(--muted);
+  stroke-width: 1.3;
+}
+.title-page-main .title-person-card > span {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  color: var(--text);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.title-page-main .download-quality-name,
+.title-page-main .download-quality-description {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.title-page-main .download-quality-name {
+  line-height: 1.6;
+}
+@media (max-width: 767px) {
+  .title-page-main .title-page-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.8rem;
+  }
+  .title-page-main .title-page-poster-column {
+    width: min(100%, 11.5rem);
+    justify-self: center;
+    margin-inline: auto;
+  }
+  .title-page-main .title-page-details {
+    padding-top: 0;
+  }
+  .title-page-main .title-page-layout h1 {
+    font-size: clamp(2rem, 8vw, 3rem);
+  }
+  .title-page-main .title-info-accordion,
+  .title-page-main .title-people-section {
+    padding: .9rem;
+  }
+}
