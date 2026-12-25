@@ -462,7 +462,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                     ) : <p className="text-sm text-[var(--muted)]">{translate("Director information will be added soon.")}</p>}
                   </section>
                   </div>
-                  <aside className="title-brief" aria-labelledby="title-brief-heading">
+                  <aside className="title-brief" aria-label={translate('Brief')}>
                     <h2 id="title-brief-heading" className="title-brief-heading">{translate('Brief')}</h2>
                     <dl className="title-brief-list">
                       <div className="title-brief-item">
