@@ -1117,7 +1117,18 @@ export default function AdminPage() {
             <div role="dialog" aria-modal="true" aria-busy={wikipediaLoading} aria-labelledby="add-title-modal-heading" className="admin-panel relative my-3 w-full max-w-3xl max-h-[calc(100vh-1.5rem)] overflow-y-auto shadow-2xl">
               <div className="flex items-start justify-between gap-4">
                 <div><h2 id="add-title-modal-heading" className="font-serif text-2xl text-[var(--text)]">{addFromWikipediaMode ? 'Add a title from Wikipedia' : 'Add a title'}</h2><p className="mt-2 text-sm text-[var(--muted)]">{addFromWikipediaMode ? 'Find a Wikipedia article to prefill the catalogue form, then review and save it.' : 'Add a new entry to the shared Glacier catalogue.'}</p></div>
-                <button type="button" disabled={wikipediaLoading} onClick={() => setAddModalOpen(false)} className="admin-secondary" aria-label="Close add title form">Close</button>
+                <button
+                  type="button"
+                  disabled={wikipediaLoading}
+                  onClick={() => setAddModalOpen(false)}
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--line)] text-[var(--muted)] transition hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 hover:text-[var(--text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50"
+                  aria-label="Close add title form"
+                  title="Close"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5">
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
               </div>
               {notice && <p role="status" className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{notice}</p>}
               {addFromWikipediaMode && <section className="mt-6 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-4 space-y-3">
@@ -1223,7 +1234,17 @@ export default function AdminPage() {
             <div role="dialog" aria-modal="true" aria-labelledby="person-modal-heading" className="admin-panel my-3 w-full max-w-xl max-h-[calc(100vh-1.5rem)] overflow-y-auto shadow-2xl">
               <div className="flex items-start justify-between gap-4">
                 <div><h2 id="person-modal-heading" className="font-serif text-2xl text-[var(--text)]">{selectedPersonId ? 'Edit person' : 'Add a person'}</h2><p className="mt-2 text-sm text-[var(--muted)]">Names and profile posters are shared across every title using this person.</p></div>
-                <button type="button" onClick={() => setPersonModalOpen(false)} className="admin-secondary" aria-label="Close person form">Close</button>
+                <button
+                  type="button"
+                  onClick={() => setPersonModalOpen(false)}
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--line)] text-[var(--muted)] transition hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 hover:text-[var(--text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                  aria-label="Close person form"
+                  title="Close"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5">
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
               </div>
               <form onSubmit={(event) => void savePerson(event)} className="mt-6 space-y-4">
                 <label className="admin-label">Name<input required autoFocus value={personDraft.first_name} onChange={(event) => setPersonDraft((current) => ({ ...current, first_name: event.target.value }))} className="admin-field" placeholder="e.g. Florence" /></label>
