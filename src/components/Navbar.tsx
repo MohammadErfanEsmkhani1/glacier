@@ -48,20 +48,10 @@ function AiDiscoveryIcon() {
   )
 }
 
-function ExperienceIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <path d="M12 2.8 14.2 9.8 21.2 12l-7 2.2-2.2 7-2.2-7L2.8 12l7-2.2L12 2.8Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-      <path d="m19 2 .7 2.3L22 5l-2.3.7L19 8l-.7-2.3L16 5l2.3-.7L19 2Z" fill="currentColor" />
-    </svg>
-  )
-}
-
 const items = [
   { key: 'home', label: 'Home', Icon: HomeIcon },
   { key: 'exhibit', label: 'Recommended movies', Icon: FilmIcon },
   { key: 'visit', label: 'My movies', Icon: BookmarkIcon },
-  { key: 'experience', label: 'Experience', Icon: ExperienceIcon },
   { key: 'ai-discovery', label: 'AI Discovery', Icon: AiDiscoveryIcon },
   { key: 'mission', label: 'About', Icon: InfoIcon },
 ]
@@ -138,17 +128,11 @@ export default function Navbar({ mode, onToggleMode }: NavbarProps) {
       return
     }
 
-    if (key === 'experience') {
-      window.location.href = localizePath('/experience', getCurrentLocale())
-      return
-    }
-
     if (getRoutePath() !== '/') {
       const destinations: Record<string, string> = {
         home: '/',
         exhibit: '/categories',
         visit: '/login',
-        experience: '/experience',
         mission: '/#mission',
       }
       window.location.href = localizePath(destinations[key] ?? '/', getCurrentLocale())

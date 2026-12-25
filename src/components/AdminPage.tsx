@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AdminFeedbackLayer, { type AdminDialogContent } from './AdminActionDialog'
 import { supabase } from '../lib/supabase'
 import PeoplePicker from './PeoplePicker'
-import ExperienceDnaAdmin from './ExperienceDnaAdmin'
 import AiLibraryAdmin from './AiLibraryAdmin'
 import AiSubtitleAdmin from './AiSubtitleAdmin'
 import { getPersonDisplayName, type Person, type PersonRole } from '../lib/people'
@@ -11,7 +10,7 @@ import { getCurrentLocale } from '../lib/i18n'
 import { fetchWikipediaTitleDetails, searchWikipediaTitleCatalog, type WikipediaTitleSearchItem } from '../lib/wikipediaTitle'
 import { applyPalette, applySiteBranding, defaultBranding, defaultCopy, defaultSeo, getPalette, type BrandIcon, type LanguageCode, type LanguageFontFormat, type LanguageFontRecord, type LanguageFontSettings, type PageSeo, type Palette, type SiteBranding, type SiteCopy } from '../lib/siteStorage'
 
-type AdminTab = 'catalogue' | 'downloads' | 'subtitles' | 'people' | 'content' | 'seo' | 'experience' | 'ai-library' | 'appearance'
+type AdminTab = 'catalogue' | 'downloads' | 'subtitles' | 'people' | 'content' | 'seo' | 'ai-library' | 'appearance'
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
 type DownloadVersion = 'subbed' | 'dubbed'
 const downloadVersions: DownloadVersion[] = ['subbed', 'dubbed']
@@ -64,7 +63,7 @@ function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleT
   </>
 }
 
-const pageLabels: Record<string, string> = { home: 'Home', categories: 'Categories', experience: 'Experience', 'ai-discovery': 'AI Discovery', login: 'Sign in', register: 'Registration' }
+const pageLabels: Record<string, string> = { home: 'Home', categories: 'Categories', 'ai-discovery': 'AI Discovery', login: 'Sign in', register: 'Registration' }
 const fontMimeTypes: Record<LanguageFontFormat, string> = {
   woff2: 'font/woff2',
   woff: 'font/woff',
@@ -106,8 +105,6 @@ function AdminTabIcon({ tab }: { tab: AdminTab }) {
       return <svg {...common}><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v5h5M10 12h5M10 16h5" /></svg>
     case 'seo':
       return <svg {...common}><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
-    case 'experience':
-      return <svg {...common}><path d="M12 2.8 14.2 9.8 21.2 12l-7 2.2-2.2 7-2.2-7L2.8 12l7-2.2L12 2.8Z" /></svg>
     case 'ai-library':
       return <svg {...common}><path d="M12 2.8 14.2 9.8 21.2 12l-7 2.2-2.2 7-2.2-7L2.8 12l7-2.2L12 2.8Z" /><path d="m19 2 .7 2.3L22 5l-2.3.7L19 8l-.7-2.3L16 5l2.3-.7L19 2Z" /></svg>
     case 'appearance':
@@ -1164,7 +1161,7 @@ export default function AdminPage() {
           <span className="w-fit rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-medium text-[var(--text)]">Supabase connected</span>
         </div>
         <div className="mt-8 flex flex-wrap gap-2" role="tablist" aria-label="Admin sections">
-          {tabButton('catalogue', 'Catalogue')}{tabButton('downloads', 'Download links')}{tabButton('subtitles', 'Subtitles')}{tabButton('people', 'Cast')}{tabButton('content', 'Section content')}{tabButton('seo', 'Page SEO')}{tabButton('experience', 'Experience')}{tabButton('ai-library', 'AI Library')}{tabButton('appearance', 'Appearance')}
+          {tabButton('catalogue', 'Catalogue')}{tabButton('downloads', 'Download links')}{tabButton('subtitles', 'Subtitles')}{tabButton('people', 'Cast')}{tabButton('content', 'Section content')}{tabButton('seo', 'Page SEO')}{tabButton('ai-library', 'AI Library')}{tabButton('appearance', 'Appearance')}
         </div>
         {notice && <p role="status" className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{notice}</p>}
         {tab === 'catalogue' && <>
@@ -1476,7 +1473,6 @@ export default function AdminPage() {
           </div>)}</div>
           <button disabled={busy || (isPersianAdmin && !siteTranslationsReady)} type="button" onClick={() => void saveSeo()} className="admin-primary mt-6">{busy ? 'Saving…' : isPersianAdmin ? 'ذخیره تنظیمات سئو فارسی' : 'Save SEO settings'}</button>
         </section>}
-        {tab === 'experience' && <ExperienceDnaAdmin onFeedback={showAdminDialog} />}
         {tab === 'ai-library' && <AiLibraryAdmin />}
         {tab === 'appearance' && <section className="mt-7 space-y-7">
           <section className="admin-panel">

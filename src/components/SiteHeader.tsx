@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import LanguageSwitch from './LanguageSwitch'
-import { getRoutePath, localizePath, translate } from '../lib/i18n'
+import { localizePath, translate } from '../lib/i18n'
 
 type Props = { mode: 'dark' | 'light'; onToggleMode: () => void }
 
@@ -30,14 +30,10 @@ export default function SiteHeader({ mode, onToggleMode }: Props) {
       </a>
       <nav className="page-header-center" aria-label={translate('Primary navigation')}>
         <a href={localizePath('/')} aria-label={translate('Home')} className="home-header-link"><span aria-hidden="true">⌂</span><span className="home-header-label">{translate("Home")}</span></a>
-        <a href={localizePath('/experience')} aria-label={translate('Experience')} className="home-header-link experience-header-link">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M12 2.8 14.2 9.8 21.2 12l-7 2.2-2.2 7-2.2-7L2.8 12l7-2.2L12 2.8Z" /></svg>
-          <span className="experience-header-label">{translate('Experience')}</span>
-        </a>
-        {getRoutePath() !== '/experience' && <a href={localizePath('/ai-discovery')} aria-label={translate('AI Discovery')} className="home-header-link">
+        <a href={localizePath('/ai-discovery')} aria-label={translate('AI Discovery')} className="home-header-link">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M12 2.8 14.2 9.8 21.2 12l-7 2.2-2.2 7-2.2-7L2.8 12l7-2.2L12 2.8Z" /></svg>
           <span>{translate('AI Discovery')}</span>
-        </a>}
+        </a>
       </nav>
       <div className="glacier-homebar-utilities">
         <LanguageSwitch />
