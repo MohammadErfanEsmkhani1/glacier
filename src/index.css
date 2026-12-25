@@ -1824,6 +1824,7 @@ html[lang] body .title-people-heading {
   .title-page-main .title-brief {
     grid-column: 1;
     grid-row: 1;
+    align-self: start;
     order: 0;
     padding: .9rem;
     gap: .65rem;
