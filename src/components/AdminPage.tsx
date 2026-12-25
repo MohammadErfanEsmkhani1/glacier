@@ -1274,7 +1274,7 @@ export default function AdminPage() {
           <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <h2 className="font-serif text-2xl text-[var(--text)]">Cast</h2>
-              <p className="mt-2 max-w-2xl text-sm leading-7 text-[var(--muted)]">Manage the cast and directors used across your titles. Add each person once, then select them when editing a title.</p>
+              <p className="mt-2 max-w-2xl text-sm leading-7 text-[var(--muted)]">Add and manage actors and directors used in your titles.</p>
             </div>
           </header>
           {!peopleDirectoryReady ? (
