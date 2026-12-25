@@ -41,9 +41,11 @@ function InfoIcon() {
 
 function AiDiscoveryIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <path d="M12 2.8 14.2 9.8 21.2 12l-7 2.2-2.2 7-2.2-7L2.8 12l7-2.2L12 2.8Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-      <path d="m19 2 .7 2.3L22 5l-2.3.7L19 8l-.7-2.3L16 5l2.3-.7L19 2Z" fill="currentColor" />
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 3.5C4 6 12 7 12 9.5C12 12 4 12 4 14.5C4 17 12 18 12 20.5" />
+      <path d="M12 3.5C12 6 4 7 4 9.5C4 12 12 12 12 14.5C12 17 4 18 4 20.5" />
+      <path d="M4 3.5H12M4 20.5H12" />
+      <path d="M19.5 8C20.1 10.6 20.9 11.4 23 12C20.9 12.6 20.1 13.4 19.5 16C18.9 13.4 18.1 12.6 16 12C18.1 11.4 18.9 10.6 19.5 8Z" strokeWidth="1.6" />
     </svg>
   )
 }
