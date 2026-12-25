@@ -184,6 +184,7 @@ export default function AdminPage() {
   const [notice, setNotice] = useState('')
   const [adminDialog, setAdminDialog] = useState<AdminDialogContent | null>(null)
   const [pendingDeleteTitleId, setPendingDeleteTitleId] = useState<string | null>(null)
+  const [pendingDeletePersonId, setPendingDeletePersonId] = useState<string | null>(null)
   const closeAdminDialog = useCallback(() => setAdminDialog(null), [])
   const showAdminDialog = useCallback((dialog: AdminDialogContent) => setAdminDialog(dialog), [])
   const [busy, setBusy] = useState(false)
@@ -710,20 +711,117 @@ export default function AdminPage() {
     if (outcome) setAdminDialog(outcome)
   }
 
+  const deletePerson = async (id: string) => {
+    if (!supabase) return
+    const person = people.find((item) => item.id === id)
+    if (!person) return
+
+    const personName = getPersonDisplayName(person)
+    const normalizedName = normalizeSearchText(personName)
+    setSavingPerson(true)
+    let outcome: AdminDialogContent | null = null
+
+    try {
+      // Remove the duplicated legacy text credit too, so no name is left behind
+      // after the normalized people/title_people records are deleted.
+      if (person.role === 'actor') {
+        const { data: legacyTitles, error: lookupError } = await supabase.from('titles').select('id,actors')
+        if (lookupError) throw lookupError
+        for (const title of legacyTitles ?? []) {
+          const retainedNames = (title.actors ?? '').split(/\\r?\\n/)
+            .filter((name) => normalizeSearchText(name) !== normalizedName)
+          const nextActors = retainedNames.join('\\n')
+          if (nextActors !== (title.actors ?? '')) {
+            const { error } = await supabase.from('titles').update({ actors: nextActors }).eq('id', title.id)
+            if (error) throw error
+          }
+        }
+      } else {
+        const { data: legacyTitles, error: lookupError } = await supabase.from('titles').select('id,director')
+        if (lookupError) throw lookupError
+        for (const title of legacyTitles ?? []) {
+          const retainedNames = (title.director ?? '').split(/\\r?\\n/)
+            .filter((name) => normalizeSearchText(name) !== normalizedName)
+          const nextDirectors = retainedNames.join('\\n')
+          if (nextDirectors !== (title.director ?? '')) {
+            const { error } = await supabase.from('titles').update({ director: nextDirectors }).eq('id', title.id)
+            if (error) throw error
+          }
+        }
+      }
+
+      // The people_directory migration defines ON DELETE CASCADE on title_people.person_id.
+      const { data: deletedPerson, error: deleteError } = await supabase
+        .from('people')
+        .delete()
+        .eq('id', id)
+        .select('id')
+        .maybeSingle()
+      if (deleteError) throw deleteError
+      if (!deletedPerson) throw new Error('The person was not deleted. Check your admin permissions and try again.')
+
+      setPeople((current) => current.filter((item) => item.id !== id))
+      setTitlePeopleByTitle((current) => Object.fromEntries(
+        Object.entries(current).map(([titleId, credits]) => [
+          titleId,
+          {
+            actorIds: credits.actorIds.filter((personId) => personId !== id),
+            directorIds: credits.directorIds.filter((personId) => personId !== id),
+          },
+        ]),
+      ))
+      if (selectedPersonId === id) {
+        setPersonModalOpen(false)
+        setSelectedPersonId('')
+      }
+      await loadData()
+      window.dispatchEvent(new Event('glacier:catalogue-updated'))
+      outcome = {
+        variant: 'success',
+        title: 'Person permanently deleted',
+        message: personName + ' and their credits have been removed from the people database and all titles.',
+      }
+    } catch (error) {
+      outcome = {
+        variant: 'error',
+        title: 'Person could not be deleted',
+        message: error instanceof Error ? error.message : 'Please try again.',
+      }
+    } finally {
+      setSavingPerson(false)
+    }
+
+    if (outcome) setAdminDialog(outcome)
+  }
+
   const requestDeleteTitle = (id: string) => {
+    setPendingDeletePersonId(null)
     setPendingDeleteTitleId(id)
     setAdminDialog({
       variant: 'confirm-delete',
-      title: 'Are you sure?',
+      title: 'Delete this title permanently?',
       message: 'This title will be permanently removed.',
     })
   }
 
-  const confirmDeleteTitle = () => {
-    const id = pendingDeleteTitleId
+  const requestDeletePerson = (person: Person) => {
     setPendingDeleteTitleId(null)
+    setPendingDeletePersonId(person.id)
+    setAdminDialog({
+      variant: 'confirm-delete',
+      title: 'Permanently delete ' + getPersonDisplayName(person) + '?',
+      message: 'This removes the person from the database and removes their cast/director credit from every title. This action cannot be undone.',
+    })
+  }
+
+  const confirmPendingDelete = () => {
+    const titleId = pendingDeleteTitleId
+    const personId = pendingDeletePersonId
+    setPendingDeleteTitleId(null)
+    setPendingDeletePersonId(null)
     setAdminDialog(null)
-    if (id) void deleteTitle(id)
+    if (titleId) void deleteTitle(titleId)
+    else if (personId) void deletePerson(personId)
   }
 
   useEffect(() => {
@@ -1218,13 +1316,35 @@ export default function AdminPage() {
               <label className="admin-label mt-5 block">Search people<input value={personSearch} onChange={(event) => setPersonSearch(event.target.value)} className="admin-field" placeholder="Search first name, family name, or role" /></label>
               <div className="mt-4 grid gap-2 sm:grid-cols-2">
                 {filteredPeople.map((person) => (
-                  <button key={person.id} type="button" onClick={() => selectPersonForEdit(person)} aria-pressed={personModalOpen && selectedPersonId === person.id} className={personModalOpen && selectedPersonId === person.id ? 'flex w-full items-center gap-3 rounded-xl border border-[var(--accent)] bg-[var(--page)] p-3 text-left' : 'flex w-full items-center gap-3 rounded-xl border border-[var(--line)] p-3 text-left transition hover:bg-[var(--page)]'}>
-                    {person.profile_poster_url
-                      ? <img src={person.profile_poster_url} alt="" loading="lazy" className="h-14 w-10 shrink-0 rounded-md border border-[var(--line)] object-cover" />
-                      : <span aria-hidden="true" className="grid h-14 w-10 shrink-0 place-items-center rounded-md border border-[var(--line)] bg-[var(--page)] text-[var(--muted)]">♙</span>}
-                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-[var(--text)]">{getPersonDisplayName(person)}</span><span className="mt-1 block text-xs capitalize text-[var(--muted)]">{person.role}</span></span>
-                    <span className="text-xs font-semibold text-[var(--accent)]">{personModalOpen && selectedPersonId === person.id ? 'Editing' : 'Edit'}</span>
-                  </button>
+                  <div key={person.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-[var(--line)] p-2 transition hover:bg-[var(--page)]">
+                    <button
+                      type="button"
+                      onClick={() => selectPersonForEdit(person)}
+                      aria-pressed={personModalOpen && selectedPersonId === person.id}
+                      className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                    >
+                      {person.profile_poster_url
+                        ? <img src={person.profile_poster_url} alt="" loading="lazy" className="h-14 w-10 shrink-0 rounded-md border border-[var(--line)] object-cover" />
+                        : <span aria-hidden="true" className="grid h-14 w-10 shrink-0 place-items-center rounded-md border border-[var(--line)] bg-[var(--page)] text-[var(--muted)]">♙</span>}
+                      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-[var(--text)]">{getPersonDisplayName(person)}</span><span className="mt-1 block text-xs capitalize text-[var(--muted)]">{person.role}</span></span>
+                      <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{personModalOpen && selectedPersonId === person.id ? 'Editing' : 'Edit'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingPerson}
+                      onClick={() => requestDeletePerson(person)}
+                      className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-transparent text-rose-500 transition hover:border-rose-500/30 hover:bg-rose-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 disabled:cursor-not-allowed disabled:opacity-50"
+                      aria-label={'Permanently delete ' + getPersonDisplayName(person)}
+                      title="Permanently delete from database"
+                    >
+                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+                        <path d="M3 6h18" />
+                        <path d="M8 6V4h8v2" />
+                        <path d="m19 6-1 14H6L5 6" />
+                        <path d="M10 11v5M14 11v5" />
+                      </svg>
+                    </button>
+                  </div>
                 ))}
                 {filteredPeople.length === 0 && <p className="rounded-lg border border-dashed border-[var(--line)] p-4 text-sm text-[var(--muted)] sm:col-span-2">{people.length ? 'No people match this search.' : 'No people yet. Add your first actor or director.'}</p>}
               </div>
@@ -1421,7 +1541,7 @@ export default function AdminPage() {
           </section>
         </section>}
       </div>
-      <AdminFeedbackLayer busy={isSaving} dialog={adminDialog} onConfirm={confirmDeleteTitle} onClose={closeAdminDialog} />
+      <AdminFeedbackLayer busy={isSaving} dialog={adminDialog} onConfirm={confirmPendingDelete} onClose={closeAdminDialog} />
     </main>
   )
 }
