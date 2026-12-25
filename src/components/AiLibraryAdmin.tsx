@@ -264,7 +264,6 @@ export default function AiLibraryAdmin() {
   }
 
   function chooseTitle(nextTitleId: string) {
-    const nextTitle = titles.find((title) => title.id === nextTitleId)
     sourceSearchRequest.current += 1
     setSearchingSources(false)
     setSelectedTitleId(nextTitleId)
