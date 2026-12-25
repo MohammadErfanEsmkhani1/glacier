@@ -189,6 +189,7 @@ export default function AiLibraryAdmin() {
   const [documents, setDocuments] = useState<AiDocument[]>([])
   const [draft, setDraft] = useState<Draft>(emptyDraft)
   const [sourceHits, setSourceHits] = useState<KnowledgeSourceHit[]>([])
+  const sourceSearchRequest = useRef(0)
   const [sourceWarnings, setSourceWarnings] = useState<string[]>([])
   const [loadingTitles, setLoadingTitles] = useState(true)
   const [loadingDocuments, setLoadingDocuments] = useState(false)
@@ -258,6 +259,8 @@ export default function AiLibraryAdmin() {
 
   function chooseTitle(nextTitleId: string) {
     const nextTitle = titles.find((title) => title.id === nextTitleId)
+    sourceSearchRequest.current += 1
+    setSearchingSources(false)
     setSelectedTitleId(nextTitleId)
     setSourceHits([])
     setSourceWarnings([])
@@ -285,7 +288,10 @@ export default function AiLibraryAdmin() {
 
   async function findSources() {
     if (!selectedTitle) return
+    const requestId = ++sourceSearchRequest.current
+    const searchedTitleId = selectedTitle.id
     setSearchingSources(true)
+    setSourceHits([])
     setNotice('')
     setError('')
     setSourceWarnings([])
@@ -297,6 +303,7 @@ export default function AiLibraryAdmin() {
         searchKnowledgeSources(query, 'en', { includeTvmaze: selectedTitle.kind === 'series' }),
         searchKnowledgeSources(query, 'fa'),
       ])
+      if (requestId !== sourceSearchRequest.current) return
       const hits = languageResults.flatMap((result) => result.status === 'fulfilled' ? result.value.hits : [])
       const warnings = languageResults.flatMap((result) => result.status === 'fulfilled'
         ? result.value.errors
@@ -308,9 +315,13 @@ export default function AiLibraryAdmin() {
         setNotice(warnings.length ? 'No source returned a result. Check the source warnings below.' : 'No matching records were found in the enabled sources. You can still add information manually.')
       }
     } catch (sourceError) {
-      setError(sourceError instanceof Error ? sourceError.message : 'Free knowledge sources could not be searched.')
+      if (requestId === sourceSearchRequest.current) {
+        setError(sourceError instanceof Error ? sourceError.message : 'Free knowledge sources could not be searched.')
+      }
     } finally {
-      setSearchingSources(false)
+      if (requestId === sourceSearchRequest.current && selectedTitleId === searchedTitleId) {
+        setSearchingSources(false)
+      }
     }
   }
 
