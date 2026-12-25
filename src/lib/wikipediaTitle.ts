@@ -245,7 +245,7 @@ export async function fetchWikipediaTitleDetails(item: WikipediaTitleSearchItem)
     : null
 
   return {
-    title: englishLabel || englishPageTitle || (item.language === 'en' ? selectedPage.title ?? item.title : item.title),
+    title: englishLabel || englishPageTitle || (item.language === 'en' ? selectedPage.title ?? item.title : ''),
     persianTitle: persianLabel || persianPageTitle || '',
     kind: isSeries ? 'series' : 'movie',
     year: Number.isFinite(parsedYear) && parsedYear >= 1888 && parsedYear <= 2200 ? parsedYear : new Date().getFullYear(),
