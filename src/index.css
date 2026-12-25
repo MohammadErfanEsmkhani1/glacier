@@ -1810,7 +1810,8 @@ html[lang] body .title-people-heading {
 /* Responsive Brief and title-page content density. */
 @media (min-width: 768px) {
   .title-page-main .title-info-stack {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    /* Match the poster column so Brief never stretches into the empty gutter. */
+    grid-template-columns: minmax(0, 11.5rem) minmax(0, 1fr);
     align-items: stretch;
     column-gap: clamp(1.5rem, 3vw, 2.5rem);
     row-gap: 1.5rem;
