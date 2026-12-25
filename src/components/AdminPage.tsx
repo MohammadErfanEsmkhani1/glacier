@@ -2,15 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AdminFeedbackLayer, { type AdminDialogContent } from './AdminActionDialog'
 import { supabase } from '../lib/supabase'
 import PeoplePicker from './PeoplePicker'
-import ExperienceDnaAdmin from './ExperienceDnaAdmin'
 import AiLibraryAdmin from './AiLibraryAdmin'
 import AiSubtitleAdmin from './AiSubtitleAdmin'
 import { getPersonDisplayName, type Person, type PersonRole } from '../lib/people'
 import { normalizeSearchText, slugifyTitle, type CatalogKind, type CatalogTitle } from '../lib/catalog'
 import { getCurrentLocale } from '../lib/i18n'
+import { fetchWikipediaTitleDetails, searchWikipediaTitleCatalog, type WikipediaTitleSearchItem } from '../lib/wikipediaTitle'
 import { applyPalette, applySiteBranding, defaultBranding, defaultCopy, defaultSeo, getPalette, type BrandIcon, type LanguageCode, type LanguageFontFormat, type LanguageFontRecord, type LanguageFontSettings, type PageSeo, type Palette, type SiteBranding, type SiteCopy } from '../lib/siteStorage'
 
-type AdminTab = 'catalogue' | 'downloads' | 'subtitles' | 'people' | 'content' | 'seo' | 'experience' | 'ai-library' | 'appearance'
+type AdminTab = 'catalogue' | 'downloads' | 'subtitles' | 'people' | 'content' | 'seo' | 'ai-library' | 'appearance'
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
 type DownloadVersion = 'subbed' | 'dubbed'
 const downloadVersions: DownloadVersion[] = ['subbed', 'dubbed']
@@ -26,7 +26,7 @@ function matchesTitleSearch(item: CatalogTitle, query: string) {
 
 type DraftUpdater = <K extends keyof Draft>(key: K, value: Draft[K]) => void
 
-function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleTranslationsReady, titleTranslationsError }: { value: Draft; onChange: DraftUpdater; people: Person[]; peopleDirectoryReady: boolean; titleTranslationsReady: boolean; titleTranslationsError: string }) {
+function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleTranslationsReady, titleTranslationsError, onQuickAddPerson }: { value: Draft; onChange: DraftUpdater; people: Person[]; peopleDirectoryReady: boolean; titleTranslationsReady: boolean; titleTranslationsError: string; onQuickAddPerson?: (name: string, role: PersonRole) => Promise<Person> }) {
   return <>
     <label className="admin-label">English title<input required dir="ltr" value={value.title} onChange={(e) => onChange('title', e.target.value)} className="admin-field" placeholder="e.g. Arrival" /></label>
     <div className="grid grid-cols-2 gap-3">
@@ -49,8 +49,8 @@ function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleT
     </section>
     {peopleDirectoryReady ? (
       <div className="grid gap-5 md:grid-cols-2">
-        <PeoplePicker label="Cast" people={people.filter((person) => person.role === 'actor')} selectedIds={value.actorIds} onChange={(ids) => onChange('actorIds', ids)} />
-        <PeoplePicker label="Directors" people={people.filter((person) => person.role === 'director')} selectedIds={value.directorIds} onChange={(ids) => onChange('directorIds', ids)} />
+        <PeoplePicker label="Cast" role="actor" onQuickAdd={onQuickAddPerson} people={people.filter((person) => person.role === 'actor')} selectedIds={value.actorIds} onChange={(ids) => onChange('actorIds', ids)} />
+        <PeoplePicker label="Directors" role="director" columns={1} onQuickAdd={onQuickAddPerson} people={people.filter((person) => person.role === 'director')} selectedIds={value.directorIds} onChange={(ids) => onChange('directorIds', ids)} />
       </div>
     ) : (
       <div className="space-y-3 rounded-xl border border-[var(--line)] p-4">
@@ -63,7 +63,7 @@ function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleT
   </>
 }
 
-const pageLabels: Record<string, string> = { home: 'Home', categories: 'Categories', experience: 'Experience', 'ai-discovery': 'AI Discovery', login: 'Sign in', register: 'Registration' }
+const pageLabels: Record<string, string> = { home: 'Home', categories: 'Categories', 'ai-discovery': 'AI Discovery', login: 'Sign in', register: 'Registration' }
 const fontMimeTypes: Record<LanguageFontFormat, string> = {
   woff2: 'font/woff2',
   woff: 'font/woff',
@@ -105,10 +105,11 @@ function AdminTabIcon({ tab }: { tab: AdminTab }) {
       return <svg {...common}><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v5h5M10 12h5M10 16h5" /></svg>
     case 'seo':
       return <svg {...common}><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
-    case 'experience':
-      return <svg {...common}><path d="M12 2.8 14.2 9.8 21.2 12l-7 2.2-2.2 7-2.2-7L2.8 12l7-2.2L12 2.8Z" /></svg>
     case 'ai-library':
-      return <svg {...common}><path d="M12 2.8 14.2 9.8 21.2 12l-7 2.2-2.2 7-2.2-7L2.8 12l7-2.2L12 2.8Z" /><path d="m19 2 .7 2.3L22 5l-2.3.7L19 8l-.7-2.3L16 5l2.3-.7L19 2Z" /></svg>
+      return <svg className="h-5 w-5 shrink-0" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M4 26.5h24M6.5 24V9.5l5-2.5 5 2.5V24M16.5 24V5.5l5-2 5 2V24" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M9 12h5M9 16h5M19 9h5M19 13h5M19 17h5M8 21h6M18 21h7" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+      </svg>
     case 'appearance':
       return <svg {...common}><path d="M4 7h6m4 0h6M4 17h2m4 0h10" /><circle cx="12" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></svg>
   }
@@ -129,6 +130,7 @@ export default function AdminPage() {
   const [personModalOpen, setPersonModalOpen] = useState(false)
   const [personDraft, setPersonDraft] = useState({ first_name: '', family_name: '', profile_poster_url: '', role: 'actor' as PersonRole })
   const [savingPerson, setSavingPerson] = useState(false)
+  const [quickAddOperations, setQuickAddOperations] = useState(0)
   const [downloadLinks, setDownloadLinks] = useState<Record<string, Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>>>>({})
   const [downloadTitleId, setDownloadTitleId] = useState('')
   const [editTitleId, setEditTitleId] = useState('')
@@ -137,6 +139,14 @@ export default function AdminPage() {
   const editPickerRef = useRef<HTMLDivElement>(null)
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [addDraft, setAddDraft] = useState<Draft>(emptyDraft)
+  const [addFromWikipediaMode, setAddFromWikipediaMode] = useState(false)
+  const [wikipediaQuery, setWikipediaQuery] = useState('')
+  const [wikipediaResults, setWikipediaResults] = useState<WikipediaTitleSearchItem[]>([])
+  const [wikipediaSearching, setWikipediaSearching] = useState(false)
+  const [wikipediaLoading, setWikipediaLoading] = useState(false)
+  const [wikipediaError, setWikipediaError] = useState('')
+  const [wikipediaInfo, setWikipediaInfo] = useState('')
+  const [wikipediaSelectedUrl, setWikipediaSelectedUrl] = useState('')
   const [downloadSearch, setDownloadSearch] = useState('')
   const [downloadSearchOpen, setDownloadSearchOpen] = useState(false)
   const downloadPickerRef = useRef<HTMLDivElement>(null)
@@ -174,8 +184,8 @@ export default function AdminPage() {
   const [notice, setNotice] = useState('')
   const [adminDialog, setAdminDialog] = useState<AdminDialogContent | null>(null)
   const [pendingDeleteTitleId, setPendingDeleteTitleId] = useState<string | null>(null)
+  const [pendingDeletePersonId, setPendingDeletePersonId] = useState<string | null>(null)
   const closeAdminDialog = useCallback(() => setAdminDialog(null), [])
-  const showAdminDialog = useCallback((dialog: AdminDialogContent) => setAdminDialog(dialog), [])
   const [busy, setBusy] = useState(false)
   const [savingDownloadLinks, setSavingDownloadLinks] = useState(false)
   const isSaving = busy || savingDownloadLinks || savingPerson || fontUploading !== null
@@ -240,6 +250,133 @@ export default function AdminPage() {
 
   const updateDraft: DraftUpdater = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }))
   const updateAddDraft: DraftUpdater = <K extends keyof Draft>(key: K, value: Draft[K]) => setAddDraft((current) => ({ ...current, [key]: value }))
+  const openAddTitleModal = (fromWikipedia: boolean) => {
+    setAddDraft(emptyDraft)
+    setNotice('')
+    setAddFromWikipediaMode(fromWikipedia)
+    setWikipediaQuery('')
+    setWikipediaResults([])
+    setWikipediaError('')
+    setWikipediaInfo('')
+    setWikipediaSelectedUrl('')
+    setWikipediaSearching(false)
+    setWikipediaLoading(false)
+    setAddModalOpen(true)
+  }
+  const searchWikipediaCatalog = async () => {
+    if (!wikipediaQuery.trim()) return
+    setWikipediaSearching(true)
+    setWikipediaError('')
+    setWikipediaResults([])
+    setWikipediaInfo('')
+    setWikipediaSelectedUrl('')
+    try {
+      const results = await searchWikipediaTitleCatalog(wikipediaQuery)
+      setWikipediaResults(results)
+      if (results.length === 0) setWikipediaInfo('No Wikipedia articles matched that search.')
+    } catch (error) {
+      setWikipediaError(error instanceof Error ? error.message : 'Wikipedia could not be searched.')
+    } finally {
+      setWikipediaSearching(false)
+    }
+  }
+  const quickAddPerson = async (fullName: string, role: PersonRole): Promise<Person> => {
+    if (!supabase || !peopleDirectoryReady) throw new Error('The Cast directory is not available.')
+    setQuickAddOperations((current) => current + 1)
+    try {
+      const cleanedName = fullName.trim().replace(/\s+/g, ' ')
+      if (!cleanedName) throw new Error('Enter a person’s name.')
+      const normalizedName = normalizeSearchText(cleanedName)
+      const existing = people.find((person) => person.role === role && normalizeSearchText(getPersonDisplayName(person)) === normalizedName)
+      if (existing) return existing
+
+      const nameParts = cleanedName.split(' ')
+      const firstName = nameParts.shift() ?? cleanedName
+      const { data, error } = await supabase.from('people').insert({
+        first_name: firstName,
+        family_name: nameParts.join(' '),
+        profile_poster_url: null,
+        role,
+        updated_at: new Date().toISOString(),
+      }).select('id,first_name,family_name,profile_poster_url,role,created_at').single()
+      if (error || !data) throw new Error(error?.message || 'The person could not be added.')
+      const savedPerson = data as Person
+      setPeople((current) => current.some((person) => person.id === savedPerson.id)
+        ? current
+        : [...current, savedPerson].sort((a, b) => getPersonDisplayName(a).localeCompare(getPersonDisplayName(b))))
+      return savedPerson
+    } finally {
+      setQuickAddOperations((current) => Math.max(0, current - 1))
+    }
+  }
+
+  const selectWikipediaCatalogTitle = async (item: WikipediaTitleSearchItem) => {
+    setWikipediaLoading(true)
+    setWikipediaError('')
+    setWikipediaInfo('Loading article details from Wikipedia and Wikidata…')
+    try {
+      const details = await fetchWikipediaTitleDetails(item)
+      const createdPeople: Person[] = []
+      const failedPeople: string[] = []
+      const resolveTopCredits = async (names: string[], role: PersonRole, limit: number) => {
+        const selected: Person[] = []
+        for (const name of names.slice(0, limit)) {
+          const normalizedName = normalizeSearchText(name)
+          if (!normalizedName || selected.some((person) => normalizeSearchText(getPersonDisplayName(person)) === normalizedName)) continue
+          const existing = [...people, ...createdPeople].find((person) =>
+            person.role === role && normalizeSearchText(getPersonDisplayName(person)) === normalizedName)
+          if (existing) {
+            selected.push(existing)
+          } else if (peopleDirectoryReady) {
+            try {
+              const created = await quickAddPerson(name, role)
+              createdPeople.push(created)
+              selected.push(created)
+            } catch {
+              failedPeople.push(name)
+            }
+          }
+        }
+        return selected
+      }
+      const selectedActors = await resolveTopCredits(details.actorNames, 'actor', 3)
+      const selectedDirectors = await resolveTopCredits(details.directorNames, 'director', 2)
+      const actorIds = selectedActors.map((person) => person.id)
+      const directorIds = selectedDirectors.map((person) => person.id)
+      const selectedActorNames = peopleDirectoryReady ? selectedActors.map(getPersonDisplayName) : details.actorNames.slice(0, 3)
+      const selectedDirectorNames = peopleDirectoryReady ? selectedDirectors.map(getPersonDisplayName) : details.directorNames.slice(0, 2)
+      setAddDraft((current) => ({
+        ...current,
+        title: details.title || current.title,
+        persianTitle: details.persianTitle || current.persianTitle,
+        kind: details.kind,
+        year: details.year || current.year,
+        genre: details.genre || current.genre,
+        short_description: details.short_description || current.short_description,
+        full_description: details.full_description || current.full_description,
+        persianShortDescription: details.persianShortDescription || current.persianShortDescription,
+        persianFullDescription: details.persianFullDescription || current.persianFullDescription,
+        poster_url: details.poster_url || current.poster_url,
+        actorIds,
+        directorIds,
+        actors: selectedActorNames.join('\n'),
+        director: selectedDirectorNames.join('\n'),
+      }))
+      setWikipediaResults([])
+      setWikipediaQuery(item.title)
+      setWikipediaSelectedUrl(item.url)
+      setWikipediaInfo('Filled the title form from ' + item.language.toUpperCase() + ' Wikipedia. ' +
+        (peopleDirectoryReady
+          ? 'Selected ' + actorIds.length + ' actor(s) and ' + directorIds.length + ' director(s); added ' + createdPeople.length + ' missing people to the Cast directory.'
+          : 'The Cast directory is unavailable, so available names were placed in the text fields.') +
+        (failedPeople.length ? ' Could not add: ' + failedPeople.join(', ') + '.' : ''))
+    } catch (error) {
+      setWikipediaError(error instanceof Error ? error.message : 'The Wikipedia article could not be loaded.')
+      setWikipediaInfo('')
+    } finally {
+      setWikipediaLoading(false)
+    }
+  }
   const selectEditTitle = (id: string) => {
     const item = sortedTitles.find((title) => title.id === id)
     if (!item) return
@@ -437,7 +574,7 @@ export default function AdminPage() {
     event.preventDefault()
     const formDraft = mode === 'edit' ? draft : addDraft
     const targetId = mode === 'edit' ? editTitleId : null
-    if (!supabase || (mode === 'edit' && !targetId)) return
+    if (!supabase || (mode === 'edit' && !targetId) || (mode === 'add' && (quickAddOperations > 0 || wikipediaLoading))) return
     setBusy(true)
     setNotice('')
 
@@ -573,20 +710,117 @@ export default function AdminPage() {
     if (outcome) setAdminDialog(outcome)
   }
 
+  const deletePerson = async (id: string) => {
+    if (!supabase) return
+    const person = people.find((item) => item.id === id)
+    if (!person) return
+
+    const personName = getPersonDisplayName(person)
+    const normalizedName = normalizeSearchText(personName)
+    setSavingPerson(true)
+    let outcome: AdminDialogContent | null = null
+
+    try {
+      // Remove the duplicated legacy text credit too, so no name is left behind
+      // after the normalized people/title_people records are deleted.
+      if (person.role === 'actor') {
+        const { data: legacyTitles, error: lookupError } = await supabase.from('titles').select('id,actors')
+        if (lookupError) throw lookupError
+        for (const title of legacyTitles ?? []) {
+          const retainedNames = (title.actors ?? '').split(/\r?\n/)
+            .filter((name: string) => normalizeSearchText(name) !== normalizedName)
+          const nextActors = retainedNames.join('\n')
+          if (nextActors !== (title.actors ?? '')) {
+            const { error } = await supabase.from('titles').update({ actors: nextActors }).eq('id', title.id)
+            if (error) throw error
+          }
+        }
+      } else {
+        const { data: legacyTitles, error: lookupError } = await supabase.from('titles').select('id,director')
+        if (lookupError) throw lookupError
+        for (const title of legacyTitles ?? []) {
+          const retainedNames = (title.director ?? '').split(/\r?\n/)
+            .filter((name: string) => normalizeSearchText(name) !== normalizedName)
+          const nextDirectors = retainedNames.join('\n')
+          if (nextDirectors !== (title.director ?? '')) {
+            const { error } = await supabase.from('titles').update({ director: nextDirectors }).eq('id', title.id)
+            if (error) throw error
+          }
+        }
+      }
+
+      // The people_directory migration defines ON DELETE CASCADE on title_people.person_id.
+      const { data: deletedPerson, error: deleteError } = await supabase
+        .from('people')
+        .delete()
+        .eq('id', id)
+        .select('id')
+        .maybeSingle()
+      if (deleteError) throw deleteError
+      if (!deletedPerson) throw new Error('The person was not deleted. Check your admin permissions and try again.')
+
+      setPeople((current) => current.filter((item) => item.id !== id))
+      setTitlePeopleByTitle((current) => Object.fromEntries(
+        Object.entries(current).map(([titleId, credits]) => [
+          titleId,
+          {
+            actorIds: credits.actorIds.filter((personId) => personId !== id),
+            directorIds: credits.directorIds.filter((personId) => personId !== id),
+          },
+        ]),
+      ))
+      if (selectedPersonId === id) {
+        setPersonModalOpen(false)
+        setSelectedPersonId('')
+      }
+      await loadData()
+      window.dispatchEvent(new Event('glacier:catalogue-updated'))
+      outcome = {
+        variant: 'success',
+        title: 'Person deleted',
+        message: 'Deleted successfully.',
+      }
+    } catch (error) {
+      outcome = {
+        variant: 'error',
+        title: 'Person could not be deleted',
+        message: error instanceof Error ? error.message : 'Please try again.',
+      }
+    } finally {
+      setSavingPerson(false)
+    }
+
+    if (outcome) setAdminDialog(outcome)
+  }
+
   const requestDeleteTitle = (id: string) => {
+    setPendingDeletePersonId(null)
     setPendingDeleteTitleId(id)
     setAdminDialog({
       variant: 'confirm-delete',
-      title: 'Are you sure?',
+      title: 'Delete this title permanently?',
       message: 'This title will be permanently removed.',
     })
   }
 
-  const confirmDeleteTitle = () => {
-    const id = pendingDeleteTitleId
+  const requestDeletePerson = (person: Person) => {
     setPendingDeleteTitleId(null)
+    setPendingDeletePersonId(person.id)
+    setAdminDialog({
+      variant: 'confirm-delete',
+      title: 'Permanently delete ' + getPersonDisplayName(person) + '?',
+      message: 'This permanently removes the person and their title credits.',
+    })
+  }
+
+  const confirmPendingDelete = () => {
+    const titleId = pendingDeleteTitleId
+    const personId = pendingDeletePersonId
+    setPendingDeleteTitleId(null)
+    setPendingDeletePersonId(null)
     setAdminDialog(null)
-    if (id) void deleteTitle(id)
+    if (titleId) void deleteTitle(titleId)
+    else if (personId) void deletePerson(personId)
   }
 
   useEffect(() => {
@@ -929,14 +1163,14 @@ export default function AdminPage() {
           <span className="w-fit rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-medium text-[var(--text)]">Supabase connected</span>
         </div>
         <div className="mt-8 flex flex-wrap gap-2" role="tablist" aria-label="Admin sections">
-          {tabButton('catalogue', 'Catalogue')}{tabButton('downloads', 'Download links')}{tabButton('subtitles', 'Subtitles')}{tabButton('people', 'Cast')}{tabButton('content', 'Section content')}{tabButton('seo', 'Page SEO')}{tabButton('experience', 'Experience')}{tabButton('ai-library', 'AI Library')}{tabButton('appearance', 'Appearance')}
+          {tabButton('catalogue', 'Catalogue')}{tabButton('downloads', 'Download links')}{tabButton('subtitles', 'Subtitles')}{tabButton('people', 'Cast')}{tabButton('content', 'Section content')}{tabButton('seo', 'Page SEO')}{tabButton('ai-library', 'AI Library')}{tabButton('appearance', 'Appearance')}
         </div>
         {notice && <p role="status" className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{notice}</p>}
         {tab === 'catalogue' && <>
           <section className="mt-7 space-y-6">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div><h2 className="font-serif text-2xl text-[var(--text)]">Edit a title</h2><p className="mt-2 text-sm text-[var(--muted)]">Choose a title to load its details and make changes.</p></div>
-              <button type="button" onClick={() => { setAddDraft(emptyDraft); setNotice(''); setAddModalOpen(true) }} className="admin-primary">Add title</button>
+              <div className="flex flex-wrap gap-2"><button type="button" onClick={() => openAddTitleModal(true)} className="admin-secondary">Add from Wikipedia</button><button type="button" onClick={() => openAddTitleModal(false)} className="admin-primary">Add title</button></div>
             </div>
 
             {titles.length === 0
@@ -976,21 +1210,45 @@ export default function AdminPage() {
               </>}
           </section>
 
-          {addModalOpen && <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/70 p-3 sm:items-center sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAddModalOpen(false) }}>
-            <div role="dialog" aria-modal="true" aria-labelledby="add-title-modal-heading" className="admin-panel my-3 w-full max-w-3xl max-h-[calc(100vh-1.5rem)] overflow-y-auto shadow-2xl">
+          {addModalOpen && <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/70 p-3 sm:p-6" role="presentation" onMouseDown={(event) => { if (!wikipediaLoading && event.target === event.currentTarget) setAddModalOpen(false) }}>
+            <div role="dialog" aria-modal="true" aria-busy={wikipediaLoading} aria-labelledby="add-title-modal-heading" className="admin-panel relative my-0 min-h-0 w-full max-w-3xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto shadow-2xl">
               <div className="flex items-start justify-between gap-4">
-                <div><h2 id="add-title-modal-heading" className="font-serif text-2xl text-[var(--text)]">Add a title</h2><p className="mt-2 text-sm text-[var(--muted)]">Add a new entry to the shared Glacier catalogue.</p></div>
-                <button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary" aria-label="Close add title form">Close</button>
+                <div><h2 id="add-title-modal-heading" className="font-serif text-2xl text-[var(--text)]">{addFromWikipediaMode ? 'Add a title from Wikipedia' : 'Add a title'}</h2><p className="mt-2 text-sm text-[var(--muted)]">{addFromWikipediaMode ? 'Find a Wikipedia article to prefill the catalogue form, then review and save it.' : 'Add a new entry to the shared Glacier catalogue.'}</p></div>
+                <button
+                  type="button"
+                  disabled={wikipediaLoading}
+                  onClick={() => setAddModalOpen(false)}
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--line)] text-[var(--muted)] transition hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 hover:text-[var(--text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50"
+                  aria-label="Close add title form"
+                  title="Close"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5">
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
               </div>
               {notice && <p role="status" className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{notice}</p>}
+              {addFromWikipediaMode && <section className="mt-6 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-4 space-y-3">
+                <div><h3 className="text-sm font-semibold text-[var(--text)]">Find a Wikipedia article</h3><p className="mt-1 text-xs leading-5 text-[var(--muted)]">Search English and Persian Wikipedia. Select the correct article to fill the title details, descriptions, poster, and available credits.</p></div>
+                <div className="flex flex-col gap-2 sm:flex-row"><input value={wikipediaQuery} onChange={(event) => setWikipediaQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void searchWikipediaCatalog() } }} className="admin-field min-w-0 flex-1" placeholder="Search a movie or series title…" /><button type="button" disabled={wikipediaSearching || !wikipediaQuery.trim()} onClick={() => void searchWikipediaCatalog()} className="admin-secondary shrink-0">{wikipediaSearching ? 'Searching…' : 'Search Wikipedia'}</button></div>
+                {wikipediaError && <p role="alert" className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs text-[var(--muted)]">{wikipediaError}</p>}
+                {wikipediaInfo && <p role="status" className="text-xs leading-5 text-[var(--muted)]">{wikipediaInfo}</p>}
+                {wikipediaSelectedUrl && <p className="text-xs leading-5 text-[var(--muted)]">Source: <a href={wikipediaSelectedUrl} target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">Open selected Wikipedia article</a>. Wikipedia text is licensed under CC BY-SA 4.0; retain attribution when publishing it.</p>}
+                {wikipediaLoading && <p className="text-xs text-[var(--muted)]">Loading the selected article and its linked metadata…</p>}
+                {wikipediaResults.length > 0 && <div className="max-h-64 space-y-2 overflow-y-auto rounded-lg border border-[var(--line)] p-2">{wikipediaResults.map((item) => <button key={item.language + ':' + item.pageId} type="button" disabled={wikipediaLoading} onClick={() => void selectWikipediaCatalogTitle(item)} className="flex w-full items-start justify-between gap-3 rounded-lg border border-transparent p-3 text-left transition hover:border-[var(--line)] hover:bg-[var(--surface)]"><span className="min-w-0"><span className="block text-sm font-medium text-[var(--text)]">{item.title}</span>{item.description && <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">{item.description}</span>}</span><span className="shrink-0 rounded-full border border-[var(--line)] px-2 py-1 text-[10px] font-semibold uppercase text-[var(--accent)]">{item.language}</span></button>)}</div>}
+              </section>}
               <form onSubmit={(event) => void saveTitle(event, 'add')} className="mt-6 space-y-4">
-                <TitleFormFields value={addDraft} onChange={updateAddDraft} people={people} peopleDirectoryReady={peopleDirectoryReady} titleTranslationsReady={titleTranslationsReady} titleTranslationsError={titleTranslationsError} />
-                <div className="flex flex-wrap gap-2"><button disabled={busy} type="submit" className="admin-primary">{busy ? 'Saving…' : 'Add to catalogue'}</button><button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary">Cancel</button></div>
+                <TitleFormFields value={addDraft} onChange={updateAddDraft} people={people} peopleDirectoryReady={peopleDirectoryReady} titleTranslationsReady={titleTranslationsReady} titleTranslationsError={titleTranslationsError} onQuickAddPerson={quickAddPerson} />
+                <div className="flex flex-wrap gap-2"><button disabled={busy || quickAddOperations > 0 || wikipediaLoading} type="submit" className="admin-primary">{busy ? 'Saving…' : quickAddOperations > 0 ? 'Adding cast…' : wikipediaLoading ? 'Loading…' : 'Add to catalogue'}</button><button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary">Cancel</button></div>
               </form>
+              {wikipediaLoading && <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[var(--surface)]/90 p-6 text-center backdrop-blur-sm" role="status" aria-live="polite">
+                <span aria-hidden="true" className="h-12 w-12 animate-spin rounded-full border-4 border-[var(--line)] border-t-[var(--accent)]" />
+                <div><p className="text-base font-semibold text-[var(--text)]">Loading Wikipedia data…</p><p className="mt-2 max-w-sm text-sm leading-6 text-[var(--muted)]">Fetching title details, descriptions, poster, cast, and directors. Please wait.</p></div>
+              </div>}
             </div>
           </div>}
         </>}
-        {tab === 'downloads' && <section className="mt-7"><header className="mb-6"><h2 className="font-serif text-2xl text-[var(--text)]">Title download links</h2><p className="mt-2 max-w-xl text-sm leading-7 text-[var(--muted)]">Add separate URLs for subtitled and Persian-dubbed versions. Leave a field empty to hide that quality on the title page.</p></header>{titles.length === 0 ? <div className="admin-panel"><p className="text-sm text-[var(--muted)]">Add a title to the catalogue first.</p></div> : <div className="admin-panel">
+        {tab === 'downloads' && <section className="mt-7"><header className="mb-6"><h2 className="font-serif text-2xl text-[var(--text)]">Title download links</h2><p className="mt-2 max-w-xl text-sm leading-7 text-[var(--muted)]">Add download links for subtitled and dubbed versions.</p></header>{titles.length === 0 ? <div className="admin-panel"><p className="text-sm text-[var(--muted)]">Add a title to the catalogue first.</p></div> : <div className="admin-panel">
           <div ref={downloadPickerRef} className="relative w-full">
             <label className="admin-label">Search or choose a title<div className="admin-search-wrap mt-2"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-search-icon"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg><input type="text" role="combobox" aria-autocomplete="list" aria-expanded={downloadSearchOpen} aria-controls="download-title-results" value={downloadSearchOpen ? downloadSearch : (selectedDownloadTitle?.title ?? '')} onFocus={() => { setDownloadSearch(selectedDownloadTitle?.title ?? ''); setDownloadSearchOpen(true) }} onChange={(e) => { setDownloadSearch(e.target.value); setDownloadSearchOpen(true) }} onKeyDown={(e) => { if (e.key === 'Escape') { setDownloadSearchOpen(false); e.preventDefault() } else if (e.key === 'Enter' && downloadSearchOpen && filteredDownloadTitles.length > 0) { e.preventDefault(); setDownloadTitleId(filteredDownloadTitles[0].id); setDownloadSearch(''); setDownloadSearchOpen(false) } }} className={selectedDownloadTitle && !downloadSearchOpen ? "admin-field admin-search-field is-selected pr-14" : "admin-field admin-search-field pr-14"} placeholder="Type to search, or open to browse all titles" />{downloadSearchOpen && downloadSearch.length > 0 && <button type="button" aria-label="Clear title search" title="Clear search" onClick={() => setDownloadSearch('')} className="absolute right-2 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 active:scale-95"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="h-5 w-5"><path d="m18 6-12 12M6 6l12 12" /></svg></button>}</div></label>
             {downloadSearchOpen && <div id="download-title-results" role="listbox" aria-label="Matching titles" className="absolute left-0 right-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-2xl">
@@ -1015,7 +1273,7 @@ export default function AdminPage() {
           <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <h2 className="font-serif text-2xl text-[var(--text)]">Cast</h2>
-              <p className="mt-2 max-w-2xl text-sm leading-7 text-[var(--muted)]">Manage the cast and directors used across your titles. Add each person once, then select them when editing a title.</p>
+              <p className="mt-2 max-w-2xl text-sm leading-7 text-[var(--muted)]">Add and manage actors and directors used in your titles.</p>
             </div>
           </header>
           {!peopleDirectoryReady ? (
@@ -1057,13 +1315,35 @@ export default function AdminPage() {
               <label className="admin-label mt-5 block">Search people<input value={personSearch} onChange={(event) => setPersonSearch(event.target.value)} className="admin-field" placeholder="Search first name, family name, or role" /></label>
               <div className="mt-4 grid gap-2 sm:grid-cols-2">
                 {filteredPeople.map((person) => (
-                  <button key={person.id} type="button" onClick={() => selectPersonForEdit(person)} aria-pressed={personModalOpen && selectedPersonId === person.id} className={personModalOpen && selectedPersonId === person.id ? 'flex w-full items-center gap-3 rounded-xl border border-[var(--accent)] bg-[var(--page)] p-3 text-left' : 'flex w-full items-center gap-3 rounded-xl border border-[var(--line)] p-3 text-left transition hover:bg-[var(--page)]'}>
-                    {person.profile_poster_url
-                      ? <img src={person.profile_poster_url} alt="" loading="lazy" className="h-14 w-10 shrink-0 rounded-md border border-[var(--line)] object-cover" />
-                      : <span aria-hidden="true" className="grid h-14 w-10 shrink-0 place-items-center rounded-md border border-[var(--line)] bg-[var(--page)] text-[var(--muted)]">♙</span>}
-                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-[var(--text)]">{getPersonDisplayName(person)}</span><span className="mt-1 block text-xs capitalize text-[var(--muted)]">{person.role}</span></span>
-                    <span className="text-xs font-semibold text-[var(--accent)]">{personModalOpen && selectedPersonId === person.id ? 'Editing' : 'Edit'}</span>
-                  </button>
+                  <div key={person.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-[var(--line)] p-2 transition hover:bg-[var(--page)]">
+                    <button
+                      type="button"
+                      onClick={() => selectPersonForEdit(person)}
+                      aria-pressed={personModalOpen && selectedPersonId === person.id}
+                      className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                    >
+                      {person.profile_poster_url
+                        ? <img src={person.profile_poster_url} alt="" loading="lazy" className="h-14 w-10 shrink-0 rounded-md border border-[var(--line)] object-cover" />
+                        : <span aria-hidden="true" className="grid h-14 w-10 shrink-0 place-items-center rounded-md border border-[var(--line)] bg-[var(--page)] text-[var(--muted)]">♙</span>}
+                      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-[var(--text)]">{getPersonDisplayName(person)}</span><span className="mt-1 block text-xs capitalize text-[var(--muted)]">{person.role}</span></span>
+                      <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{personModalOpen && selectedPersonId === person.id ? 'Editing' : 'Edit'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingPerson}
+                      onClick={() => requestDeletePerson(person)}
+                      className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-transparent text-rose-500 transition hover:border-rose-500/30 hover:bg-rose-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 disabled:cursor-not-allowed disabled:opacity-50"
+                      aria-label={'Permanently delete ' + getPersonDisplayName(person)}
+                      title="Permanently delete from database"
+                    >
+                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+                        <path d="M3 6h18" />
+                        <path d="M8 6V4h8v2" />
+                        <path d="m19 6-1 14H6L5 6" />
+                        <path d="M10 11v5M14 11v5" />
+                      </svg>
+                    </button>
+                  </div>
                 ))}
                 {filteredPeople.length === 0 && <p className="rounded-lg border border-dashed border-[var(--line)] p-4 text-sm text-[var(--muted)] sm:col-span-2">{people.length ? 'No people match this search.' : 'No people yet. Add your first actor or director.'}</p>}
               </div>
@@ -1073,7 +1353,17 @@ export default function AdminPage() {
             <div role="dialog" aria-modal="true" aria-labelledby="person-modal-heading" className="admin-panel my-3 w-full max-w-xl max-h-[calc(100vh-1.5rem)] overflow-y-auto shadow-2xl">
               <div className="flex items-start justify-between gap-4">
                 <div><h2 id="person-modal-heading" className="font-serif text-2xl text-[var(--text)]">{selectedPersonId ? 'Edit person' : 'Add a person'}</h2><p className="mt-2 text-sm text-[var(--muted)]">Names and profile posters are shared across every title using this person.</p></div>
-                <button type="button" onClick={() => setPersonModalOpen(false)} className="admin-secondary" aria-label="Close person form">Close</button>
+                <button
+                  type="button"
+                  onClick={() => setPersonModalOpen(false)}
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--line)] text-[var(--muted)] transition hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 hover:text-[var(--text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                  aria-label="Close person form"
+                  title="Close"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5">
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
               </div>
               <form onSubmit={(event) => void savePerson(event)} className="mt-6 space-y-4">
                 <label className="admin-label">Name<input required autoFocus value={personDraft.first_name} onChange={(event) => setPersonDraft((current) => ({ ...current, first_name: event.target.value }))} className="admin-field" placeholder="e.g. Florence" /></label>
@@ -1185,7 +1475,6 @@ export default function AdminPage() {
           </div>)}</div>
           <button disabled={busy || (isPersianAdmin && !siteTranslationsReady)} type="button" onClick={() => void saveSeo()} className="admin-primary mt-6">{busy ? 'Saving…' : isPersianAdmin ? 'ذخیره تنظیمات سئو فارسی' : 'Save SEO settings'}</button>
         </section>}
-        {tab === 'experience' && <ExperienceDnaAdmin onFeedback={showAdminDialog} />}
         {tab === 'ai-library' && <AiLibraryAdmin />}
         {tab === 'appearance' && <section className="mt-7 space-y-7">
           <section className="admin-panel">
@@ -1250,7 +1539,7 @@ export default function AdminPage() {
           </section>
         </section>}
       </div>
-      <AdminFeedbackLayer busy={isSaving} dialog={adminDialog} onConfirm={confirmDeleteTitle} onClose={closeAdminDialog} />
+      <AdminFeedbackLayer busy={isSaving} dialog={adminDialog} onConfirm={confirmPendingDelete} onClose={closeAdminDialog} />
     </main>
   )
 }

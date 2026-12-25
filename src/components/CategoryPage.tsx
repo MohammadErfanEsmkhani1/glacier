@@ -2,7 +2,7 @@ import { memo, useMemo, useState, type MouseEvent } from 'react'
 import { motion } from 'framer-motion'
 import { getTitleUrl, normalizeSearchText, useCatalog, useCatalogReady, type CatalogKind, type CatalogTitle } from '../lib/catalog'
 import LocalizedTitle from './LocalizedTitle'
-import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
+import { getCurrentLocale, getRoutePath, localizePath, translate } from '../lib/i18n'
 import { useSectionCopy, useSectionCopyReady } from '../lib/siteStorage'
 import { useFavorites } from '../lib/favorites'
 import { getPosterImageSrcSet, getPosterImageUrl } from '../lib/imagekit'
@@ -21,8 +21,8 @@ function getCategoryReturnPath() {
   const fallback = localizePath('/')
   try {
     const previousPage = new URL(document.referrer)
-    const previousPath = previousPage.pathname.replace(/^\/fa(?=\/|$)/, '').replace(/\/+$/, '') || '/'
-    const currentPath = window.location.pathname.replace(/^\/fa(?=\/|$)/, '').replace(/\/+$/, '') || '/'
+    const previousPath = getRoutePath(previousPage.pathname).replace(/\/+$/, '') || '/'
+    const currentPath = getRoutePath(window.location.pathname).replace(/\/+$/, '') || '/'
 
     if (previousPage.origin !== window.location.origin || previousPath === '/categories' || previousPath === currentPath) {
       return fallback

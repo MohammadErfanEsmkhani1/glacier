@@ -333,7 +333,7 @@ export default function AiSubtitleAdmin({ titles }: Props) {
     <section className="mt-7">
       <header className="mb-6">
         <h2 className="font-serif text-2xl text-[var(--text)]">Subtitle library</h2>
-        <p className="mt-2 max-w-xl text-sm leading-7 text-[var(--muted)]">Upload and manage subtitle tracks independently from AI knowledge documents. Approve a track once to approve all of its AI chunks together; AI processing and visitor downloads remain separate permissions.</p>
+        <p className="mt-2 max-w-xl text-sm leading-7 text-[var(--muted)]">Upload subtitle tracks and manage their AI processing and download permissions.</p>
       </header>
       {titles.length === 0 ? (
         <div className="admin-panel">
