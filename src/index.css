@@ -1503,8 +1503,8 @@ html[lang] body .title-people-heading {
   object-fit: cover;
   object-position: center 26%;
   /* A restrained blur keeps the banner cinematic without obscuring the artwork. */
-  filter: blur(14px) saturate(.94);
-  transform: scale(1.07);
+  filter: blur(8px) saturate(.96);
+  transform: scale(1.04);
   will-change: filter, transform;
 }
 .title-page-main .title-page-banner-fade {
@@ -1536,9 +1536,11 @@ html[lang] body .title-people-heading {
   display: block;
   width: 100%;
 }
-.title-page-main .title-page-poster-column img {
-  border: 0;
-  outline: 0;
+.title-page-main .title-page-poster-column img,
+.title-page-main .title-page-poster-column .catalogue-artwork {
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
 }
 .title-page-main .title-page-details {
   width: 100%;
@@ -1720,8 +1722,8 @@ html[lang] body .title-people-heading {
   .title-page-main .title-page-banner-image {
     object-position: center 22%;
     /* Keep the mobile backdrop a little less blurred than desktop. */
-    filter: blur(10px) saturate(.96);
-    transform: scale(1.06);
+    filter: blur(5px) saturate(.98);
+    transform: scale(1.03);
   }
   .title-page-main .title-page-layout {
     grid-template-columns: minmax(0, 1fr);
