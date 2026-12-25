@@ -126,7 +126,7 @@ export default function PeoplePicker({ label, people, selectedIds, onChange, rol
       {open && (
         <div id={label.toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-') + '-people-options'} role="listbox" aria-label={label + ' choices'} aria-multiselectable="true" className="absolute left-0 right-0 top-full z-40 mt-2 max-h-64 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-2xl">
           {filteredPeople.length === 0
-            ? <p className="px-3 py-3 text-sm text-[var(--muted)]">No matching people. Add this person in the Cast section first.</p>
+            ? <p className="px-3 py-3 text-sm text-[var(--muted)]">{onQuickAdd ? 'No matching people yet. Use Quick add above to create one.' : 'No matching people. Add this person in the Cast section first.'}</p>
             : filteredPeople.map((person) => {
               const selected = selectedIds.includes(person.id)
               return (
