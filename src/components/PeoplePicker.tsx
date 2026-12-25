@@ -118,7 +118,20 @@ export default function PeoplePicker({ label, people, selectedIds, onChange, rol
                 ? <img src={person.profile_poster_url} alt="" className="h-7 w-7 rounded-full object-cover" />
                 : <span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-full bg-[var(--page)] text-[var(--muted)]">♙</span>}
               <span className="max-w-40 truncate">{getPersonDisplayName(person)}</span>
-              <button type="button" onClick={() => togglePerson(person.id)} className="ml-1 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[var(--muted)] hover:bg-[var(--page)] hover:text-[var(--text)]" aria-label={'Remove ' + getPersonDisplayName(person)}>×</button>
+              <button
+                type="button"
+                onClick={() => togglePerson(person.id)}
+                className="ml-1 grid h-7 w-7 shrink-0 place-items-center rounded-full border border-transparent text-rose-500 transition hover:border-rose-500/30 hover:bg-rose-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500"
+                aria-label={'Remove ' + getPersonDisplayName(person) + ' from this title'}
+                title="Remove from this title"
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+                  <path d="M3 6h18" />
+                  <path d="M8 6V4h8v2" />
+                  <path d="m19 6-1 14H6L5 6" />
+                  <path d="M10 11v5M14 11v5" />
+                </svg>
+              </button>
             </span>
           ))}
         </div>
