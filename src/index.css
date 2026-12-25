@@ -1677,7 +1677,7 @@ html[lang] body .title-people-heading {
 .title-page-main .title-people-section {
   display: flex;
   flex-direction: column;
-  gap: .9rem;
+  gap: .75rem;
 }
 .title-page-main .title-people-heading {
   margin: 0;
@@ -1690,7 +1690,7 @@ html[lang] body .title-people-heading {
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  gap: .85rem;
+  gap: .7rem;
   overflow-x: auto;
   overflow-y: hidden;
   padding: .15rem .1rem .7rem;
@@ -1699,11 +1699,12 @@ html[lang] body .title-people-heading {
 }
 .title-page-main .title-person-card {
   display: flex;
-  flex: 0 0 7.2rem;
+  /* 6rem wide at a 3:4 portrait ratio gives an 8rem image height. */
+  flex: 0 0 6rem;
   min-width: 0;
   flex-direction: column;
   align-items: center;
-  gap: .6rem;
+  gap: .45rem;
   text-align: center;
 }
 .title-page-main .title-person-photo {
