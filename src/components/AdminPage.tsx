@@ -27,7 +27,7 @@ function matchesTitleSearch(item: CatalogTitle, query: string) {
 
 type DraftUpdater = <K extends keyof Draft>(key: K, value: Draft[K]) => void
 
-function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleTranslationsReady, titleTranslationsError }: { value: Draft; onChange: DraftUpdater; people: Person[]; peopleDirectoryReady: boolean; titleTranslationsReady: boolean; titleTranslationsError: string }) {
+function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleTranslationsReady, titleTranslationsError, onQuickAddPerson }: { value: Draft; onChange: DraftUpdater; people: Person[]; peopleDirectoryReady: boolean; titleTranslationsReady: boolean; titleTranslationsError: string; onQuickAddPerson?: (name: string, role: PersonRole) => Promise<Person> }) {
   return <>
     <label className="admin-label">English title<input required dir="ltr" value={value.title} onChange={(e) => onChange('title', e.target.value)} className="admin-field" placeholder="e.g. Arrival" /></label>
     <div className="grid grid-cols-2 gap-3">
@@ -50,8 +50,8 @@ function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleT
     </section>
     {peopleDirectoryReady ? (
       <div className="grid gap-5 md:grid-cols-2">
-        <PeoplePicker label="Cast" people={people.filter((person) => person.role === 'actor')} selectedIds={value.actorIds} onChange={(ids) => onChange('actorIds', ids)} />
-        <PeoplePicker label="Directors" people={people.filter((person) => person.role === 'director')} selectedIds={value.directorIds} onChange={(ids) => onChange('directorIds', ids)} />
+        <PeoplePicker label="Cast" role="actor" onQuickAdd={onQuickAddPerson} people={people.filter((person) => person.role === 'actor')} selectedIds={value.actorIds} onChange={(ids) => onChange('actorIds', ids)} />
+        <PeoplePicker label="Directors" role="director" onQuickAdd={onQuickAddPerson} people={people.filter((person) => person.role === 'director')} selectedIds={value.directorIds} onChange={(ids) => onChange('directorIds', ids)} />
       </div>
     ) : (
       <div className="space-y-3 rounded-xl border border-[var(--line)] p-4">
@@ -279,22 +279,65 @@ export default function AdminPage() {
       setWikipediaSearching(false)
     }
   }
+  const quickAddPerson = async (fullName: string, role: PersonRole): Promise<Person> => {
+    if (!supabase || !peopleDirectoryReady) throw new Error('The Cast directory is not available.')
+    const cleanedName = fullName.trim().replace(/\s+/g, ' ')
+    if (!cleanedName) throw new Error('Enter a person’s name.')
+    const normalizedName = normalizeSearchText(cleanedName)
+    const existing = people.find((person) => person.role === role && normalizeSearchText(getPersonDisplayName(person)) === normalizedName)
+    if (existing) return existing
+
+    const [firstName, ...familyParts] = cleanedName.split(' ')
+    const { data, error } = await supabase.from('people').insert({
+      first_name: firstName,
+      family_name: familyParts.join(' '),
+      profile_poster_url: null,
+      role,
+      updated_at: new Date().toISOString(),
+    }).select('id,first_name,family_name,profile_poster_url,role,created_at').single()
+    if (error || !data) throw new Error(error?.message || 'The person could not be added.')
+    const savedPerson = data as Person
+    setPeople((current) => current.some((person) => person.id === savedPerson.id)
+      ? current
+      : [...current, savedPerson].sort((a, b) => getPersonDisplayName(a).localeCompare(getPersonDisplayName(b))))
+    return savedPerson
+  }
+
   const selectWikipediaCatalogTitle = async (item: WikipediaTitleSearchItem) => {
     setWikipediaLoading(true)
     setWikipediaError('')
     setWikipediaInfo('Loading article details from Wikipedia and Wikidata…')
     try {
       const details = await fetchWikipediaTitleDetails(item)
-      const hasMatchingPerson = (name: string, role: PersonRole) => people.some((person) =>
-        person.role === role && normalizeSearchText(getPersonDisplayName(person)) === normalizeSearchText(name))
-      const findMatchingPeople = (names: string[], role: PersonRole) => [...new Set(names.flatMap((name) => {
-        const match = people.find((person) => person.role === role && normalizeSearchText(getPersonDisplayName(person)) === normalizeSearchText(name))
-        return match ? [match.id] : []
-      }))]
-      const actorIds = peopleDirectoryReady ? findMatchingPeople(details.actorNames, 'actor') : []
-      const directorIds = peopleDirectoryReady ? findMatchingPeople(details.directorNames, 'director') : []
-      const unmatchedActors = peopleDirectoryReady ? details.actorNames.filter((name) => !hasMatchingPerson(name, 'actor')) : []
-      const unmatchedDirectors = peopleDirectoryReady ? details.directorNames.filter((name) => !hasMatchingPerson(name, 'director')) : []
+      const createdPeople: Person[] = []
+      const failedPeople: string[] = []
+      const resolveTopCredits = async (names: string[], role: PersonRole, limit: number) => {
+        const selected: Person[] = []
+        for (const name of names.slice(0, limit)) {
+          const normalizedName = normalizeSearchText(name)
+          if (!normalizedName || selected.some((person) => normalizeSearchText(getPersonDisplayName(person)) === normalizedName)) continue
+          const existing = [...people, ...createdPeople].find((person) =>
+            person.role === role && normalizeSearchText(getPersonDisplayName(person)) === normalizedName)
+          if (existing) {
+            selected.push(existing)
+          } else if (peopleDirectoryReady) {
+            try {
+              const created = await quickAddPerson(name, role)
+              createdPeople.push(created)
+              selected.push(created)
+            } catch {
+              failedPeople.push(name)
+            }
+          }
+        }
+        return selected
+      }
+      const selectedActors = await resolveTopCredits(details.actorNames, 'actor', 3)
+      const selectedDirectors = await resolveTopCredits(details.directorNames, 'director', 2)
+      const actorIds = selectedActors.map((person) => person.id)
+      const directorIds = selectedDirectors.map((person) => person.id)
+      const selectedActorNames = peopleDirectoryReady ? selectedActors.map(getPersonDisplayName) : details.actorNames.slice(0, 3)
+      const selectedDirectorNames = peopleDirectoryReady ? selectedDirectors.map(getPersonDisplayName) : details.directorNames.slice(0, 2)
       setAddDraft((current) => ({
         ...current,
         title: details.title || current.title,
@@ -309,15 +352,17 @@ export default function AdminPage() {
         poster_url: details.poster_url || current.poster_url,
         actorIds,
         directorIds,
-        actors: details.actorNames.join('\n'),
-        director: details.directorNames.join('\n'),
+        actors: selectedActorNames.join('\n'),
+        director: selectedDirectorNames.join('\n'),
       }))
       setWikipediaResults([])
       setWikipediaQuery(item.title)
       setWikipediaSelectedUrl(item.url)
-      const matchedCount = actorIds.length + directorIds.length
-      const missingNames = [...unmatchedDirectors, ...unmatchedActors]
-      setWikipediaInfo('Filled the title form from ' + item.language.toUpperCase() + ' Wikipedia' + (matchedCount ? '. Matched ' + matchedCount + ' existing cast/director entries.' : '.') + (missingNames.length ? ' Not found in the Cast directory: ' + missingNames.join(', ') + '. Add those people in the Cast tab to select them.' : ''))
+      setWikipediaInfo('Filled the title form from ' + item.language.toUpperCase() + ' Wikipedia. ' +
+        (peopleDirectoryReady
+          ? 'Selected ' + actorIds.length + ' actor(s) and ' + directorIds.length + ' director(s); added ' + createdPeople.length + ' missing people to the Cast directory.'
+          : 'The Cast directory is unavailable, so available names were placed in the text fields.') +
+        (failedPeople.length ? ' Could not add: ' + failedPeople.join(', ') + '.' : ''))
     } catch (error) {
       setWikipediaError(error instanceof Error ? error.message : 'The Wikipedia article could not be loaded.')
       setWikipediaInfo('')
@@ -1078,7 +1123,7 @@ export default function AdminPage() {
                 {wikipediaResults.length > 0 && <div className="max-h-64 space-y-2 overflow-y-auto rounded-lg border border-[var(--line)] p-2">{wikipediaResults.map((item) => <button key={item.language + ':' + item.pageId} type="button" disabled={wikipediaLoading} onClick={() => void selectWikipediaCatalogTitle(item)} className="flex w-full items-start justify-between gap-3 rounded-lg border border-transparent p-3 text-left transition hover:border-[var(--line)] hover:bg-[var(--surface)]"><span className="min-w-0"><span className="block text-sm font-medium text-[var(--text)]">{item.title}</span>{item.description && <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">{item.description}</span>}</span><span className="shrink-0 rounded-full border border-[var(--line)] px-2 py-1 text-[10px] font-semibold uppercase text-[var(--accent)]">{item.language}</span></button>)}</div>}
               </section>}
               <form onSubmit={(event) => void saveTitle(event, 'add')} className="mt-6 space-y-4">
-                <TitleFormFields value={addDraft} onChange={updateAddDraft} people={people} peopleDirectoryReady={peopleDirectoryReady} titleTranslationsReady={titleTranslationsReady} titleTranslationsError={titleTranslationsError} />
+                <TitleFormFields value={addDraft} onChange={updateAddDraft} people={people} peopleDirectoryReady={peopleDirectoryReady} titleTranslationsReady={titleTranslationsReady} titleTranslationsError={titleTranslationsError} onQuickAddPerson={quickAddPerson} />
                 <div className="flex flex-wrap gap-2"><button disabled={busy} type="submit" className="admin-primary">{busy ? 'Saving…' : 'Add to catalogue'}</button><button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary">Cancel</button></div>
               </form>
             </div>
