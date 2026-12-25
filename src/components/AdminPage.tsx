@@ -778,8 +778,8 @@ export default function AdminPage() {
       window.dispatchEvent(new Event('glacier:catalogue-updated'))
       outcome = {
         variant: 'success',
-        title: 'Person permanently deleted',
-        message: personName + ' and their credits have been removed from the people database and all titles.',
+        title: 'Person deleted',
+        message: 'Deleted successfully.',
       }
     } catch (error) {
       outcome = {
@@ -810,7 +810,7 @@ export default function AdminPage() {
     setAdminDialog({
       variant: 'confirm-delete',
       title: 'Permanently delete ' + getPersonDisplayName(person) + '?',
-      message: 'This removes the person from the database and removes their cast/director credit from every title. This action cannot be undone.',
+      message: 'This permanently removes the person and their title credits.',
     })
   }
 
