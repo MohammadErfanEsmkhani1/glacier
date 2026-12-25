@@ -130,6 +130,7 @@ export default function AdminPage() {
   const [personModalOpen, setPersonModalOpen] = useState(false)
   const [personDraft, setPersonDraft] = useState({ first_name: '', family_name: '', profile_poster_url: '', role: 'actor' as PersonRole })
   const [savingPerson, setSavingPerson] = useState(false)
+  const [quickAddOperations, setQuickAddOperations] = useState(0)
   const [downloadLinks, setDownloadLinks] = useState<Record<string, Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>>>>({})
   const [downloadTitleId, setDownloadTitleId] = useState('')
   const [editTitleId, setEditTitleId] = useState('')
@@ -281,26 +282,32 @@ export default function AdminPage() {
   }
   const quickAddPerson = async (fullName: string, role: PersonRole): Promise<Person> => {
     if (!supabase || !peopleDirectoryReady) throw new Error('The Cast directory is not available.')
-    const cleanedName = fullName.trim().replace(/\s+/g, ' ')
-    if (!cleanedName) throw new Error('Enter a person’s name.')
-    const normalizedName = normalizeSearchText(cleanedName)
-    const existing = people.find((person) => person.role === role && normalizeSearchText(getPersonDisplayName(person)) === normalizedName)
-    if (existing) return existing
+    setQuickAddOperations((current) => current + 1)
+    try {
+      const cleanedName = fullName.trim().replace(/\s+/g, ' ')
+      if (!cleanedName) throw new Error('Enter a person’s name.')
+      const normalizedName = normalizeSearchText(cleanedName)
+      const existing = people.find((person) => person.role === role && normalizeSearchText(getPersonDisplayName(person)) === normalizedName)
+      if (existing) return existing
 
-    const [firstName, ...familyParts] = cleanedName.split(' ')
-    const { data, error } = await supabase.from('people').insert({
-      first_name: firstName,
-      family_name: familyParts.join(' '),
-      profile_poster_url: null,
-      role,
-      updated_at: new Date().toISOString(),
-    }).select('id,first_name,family_name,profile_poster_url,role,created_at').single()
-    if (error || !data) throw new Error(error?.message || 'The person could not be added.')
-    const savedPerson = data as Person
-    setPeople((current) => current.some((person) => person.id === savedPerson.id)
-      ? current
-      : [...current, savedPerson].sort((a, b) => getPersonDisplayName(a).localeCompare(getPersonDisplayName(b))))
-    return savedPerson
+      const nameParts = cleanedName.split(' ')
+      const firstName = nameParts.shift() ?? cleanedName
+      const { data, error } = await supabase.from('people').insert({
+        first_name: firstName,
+        family_name: nameParts.join(' '),
+        profile_poster_url: null,
+        role,
+        updated_at: new Date().toISOString(),
+      }).select('id,first_name,family_name,profile_poster_url,role,created_at').single()
+      if (error || !data) throw new Error(error?.message || 'The person could not be added.')
+      const savedPerson = data as Person
+      setPeople((current) => current.some((person) => person.id === savedPerson.id)
+        ? current
+        : [...current, savedPerson].sort((a, b) => getPersonDisplayName(a).localeCompare(getPersonDisplayName(b))))
+      return savedPerson
+    } finally {
+      setQuickAddOperations((current) => Math.max(0, current - 1))
+    }
   }
 
   const selectWikipediaCatalogTitle = async (item: WikipediaTitleSearchItem) => {
@@ -567,7 +574,7 @@ export default function AdminPage() {
     event.preventDefault()
     const formDraft = mode === 'edit' ? draft : addDraft
     const targetId = mode === 'edit' ? editTitleId : null
-    if (!supabase || (mode === 'edit' && !targetId)) return
+    if (!supabase || (mode === 'edit' && !targetId) || (mode === 'add' && (quickAddOperations > 0 || wikipediaLoading))) return
     setBusy(true)
     setNotice('')
 
@@ -1124,7 +1131,7 @@ export default function AdminPage() {
               </section>}
               <form onSubmit={(event) => void saveTitle(event, 'add')} className="mt-6 space-y-4">
                 <TitleFormFields value={addDraft} onChange={updateAddDraft} people={people} peopleDirectoryReady={peopleDirectoryReady} titleTranslationsReady={titleTranslationsReady} titleTranslationsError={titleTranslationsError} onQuickAddPerson={quickAddPerson} />
-                <div className="flex flex-wrap gap-2"><button disabled={busy} type="submit" className="admin-primary">{busy ? 'Saving…' : 'Add to catalogue'}</button><button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary">Cancel</button></div>
+                <div className="flex flex-wrap gap-2"><button disabled={busy || quickAddOperations > 0 || wikipediaLoading} type="submit" className="admin-primary">{busy ? 'Saving…' : quickAddOperations > 0 ? 'Adding cast…' : wikipediaLoading ? 'Loading…' : 'Add to catalogue'}</button><button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary">Cancel</button></div>
               </form>
             </div>
           </div>}
