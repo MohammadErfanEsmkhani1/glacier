@@ -183,7 +183,6 @@ export default function AdminPage() {
   const [pendingDeleteTitleId, setPendingDeleteTitleId] = useState<string | null>(null)
   const [pendingDeletePersonId, setPendingDeletePersonId] = useState<string | null>(null)
   const closeAdminDialog = useCallback(() => setAdminDialog(null), [])
-  const showAdminDialog = useCallback((dialog: AdminDialogContent) => setAdminDialog(dialog), [])
   const [busy, setBusy] = useState(false)
   const [savingDownloadLinks, setSavingDownloadLinks] = useState(false)
   const isSaving = busy || savingDownloadLinks || savingPerson || fontUploading !== null
