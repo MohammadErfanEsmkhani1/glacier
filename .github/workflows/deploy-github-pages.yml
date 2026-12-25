@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: github-pages-\${{ github.ref }}
+  group: github-pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -40,8 +40,8 @@ jobs:
       - name: Build Glacier for GitHub Pages
         env:
           GITHUB_PAGES: 'true'
-          VITE_SUPABASE_URL: \${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: \${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: pnpm build
 
       - name: Add single-page app fallback
@@ -59,7 +59,7 @@ jobs:
     if: github.ref == 'refs/heads/feature/glacier-pr-5'
     environment:
       name: github-pages
-      url: \${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     needs: build
     permissions:
