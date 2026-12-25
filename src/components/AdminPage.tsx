@@ -305,8 +305,8 @@ export default function AdminPage() {
         poster_url: details.poster_url || current.poster_url,
         actorIds,
         directorIds,
-        actors: details.actorNames.join('\\n'),
-        director: details.directorNames.join('\\n'),
+        actors: details.actorNames.join('\n'),
+        director: details.directorNames.join('\n'),
       }))
       setWikipediaResults([])
       setWikipediaQuery(item.title)
