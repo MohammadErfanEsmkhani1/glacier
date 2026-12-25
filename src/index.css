@@ -1811,7 +1811,7 @@ html[lang] body .title-people-heading {
 @media (min-width: 768px) {
   .title-page-main .title-info-stack {
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-    align-items: start;
+    align-items: stretch;
     column-gap: clamp(1.5rem, 3vw, 2.5rem);
     row-gap: 1.5rem;
   }
@@ -1979,17 +1979,27 @@ html[lang] body .title-people-heading {
     line-height: 1.35;
   }
   .title-page-main .title-brief {
-    gap: .38rem;
-    border-radius: .85rem;
-    padding: .65rem .72rem;
+    order: -1;
+    display: block;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 0;
   }
   .title-page-main .title-brief-heading {
-    font-size: .8rem;
+    display: none;
   }
   .title-page-main .title-brief-list {
-    gap: .35rem;
+    display: flex;
+    width: 100%;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: .4rem;
+    margin: 0;
   }
   .title-page-main .title-brief-item {
+    flex: 0 0 auto;
+    max-width: 100%;
     gap: .2rem .32rem;
     border-radius: .6rem;
     padding: .32rem .48rem;
