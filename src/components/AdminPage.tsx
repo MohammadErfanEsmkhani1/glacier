@@ -728,9 +728,9 @@ export default function AdminPage() {
         const { data: legacyTitles, error: lookupError } = await supabase.from('titles').select('id,actors')
         if (lookupError) throw lookupError
         for (const title of legacyTitles ?? []) {
-          const retainedNames = (title.actors ?? '').split(/\\r?\\n/)
+          const retainedNames = (title.actors ?? '').split(/\r?\n/)
             .filter((name) => normalizeSearchText(name) !== normalizedName)
-          const nextActors = retainedNames.join('\\n')
+          const nextActors = retainedNames.join('\n')
           if (nextActors !== (title.actors ?? '')) {
             const { error } = await supabase.from('titles').update({ actors: nextActors }).eq('id', title.id)
             if (error) throw error
@@ -740,9 +740,9 @@ export default function AdminPage() {
         const { data: legacyTitles, error: lookupError } = await supabase.from('titles').select('id,director')
         if (lookupError) throw lookupError
         for (const title of legacyTitles ?? []) {
-          const retainedNames = (title.director ?? '').split(/\\r?\\n/)
+          const retainedNames = (title.director ?? '').split(/\r?\n/)
             .filter((name) => normalizeSearchText(name) !== normalizedName)
-          const nextDirectors = retainedNames.join('\\n')
+          const nextDirectors = retainedNames.join('\n')
           if (nextDirectors !== (title.director ?? '')) {
             const { error } = await supabase.from('titles').update({ director: nextDirectors }).eq('id', title.id)
             if (error) throw error
