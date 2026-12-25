@@ -107,9 +107,9 @@ function AdminTabIcon({ tab }: { tab: AdminTab }) {
       return <svg {...common}><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
     case 'ai-library':
       return <svg viewBox="0 0 32 32" width="30" height="30" fill="none" aria-hidden="true">
-                  <path d="M8 3c16 5 0 21 16 26M24 3C8 8 24 24 8 29" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                  <path d="M10 7h12M9 14h14M9 21h14M10 27h12" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" opacity=".55" />
-                </svg>
+        <path d="M4 26.5h24M6.5 24V9.5l5-2.5 5 2.5V24M16.5 24V5.5l5-2 5 2V24" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M9 12h5M9 16h5M19 9h5M19 13h5M19 17h5M8 21h6M18 21h7" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+      </svg>
     case 'appearance':
       return <svg {...common}><path d="M4 7h6m4 0h6M4 17h2m4 0h10" /><circle cx="12" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></svg>
   }
