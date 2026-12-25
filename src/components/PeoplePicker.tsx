@@ -113,9 +113,9 @@ export default function PeoplePicker({ label, people, selectedIds, onChange, rol
         </div>}
       </div>}
       {selectedPeople.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 grid grid-cols-2 gap-2">
           {selectedPeople.map((person) => (
-            <span key={person.id} className="inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] py-1 pl-1 pr-2 text-xs text-[var(--text)]">
+            <span key={person.id} className="flex min-w-0 w-full items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] py-1 pl-1 pr-2 text-xs text-[var(--text)]">
               {person.profile_poster_url
                 ? <img src={person.profile_poster_url} alt="" className="h-7 w-7 rounded-full object-cover" />
                 : <span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-full bg-[var(--page)] text-[var(--muted)]">♙</span>}
