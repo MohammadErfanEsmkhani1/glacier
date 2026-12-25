@@ -1113,11 +1113,11 @@ export default function AdminPage() {
               </>}
           </section>
 
-          {addModalOpen && <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/70 p-3 sm:items-center sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAddModalOpen(false) }}>
-            <div role="dialog" aria-modal="true" aria-labelledby="add-title-modal-heading" className="admin-panel my-3 w-full max-w-3xl max-h-[calc(100vh-1.5rem)] overflow-y-auto shadow-2xl">
+          {addModalOpen && <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/70 p-3 sm:items-center sm:p-6" role="presentation" onMouseDown={(event) => { if (!wikipediaLoading && event.target === event.currentTarget) setAddModalOpen(false) }}>
+            <div role="dialog" aria-modal="true" aria-busy={wikipediaLoading} aria-labelledby="add-title-modal-heading" className="admin-panel relative my-3 w-full max-w-3xl max-h-[calc(100vh-1.5rem)] overflow-y-auto shadow-2xl">
               <div className="flex items-start justify-between gap-4">
                 <div><h2 id="add-title-modal-heading" className="font-serif text-2xl text-[var(--text)]">{addFromWikipediaMode ? 'Add a title from Wikipedia' : 'Add a title'}</h2><p className="mt-2 text-sm text-[var(--muted)]">{addFromWikipediaMode ? 'Find a Wikipedia article to prefill the catalogue form, then review and save it.' : 'Add a new entry to the shared Glacier catalogue.'}</p></div>
-                <button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary" aria-label="Close add title form">Close</button>
+                <button type="button" disabled={wikipediaLoading} onClick={() => setAddModalOpen(false)} className="admin-secondary" aria-label="Close add title form">Close</button>
               </div>
               {notice && <p role="status" className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{notice}</p>}
               {addFromWikipediaMode && <section className="mt-6 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-4 space-y-3">
@@ -1133,6 +1133,10 @@ export default function AdminPage() {
                 <TitleFormFields value={addDraft} onChange={updateAddDraft} people={people} peopleDirectoryReady={peopleDirectoryReady} titleTranslationsReady={titleTranslationsReady} titleTranslationsError={titleTranslationsError} onQuickAddPerson={quickAddPerson} />
                 <div className="flex flex-wrap gap-2"><button disabled={busy || quickAddOperations > 0 || wikipediaLoading} type="submit" className="admin-primary">{busy ? 'Saving…' : quickAddOperations > 0 ? 'Adding cast…' : wikipediaLoading ? 'Loading…' : 'Add to catalogue'}</button><button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary">Cancel</button></div>
               </form>
+              {wikipediaLoading && <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[var(--surface)]/90 p-6 text-center backdrop-blur-sm" role="status" aria-live="polite">
+                <span aria-hidden="true" className="h-12 w-12 animate-spin rounded-full border-4 border-[var(--line)] border-t-[var(--accent)]" />
+                <div><p className="text-base font-semibold text-[var(--text)]">Loading Wikipedia data…</p><p className="mt-2 max-w-sm text-sm leading-6 text-[var(--muted)]">Fetching title details, descriptions, poster, cast, and directors. Please wait.</p></div>
+              </div>}
             </div>
           </div>}
         </>}
