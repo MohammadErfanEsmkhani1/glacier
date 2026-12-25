@@ -17,9 +17,14 @@ window.addEventListener("pageshow", function (event) {
   var historyTraversal = event.persisted || navigationType === "back_forward";
   if (!historyTraversal) return;
 
-  // Normalize the optional Persian route prefix so both locales follow the
-  // same history-restoration path.
-  var routePath = window.location.pathname
+  // Remove the GitHub project prefix first, then normalize the Persian route.
+  var routePath = window.location.pathname;
+  var basePathMeta = document.querySelector('meta[name="glacier-base-path"]');
+  var basePath = basePathMeta ? basePathMeta.content.replace(/\/+$/, "") : "";
+  if (basePath && (routePath === basePath || routePath.indexOf(basePath + "/") === 0)) {
+    routePath = routePath.slice(basePath.length) || "/";
+  }
+  routePath = routePath
     .replace(/^\/fa(?=\/|$)/, "")
     .replace(/\/+$/, "") || "/";
 
