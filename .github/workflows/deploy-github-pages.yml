@@ -58,7 +58,7 @@ jobs:
           import { mkdir, copyFile } from 'node:fs/promises'
           import path from 'node:path'
 
-          const supabaseUrl = process.env.VITE_SUPABASE_URL?.replace(/\\/+$/, '')
+          const supabaseUrl = process.env.VITE_SUPABASE_URL?.replace(/\/+$/, '')
           const publishableKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY
 
           if (!supabaseUrl || !publishableKey) {
