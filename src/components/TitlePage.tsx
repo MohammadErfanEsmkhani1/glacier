@@ -385,13 +385,26 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                       <span className="title-info-summary-hint">{translate("Full description")}</span>
                       <motion.span
                         className="title-info-toggle-icon"
-                        animate={{ rotate: descriptionExpanded ? 180 : 0 }}
-                        transition={{ duration: 0.28, ease: 'easeInOut' }}
                         aria-hidden="true"
                       >
-                        <svg viewBox="0 0 20 20" fill="none">
-                          <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
+                        <motion.span
+                          className="title-info-toggle-symbol title-info-toggle-plus"
+                          animate={{
+                            opacity: descriptionExpanded ? 0 : 1,
+                            scale: descriptionExpanded ? 0.65 : 1,
+                            rotate: descriptionExpanded ? 45 : 0,
+                          }}
+                          transition={{ duration: 0.22, ease: 'easeInOut' }}
+                        >+</motion.span>
+                        <motion.span
+                          className="title-info-toggle-symbol title-info-toggle-minus"
+                          animate={{
+                            opacity: descriptionExpanded ? 1 : 0,
+                            scale: descriptionExpanded ? 1 : 0.65,
+                            rotate: descriptionExpanded ? 0 : -45,
+                          }}
+                          transition={{ duration: 0.22, ease: 'easeInOut' }}
+                        >−</motion.span>
                       </motion.span>
                     </button>
                     <motion.div
