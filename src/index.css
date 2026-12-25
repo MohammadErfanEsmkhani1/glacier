@@ -1514,8 +1514,8 @@ html[lang] body .title-people-heading {
   transform: scale(1.04);
   /* Fade the image itself out before the clipped banner ends. This avoids
      exposing a one-pixel rasterization edge beneath the gradient overlay. */
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 48%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 48%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 38%, transparent 88%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 38%, transparent 88%);
   will-change: filter, transform;
 }
 .title-page-main .title-page-banner-fade {
