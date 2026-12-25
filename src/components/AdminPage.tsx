@@ -8,6 +8,7 @@ import AiSubtitleAdmin from './AiSubtitleAdmin'
 import { getPersonDisplayName, type Person, type PersonRole } from '../lib/people'
 import { normalizeSearchText, slugifyTitle, type CatalogKind, type CatalogTitle } from '../lib/catalog'
 import { getCurrentLocale } from '../lib/i18n'
+import { fetchWikipediaTitleDetails, searchWikipediaTitleCatalog, type WikipediaTitleSearchItem } from '../lib/wikipediaTitle'
 import { applyPalette, applySiteBranding, defaultBranding, defaultCopy, defaultSeo, getPalette, type BrandIcon, type LanguageCode, type LanguageFontFormat, type LanguageFontRecord, type LanguageFontSettings, type PageSeo, type Palette, type SiteBranding, type SiteCopy } from '../lib/siteStorage'
 
 type AdminTab = 'catalogue' | 'downloads' | 'subtitles' | 'people' | 'content' | 'seo' | 'experience' | 'ai-library' | 'appearance'
@@ -137,6 +138,13 @@ export default function AdminPage() {
   const editPickerRef = useRef<HTMLDivElement>(null)
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [addDraft, setAddDraft] = useState<Draft>(emptyDraft)
+  const [addFromWikipediaMode, setAddFromWikipediaMode] = useState(false)
+  const [wikipediaQuery, setWikipediaQuery] = useState('')
+  const [wikipediaResults, setWikipediaResults] = useState<WikipediaTitleSearchItem[]>([])
+  const [wikipediaSearching, setWikipediaSearching] = useState(false)
+  const [wikipediaLoading, setWikipediaLoading] = useState(false)
+  const [wikipediaError, setWikipediaError] = useState('')
+  const [wikipediaInfo, setWikipediaInfo] = useState('')
   const [downloadSearch, setDownloadSearch] = useState('')
   const [downloadSearchOpen, setDownloadSearchOpen] = useState(false)
   const downloadPickerRef = useRef<HTMLDivElement>(null)
@@ -240,6 +248,78 @@ export default function AdminPage() {
 
   const updateDraft: DraftUpdater = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }))
   const updateAddDraft: DraftUpdater = <K extends keyof Draft>(key: K, value: Draft[K]) => setAddDraft((current) => ({ ...current, [key]: value }))
+  const openAddTitleModal = (fromWikipedia: boolean) => {
+    setAddDraft(emptyDraft)
+    setNotice('')
+    setAddFromWikipediaMode(fromWikipedia)
+    setWikipediaQuery('')
+    setWikipediaResults([])
+    setWikipediaError('')
+    setWikipediaInfo('')
+    setWikipediaSearching(false)
+    setWikipediaLoading(false)
+    setAddModalOpen(true)
+  }
+  const searchWikipediaCatalog = async () => {
+    if (!wikipediaQuery.trim()) return
+    setWikipediaSearching(true)
+    setWikipediaError('')
+    setWikipediaResults([])
+    setWikipediaInfo('')
+    try {
+      const results = await searchWikipediaTitleCatalog(wikipediaQuery)
+      setWikipediaResults(results)
+      if (results.length === 0) setWikipediaInfo('No Wikipedia articles matched that search.')
+    } catch (error) {
+      setWikipediaError(error instanceof Error ? error.message : 'Wikipedia could not be searched.')
+    } finally {
+      setWikipediaSearching(false)
+    }
+  }
+  const selectWikipediaCatalogTitle = async (item: WikipediaTitleSearchItem) => {
+    setWikipediaLoading(true)
+    setWikipediaError('')
+    setWikipediaInfo('Loading article details from Wikipedia and Wikidata…')
+    try {
+      const details = await fetchWikipediaTitleDetails(item)
+      const findMatchingPeople = (names: string[], role: PersonRole) => names.flatMap((name) => {
+        const normalizedName = normalizeSearchText(name)
+        const match = people.find((person) => person.role === role && normalizeSearchText(getPersonDisplayName(person)) === normalizedName)
+        return match ? [match.id] : []
+      })
+      const actorIds = peopleDirectoryReady ? findMatchingPeople(details.actorNames, 'actor') : []
+      const directorIds = peopleDirectoryReady ? findMatchingPeople(details.directorNames, 'director') : []
+      const unmatchedActors = peopleDirectoryReady ? details.actorNames.filter((name) => !actorIds.some((id) => normalizeSearchText(getPersonDisplayName(people.find((person) => person.id === id) ?? { first_name: '', family_name: '' })) === normalizeSearchText(name))) : []
+      const unmatchedDirectors = peopleDirectoryReady ? details.directorNames.filter((name) => !directorIds.some((id) => normalizeSearchText(getPersonDisplayName(people.find((person) => person.id === id) ?? { first_name: '', family_name: '' })) === normalizeSearchText(name))) : []
+      setAddDraft((current) => ({
+        ...current,
+        title: details.title || current.title,
+        persianTitle: details.persianTitle || current.persianTitle,
+        kind: details.kind,
+        year: details.year || current.year,
+        genre: details.genre || current.genre,
+        short_description: details.short_description || current.short_description,
+        full_description: details.full_description || current.full_description,
+        persianShortDescription: details.persianShortDescription || current.persianShortDescription,
+        persianFullDescription: details.persianFullDescription || current.persianFullDescription,
+        poster_url: details.poster_url || current.poster_url,
+        actorIds,
+        directorIds,
+        actors: details.actorNames.join('\\n'),
+        director: details.directorNames.join('\\n'),
+      }))
+      setWikipediaResults([])
+      setWikipediaQuery(item.title)
+      const matchedCount = actorIds.length + directorIds.length
+      const missingNames = [...unmatchedDirectors, ...unmatchedActors]
+      setWikipediaInfo('Filled the title form from ' + item.language.toUpperCase() + ' Wikipedia' + (matchedCount ? '. Matched ' + matchedCount + ' existing cast/director entries.' : '.') + (missingNames.length ? ' Not found in the Cast directory: ' + missingNames.join(', ') + '. Add those people in the Cast tab to select them.' : ''))
+    } catch (error) {
+      setWikipediaError(error instanceof Error ? error.message : 'The Wikipedia article could not be loaded.')
+      setWikipediaInfo('')
+    } finally {
+      setWikipediaLoading(false)
+    }
+  }
   const selectEditTitle = (id: string) => {
     const item = sortedTitles.find((title) => title.id === id)
     if (!item) return
@@ -936,7 +1016,7 @@ export default function AdminPage() {
           <section className="mt-7 space-y-6">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div><h2 className="font-serif text-2xl text-[var(--text)]">Edit a title</h2><p className="mt-2 text-sm text-[var(--muted)]">Choose a title to load its details and make changes.</p></div>
-              <button type="button" onClick={() => { setAddDraft(emptyDraft); setNotice(''); setAddModalOpen(true) }} className="admin-primary">Add title</button>
+              <div className="flex flex-wrap gap-2"><button type="button" onClick={() => openAddTitleModal(true)} className="admin-secondary">Add from Wikipedia</button><button type="button" onClick={() => openAddTitleModal(false)} className="admin-primary">Add title</button></div>
             </div>
 
             {titles.length === 0
@@ -979,10 +1059,18 @@ export default function AdminPage() {
           {addModalOpen && <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/70 p-3 sm:items-center sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAddModalOpen(false) }}>
             <div role="dialog" aria-modal="true" aria-labelledby="add-title-modal-heading" className="admin-panel my-3 w-full max-w-3xl max-h-[calc(100vh-1.5rem)] overflow-y-auto shadow-2xl">
               <div className="flex items-start justify-between gap-4">
-                <div><h2 id="add-title-modal-heading" className="font-serif text-2xl text-[var(--text)]">Add a title</h2><p className="mt-2 text-sm text-[var(--muted)]">Add a new entry to the shared Glacier catalogue.</p></div>
+                <div><h2 id="add-title-modal-heading" className="font-serif text-2xl text-[var(--text)]">{addFromWikipediaMode ? 'Add a title from Wikipedia' : 'Add a title'}</h2><p className="mt-2 text-sm text-[var(--muted)]">{addFromWikipediaMode ? 'Find a Wikipedia article to prefill the catalogue form, then review and save it.' : 'Add a new entry to the shared Glacier catalogue.'}</p></div>
                 <button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary" aria-label="Close add title form">Close</button>
               </div>
               {notice && <p role="status" className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{notice}</p>}
+              {addFromWikipediaMode && <section className="mt-6 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-4 space-y-3">
+                <div><h3 className="text-sm font-semibold text-[var(--text)]">Find a Wikipedia article</h3><p className="mt-1 text-xs leading-5 text-[var(--muted)]">Search English and Persian Wikipedia. Select the correct article to fill the title details, descriptions, poster, and available credits.</p></div>
+                <div className="flex flex-col gap-2 sm:flex-row"><input value={wikipediaQuery} onChange={(event) => setWikipediaQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void searchWikipediaCatalog() } }} className="admin-field min-w-0 flex-1" placeholder="Search a movie or series title…" /><button type="button" disabled={wikipediaSearching || !wikipediaQuery.trim()} onClick={() => void searchWikipediaCatalog()} className="admin-secondary shrink-0">{wikipediaSearching ? 'Searching…' : 'Search Wikipedia'}</button></div>
+                {wikipediaError && <p role="alert" className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs text-[var(--muted)]">{wikipediaError}</p>}
+                {wikipediaInfo && <p role="status" className="text-xs leading-5 text-[var(--muted)]">{wikipediaInfo}</p>}
+                {wikipediaLoading && <p className="text-xs text-[var(--muted)]">Loading the selected article and its linked metadata…</p>}
+                {wikipediaResults.length > 0 && <div className="max-h-64 space-y-2 overflow-y-auto rounded-lg border border-[var(--line)] p-2">{wikipediaResults.map((item) => <button key={item.language + ':' + item.pageId} type="button" disabled={wikipediaLoading} onClick={() => void selectWikipediaCatalogTitle(item)} className="flex w-full items-start justify-between gap-3 rounded-lg border border-transparent p-3 text-left transition hover:border-[var(--line)] hover:bg-[var(--surface)]"><span className="min-w-0"><span className="block text-sm font-medium text-[var(--text)]">{item.title}</span>{item.description && <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">{item.description}</span>}</span><span className="shrink-0 rounded-full border border-[var(--line)] px-2 py-1 text-[10px] font-semibold uppercase text-[var(--accent)]">{item.language}</span></button>)}</div>}
+              </section>}
               <form onSubmit={(event) => void saveTitle(event, 'add')} className="mt-6 space-y-4">
                 <TitleFormFields value={addDraft} onChange={updateAddDraft} people={people} peopleDirectoryReady={peopleDirectoryReady} titleTranslationsReady={titleTranslationsReady} titleTranslationsError={titleTranslationsError} />
                 <div className="flex flex-wrap gap-2"><button disabled={busy} type="submit" className="admin-primary">{busy ? 'Saving…' : 'Add to catalogue'}</button><button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary">Cancel</button></div>
