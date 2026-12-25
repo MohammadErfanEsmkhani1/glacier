@@ -620,7 +620,7 @@ export default function AiLibraryAdmin() {
                 <h4 className="font-serif text-xl text-[var(--text)]">Search public knowledge sources</h4>
                 <p className="mt-1 text-xs leading-5 text-[var(--muted)]">Search the enabled free sources in English and Persian for a selected catalogue title. Source results are loaded into the knowledge editor as drafts for review.</p>
               </div>
-              <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+              <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start">
                 <CatalogueTitlePicker
                   titles={titles}
                   selectedTitleId={selectedTitleId}
@@ -628,7 +628,7 @@ export default function AiLibraryAdmin() {
                   resultsId="ai-library-source-title-results"
                   onSelect={chooseTitle}
                 />
-                <button type="button" disabled={!selectedTitle || searchingSources} onClick={() => void findSources()} className="admin-secondary">{searchingSources ? 'Searching English and Persian sources…' : 'Find free source material'}</button>
+                <button type="button" disabled={!selectedTitle || searchingSources} onClick={() => void findSources()} className="admin-secondary md:mt-6 md:self-start">{searchingSources ? 'Searching English and Persian sources…' : 'Find free source material'}</button>
               </div>
               {!selectedTitle && <p className="text-xs text-[var(--muted)]">Select an existing catalogue title to search public knowledge sources. Clearing the selection also clears any source results.</p>}
               {sourceWarnings.length > 0 && <p role="status" className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">Some sources could not be searched: {sourceWarnings.join(' · ')}</p>}
@@ -672,7 +672,6 @@ export default function AiLibraryAdmin() {
                     <h4 className="font-serif text-xl text-[var(--text)]">Knowledge documents</h4>
                     <p className="mt-1 text-xs text-[var(--muted)]">{documents.length} saved document(s) · {documents.filter((document) => document.status === 'approved').length} approved</p>
                   </div>
-                  <button type="button" onClick={startNewDocument} className="admin-secondary">New knowledge document</button>
                 </div>
                 {loadingDocuments
                   ? <p className="text-sm text-[var(--muted)]">Loading saved documents…</p>
@@ -713,6 +712,7 @@ export default function AiLibraryAdmin() {
                 <p className="text-[11px] leading-5 text-[var(--muted)]">Wikidata structured data is CC0. Wikipedia and TVmaze content has attribution and share-alike requirements. External datasets and scraped page metadata must retain their source URL and be checked for reuse rights before approval.</p>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" disabled={saving || !draft.content.trim()} onClick={() => void saveDocument('draft')} className="admin-secondary">{saving ? 'Saving…' : 'Save as draft'}</button>
+                  <button type="button" onClick={startNewDocument} className="admin-secondary">New knowledge document</button>
                   <button type="button" disabled={saving || !draft.content.trim()} onClick={() => void saveDocument('approved')} className="admin-primary">{saving ? 'Indexing…' : 'Approve & index'}</button>
                 </div>
               </div>
