@@ -1484,6 +1484,8 @@ html[lang] body .title-people-heading {
 /* Title-page layout: keep the poster/details grid stable in both writing directions. */
 .title-page-main {
   overflow-x: clip;
+  /* Keep the banner's fade landing on the exact page surface colour. */
+  background-color: var(--page);
 }
 .title-page-main .title-page-banner {
   position: absolute;
@@ -1510,6 +1512,10 @@ html[lang] body .title-people-heading {
   /* A restrained blur keeps the banner cinematic without obscuring the artwork. */
   filter: blur(8px) saturate(.96);
   transform: scale(1.04);
+  /* Fade the image itself out before the clipped banner ends. This avoids
+     exposing a one-pixel rasterization edge beneath the gradient overlay. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 48%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 48%, transparent 100%);
   will-change: filter, transform;
 }
 .title-page-main .title-page-banner-fade {
