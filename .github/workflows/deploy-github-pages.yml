@@ -42,7 +42,12 @@ jobs:
           GITHUB_PAGES: 'true'
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
-        run: pnpm build
+        run: |
+          if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::error::Add the existing VITE_SUPABASE_URL as a repository Actions variable and VITE_SUPABASE_PUBLISHABLE_KEY as a repository Actions secret before publishing."
+            exit 1
+          fi
+          pnpm build
 
       - name: Add single-page app fallback
         run: cp dist/index.html dist/404.html
