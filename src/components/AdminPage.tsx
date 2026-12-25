@@ -282,15 +282,16 @@ export default function AdminPage() {
     setWikipediaInfo('Loading article details from Wikipedia and Wikidata…')
     try {
       const details = await fetchWikipediaTitleDetails(item)
-      const findMatchingPeople = (names: string[], role: PersonRole) => names.flatMap((name) => {
-        const normalizedName = normalizeSearchText(name)
-        const match = people.find((person) => person.role === role && normalizeSearchText(getPersonDisplayName(person)) === normalizedName)
+      const hasMatchingPerson = (name: string, role: PersonRole) => people.some((person) =>
+        person.role === role && normalizeSearchText(getPersonDisplayName(person)) === normalizeSearchText(name))
+      const findMatchingPeople = (names: string[], role: PersonRole) => [...new Set(names.flatMap((name) => {
+        const match = people.find((person) => person.role === role && normalizeSearchText(getPersonDisplayName(person)) === normalizeSearchText(name))
         return match ? [match.id] : []
-      })
+      }))]
       const actorIds = peopleDirectoryReady ? findMatchingPeople(details.actorNames, 'actor') : []
       const directorIds = peopleDirectoryReady ? findMatchingPeople(details.directorNames, 'director') : []
-      const unmatchedActors = peopleDirectoryReady ? details.actorNames.filter((name) => !actorIds.some((id) => normalizeSearchText(getPersonDisplayName(people.find((person) => person.id === id) ?? { first_name: '', family_name: '' })) === normalizeSearchText(name))) : []
-      const unmatchedDirectors = peopleDirectoryReady ? details.directorNames.filter((name) => !directorIds.some((id) => normalizeSearchText(getPersonDisplayName(people.find((person) => person.id === id) ?? { first_name: '', family_name: '' })) === normalizeSearchText(name))) : []
+      const unmatchedActors = peopleDirectoryReady ? details.actorNames.filter((name) => !hasMatchingPerson(name, 'actor')) : []
+      const unmatchedDirectors = peopleDirectoryReady ? details.directorNames.filter((name) => !hasMatchingPerson(name, 'director')) : []
       setAddDraft((current) => ({
         ...current,
         title: details.title || current.title,
