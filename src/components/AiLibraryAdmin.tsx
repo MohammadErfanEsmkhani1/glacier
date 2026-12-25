@@ -61,15 +61,133 @@ const emptyDraft: Draft = {
   source_external_id: null,
 }
 
+
+type CatalogueTitlePickerProps = {
+  titles: TitleOption[]
+  selectedTitleId: string
+  label: string
+  resultsId: string
+  onSelect: (titleId: string) => void
+}
+
+function CatalogueTitlePicker({ titles, selectedTitleId, label, resultsId, onSelect }: CatalogueTitlePickerProps) {
+  const [search, setSearch] = useState('')
+  const [isOpen, setIsOpen] = useState(false)
+  const pickerRef = useRef<HTMLDivElement>(null)
+  const selectedTitle = useMemo(() => titles.find((title) => title.id === selectedTitleId), [titles, selectedTitleId])
+  const filteredTitles = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase()
+    return titles.filter((title) => !query || [
+      title.title,
+      title.kind,
+      title.release_year ?? '',
+      title.genre ?? '',
+    ].join(' ').toLocaleLowerCase().includes(query))
+  }, [titles, search])
+
+  useEffect(() => {
+    if (!isOpen) return
+    const handleOutsidePointerDown = (event: PointerEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) {
+        setIsOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', handleOutsidePointerDown)
+    return () => document.removeEventListener('pointerdown', handleOutsidePointerDown)
+  }, [isOpen])
+
+  useEffect(() => {
+    setSearch('')
+    setIsOpen(false)
+  }, [selectedTitleId])
+
+  return (
+    <div ref={pickerRef} className="relative w-full">
+      <label className="admin-label">{label}
+        <div className="admin-search-wrap mt-2">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-search-icon"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+          <input
+            type="text"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={isOpen}
+            aria-controls={resultsId}
+            value={isOpen ? search : (selectedTitle?.title ?? '')}
+            onFocus={() => { setSearch(selectedTitle?.title ?? ''); setIsOpen(true) }}
+            onChange={(event) => { setSearch(event.target.value); setIsOpen(true) }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                setIsOpen(false)
+                event.preventDefault()
+              } else if (event.key === 'Enter' && isOpen && filteredTitles.length > 0) {
+                event.preventDefault()
+                onSelect(filteredTitles[0].id)
+              }
+            }}
+            className={selectedTitle && !isOpen ? "admin-field admin-search-field is-selected pr-14" : "admin-field admin-search-field pr-14"}
+            placeholder="Type to search, or open to browse all titles"
+          />
+          {isOpen && search.length > 0 && (
+            <button
+              type="button"
+              aria-label="Clear title search"
+              title="Clear search"
+              onClick={() => setSearch('')}
+              className="absolute right-2 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 active:scale-95"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="h-5 w-5"><path d="m18 6-12 12M6 6l12 12" /></svg>
+            </button>
+          )}
+        </div>
+      </label>
+      {isOpen && (
+        <div id={resultsId} role="listbox" aria-label="Matching titles" className="absolute left-0 right-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-2xl">
+          <p className="px-3 py-2 text-xs text-[var(--muted)]">
+            {search.trim()
+              ? filteredTitles.length === 0
+                ? 'No matching titles'
+                : filteredTitles.length + ' matching ' + (filteredTitles.length === 1 ? 'title' : 'titles')
+              : 'Browse all ' + titles.length + ' titles'}
+          </p>
+          {filteredTitles.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="option"
+              aria-selected={item.id === selectedTitleId}
+              onClick={() => onSelect(item.id)}
+              className={item.id === selectedTitleId
+                ? 'flex w-full items-center justify-between gap-3 rounded-lg border border-[var(--accent)] bg-[var(--surface)] p-3 text-left'
+                : 'flex w-full items-center justify-between gap-3 rounded-lg border border-transparent p-3 text-left transition hover:border-[var(--line)] hover:bg-[var(--surface)]'}
+            >
+              <span className="flex min-w-0 items-center gap-3">
+                {item.poster_url
+                  ? <img src={item.poster_url} alt="" loading="lazy" className="h-12 w-8 shrink-0 rounded-md border border-[var(--line)] object-cover shadow-sm" />
+                  : <span aria-hidden="true" className="flex h-12 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--page)] text-[var(--muted)]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4m8 0h4M4 16h4m8 0h4" /></svg></span>}
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium text-[var(--text)]">{item.title} <span className="text-xs text-[var(--muted)]">({item.release_year ?? '—'})</span></span>
+                  <span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? 'Movie' : 'Series'} · {item.genre || 'No genre set'}</span>
+                </span>
+              </span>
+              <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{item.id === selectedTitleId ? 'Selected' : 'Select'}</span>
+            </button>
+          ))}
+          {filteredTitles.length === 0 && <p className="px-3 pb-3 text-sm text-[var(--muted)]">Try another title, release year, or genre.</p>}
+        </div>
+      )}
+      {selectedTitle && <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
+        <span>Selected title: <span className="font-medium text-[var(--text)]">{selectedTitle.title} ({selectedTitle.release_year ?? '—'})</span></span>
+        <button type="button" onClick={() => onSelect('')} className="font-medium text-[var(--accent)] underline underline-offset-2">Clear selection</button>
+      </div>}
+    </div>
+  )
+}
+
 export default function AiLibraryAdmin() {
   const [titles, setTitles] = useState<TitleOption[]>([])
   const [selectedTitleId, setSelectedTitleId] = useState('')
   const [documents, setDocuments] = useState<AiDocument[]>([])
   const [draft, setDraft] = useState<Draft>(emptyDraft)
-  const [titleSearch, setTitleSearch] = useState('')
-  const [titleSearchOpen, setTitleSearchOpen] = useState(false)
-  const titlePickerRef = useRef<HTMLDivElement>(null)
-  const [sourceQuery, setSourceQuery] = useState('')
   const [sourceHits, setSourceHits] = useState<KnowledgeSourceHit[]>([])
   const [sourceWarnings, setSourceWarnings] = useState<string[]>([])
   const [loadingTitles, setLoadingTitles] = useState(true)
@@ -83,27 +201,6 @@ export default function AiLibraryAdmin() {
   const [error, setError] = useState('')
 
   const selectedTitle = useMemo(() => titles.find((title) => title.id === selectedTitleId), [titles, selectedTitleId])
-  const filteredTitles = useMemo(() => {
-    const query = titleSearch.trim().toLocaleLowerCase()
-    return titles.filter((title) => !query || [
-      title.title,
-      title.kind,
-      title.release_year ?? '',
-      title.genre ?? '',
-    ].join(' ').toLocaleLowerCase().includes(query))
-  }, [titles, titleSearch])
-
-  useEffect(() => {
-    if (!titleSearchOpen) return
-    const handleOutsidePointerDown = (event: PointerEvent) => {
-      if (titlePickerRef.current && !titlePickerRef.current.contains(event.target as Node)) {
-        setTitleSearchOpen(false)
-      }
-    }
-    document.addEventListener('pointerdown', handleOutsidePointerDown)
-    return () => document.removeEventListener('pointerdown', handleOutsidePointerDown)
-  }, [titleSearchOpen])
-
   useEffect(() => {
     const client = supabase
     if (!client) {
@@ -121,10 +218,6 @@ export default function AiLibraryAdmin() {
       .then((rows) => {
         if (!active) return
         setTitles(rows)
-        if (rows[0]) {
-          setSelectedTitleId(rows[0].id)
-          setSourceQuery(rows[0].title)
-        }
       }).catch((queryError: unknown) => {
         if (active) setError(queryError instanceof Error ? queryError.message : 'The catalogue titles could not be loaded.')
       }).finally(() => { if (active) setLoadingTitles(false) })
@@ -166,11 +259,10 @@ export default function AiLibraryAdmin() {
   function chooseTitle(nextTitleId: string) {
     const nextTitle = titles.find((title) => title.id === nextTitleId)
     setSelectedTitleId(nextTitleId)
-    setTitleSearch('')
-    setTitleSearchOpen(false)
-    setSourceQuery(nextTitle?.title ?? '')
     setSourceHits([])
     setSourceWarnings([])
+    setNotice('')
+    setError('')
     startNewDocument()
   }
 
@@ -198,7 +290,7 @@ export default function AiLibraryAdmin() {
     setError('')
     setSourceWarnings([])
     try {
-      const query = sourceQuery.trim() || selectedTitle.title
+      const query = selectedTitle.title
       // TVmaze is limited to series. Persian Cinema JSON is searched from
       // the Persian pass; Wikidata and Wikipedia are checked in both languages.
       const languageResults = await Promise.allSettled([
@@ -510,16 +602,21 @@ export default function AiLibraryAdmin() {
             <div className="border-t border-[var(--line)] pt-5">
               <div>
                 <h4 className="font-serif text-xl text-[var(--text)]">Search public knowledge sources</h4>
-                <p className="mt-1 text-xs leading-5 text-[var(--muted)]">Search the enabled free sources in English and Persian for the title selected in Group 2. Source results are loaded into the knowledge editor as drafts for review.</p>
+                <p className="mt-1 text-xs leading-5 text-[var(--muted)]">Search the enabled free sources in English and Persian for a selected catalogue title. Source results are loaded into the knowledge editor as drafts for review.</p>
               </div>
               <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-                <label className="admin-label">Search query
-                  <input value={sourceQuery} onChange={(event) => setSourceQuery(event.target.value)} className="admin-field mt-2" placeholder={selectedTitle?.title ?? 'Enter a movie or series title'} />
-                </label>
+                <CatalogueTitlePicker
+                  titles={titles}
+                  selectedTitleId={selectedTitleId}
+                  label="Select a catalogue title"
+                  resultsId="ai-library-source-title-results"
+                  onSelect={chooseTitle}
+                />
                 <button type="button" disabled={!selectedTitle || searchingSources} onClick={() => void findSources()} className="admin-secondary">{searchingSources ? 'Searching English and Persian sources…' : 'Find free source material'}</button>
               </div>
+              {!selectedTitle && <p className="text-xs text-[var(--muted)]">Select an existing catalogue title to search public knowledge sources. Clearing the selection also clears any source results.</p>}
               {sourceWarnings.length > 0 && <p role="status" className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">Some sources could not be searched: {sourceWarnings.join(' · ')}</p>}
-              {sourceHits.length > 0 && <div className="mt-5 space-y-2">
+              {selectedTitle && sourceHits.length > 0 && <div className="mt-5 space-y-2">
                 <h5 className="text-sm font-semibold text-[var(--text)]">Public source matches</h5>
                 {sourceHits.map((hit) => <div key={hit.provider + ':' + hit.id} className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-3 sm:flex-row sm:items-center">
                   <div className="min-w-0">
@@ -544,81 +641,13 @@ export default function AiLibraryAdmin() {
         {titles.length === 0
           ? <p className="text-sm text-[var(--muted)]">Add a title to the catalogue first. Its knowledge documents will appear here after data is imported or added.</p>
           : <>
-            <div ref={titlePickerRef} className="relative w-full">
-              <label className="admin-label">Search or choose a title
-                <div className="admin-search-wrap mt-2">
-                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-search-icon"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
-                  <input
-                    type="text"
-                    role="combobox"
-                    aria-autocomplete="list"
-                    aria-expanded={titleSearchOpen}
-                    aria-controls="ai-library-title-results"
-                    value={titleSearchOpen ? titleSearch : (selectedTitle?.title ?? '')}
-                    onFocus={() => { setTitleSearch(selectedTitle?.title ?? ''); setTitleSearchOpen(true) }}
-                    onChange={(event) => { setTitleSearch(event.target.value); setTitleSearchOpen(true) }}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Escape') {
-                        setTitleSearchOpen(false)
-                        event.preventDefault()
-                      } else if (event.key === 'Enter' && titleSearchOpen && filteredTitles.length > 0) {
-                        event.preventDefault()
-                        chooseTitle(filteredTitles[0].id)
-                      }
-                    }}
-                    className={selectedTitle && !titleSearchOpen ? "admin-field admin-search-field is-selected pr-14" : "admin-field admin-search-field pr-14"}
-                    placeholder="Type to search, or open to browse all titles"
-                  />
-                  {titleSearchOpen && titleSearch.length > 0 && (
-                    <button
-                      type="button"
-                      aria-label="Clear title search"
-                      title="Clear search"
-                      onClick={() => setTitleSearch('')}
-                      className="absolute right-2 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 active:scale-95"
-                    >
-                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="h-5 w-5"><path d="m18 6-12 12M6 6l12 12" /></svg>
-                    </button>
-                  )}
-                </div>
-              </label>
-              {titleSearchOpen && (
-                <div id="ai-library-title-results" role="listbox" aria-label="Matching titles" className="absolute left-0 right-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-2xl">
-                  <p className="px-3 py-2 text-xs text-[var(--muted)]">
-                    {titleSearch.trim()
-                      ? filteredTitles.length === 0
-                        ? 'No matching titles'
-                        : filteredTitles.length + ' matching ' + (filteredTitles.length === 1 ? 'title' : 'titles')
-                      : 'Browse all ' + titles.length + ' titles'}
-                  </p>
-                  {filteredTitles.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="option"
-                      aria-selected={item.id === selectedTitleId}
-                      onClick={() => chooseTitle(item.id)}
-                      className={item.id === selectedTitleId
-                        ? 'flex w-full items-center justify-between gap-3 rounded-lg border border-[var(--accent)] bg-[var(--surface)] p-3 text-left'
-                        : 'flex w-full items-center justify-between gap-3 rounded-lg border border-transparent p-3 text-left transition hover:border-[var(--line)] hover:bg-[var(--surface)]'}
-                    >
-                      <span className="flex min-w-0 items-center gap-3">
-                        {item.poster_url
-                          ? <img src={item.poster_url} alt="" loading="lazy" className="h-12 w-8 shrink-0 rounded-md border border-[var(--line)] object-cover shadow-sm" />
-                          : <span aria-hidden="true" className="flex h-12 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--page)] text-[var(--muted)]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4m8 0h4M4 16h4m8 0h4" /></svg></span>}
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-medium text-[var(--text)]">{item.title} <span className="text-xs text-[var(--muted)]">({item.release_year ?? '—'})</span></span>
-                          <span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? 'Movie' : 'Series'} · {item.genre || 'No genre set'}</span>
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{item.id === selectedTitleId ? 'Selected' : 'Select'}</span>
-                    </button>
-                  ))}
-                  {filteredTitles.length === 0 && <p className="px-3 pb-3 text-sm text-[var(--muted)]">Try another title, release year, or genre.</p>}
-                </div>
-              )}
-              {selectedTitle && <p className="mt-3 text-xs text-[var(--muted)]">Selected title: <span className="font-medium text-[var(--text)]">{selectedTitle.title} ({selectedTitle.release_year ?? '—'})</span> · Click the field to change it.</p>}
-            </div>
+            <CatalogueTitlePicker
+              titles={titles}
+              selectedTitleId={selectedTitleId}
+              label="Search or choose a title"
+              resultsId="ai-library-management-title-results"
+              onSelect={chooseTitle}
+            />
 
             <div className="mt-2 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,.85fr)]">
               <div className="space-y-3">
