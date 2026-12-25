@@ -1485,6 +1485,35 @@ html[lang] body .title-people-heading {
 .title-page-main {
   overflow-x: clip;
 }
+.title-page-main .title-page-banner {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 0;
+  height: clamp(22rem, 45vw, 35rem);
+  overflow: hidden;
+  pointer-events: none;
+}
+.title-page-main .title-page-banner-image {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 26%;
+  filter: saturate(.92);
+}
+.title-page-main .title-page-banner-fade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--page) 10%, transparent) 0%,
+    color-mix(in srgb, var(--page) 25%, transparent) 42%,
+    color-mix(in srgb, var(--page) 72%, transparent) 74%,
+    var(--page) 100%
+  );
+}
 .title-page-main .title-page-layout {
   grid-template-columns: minmax(0, 11.5rem) minmax(0, 1fr);
   align-items: start;
@@ -1531,45 +1560,64 @@ html[lang] body .title-people-heading {
   background: color-mix(in srgb, var(--surface) 72%, transparent);
   padding: 1rem 1.1rem;
 }
-.title-page-main .title-info-accordion > summary {
+.title-page-main .title-info-toggle {
   display: flex;
+  width: 100%;
   align-items: center;
   justify-content: space-between;
   gap: .9rem;
-  cursor: pointer;
-  list-style: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
   color: var(--text);
-  font-size: .92rem;
+  cursor: pointer;
+  text-align: start;
+  font-size: .96rem;
   font-weight: 650;
-  line-height: 1.6;
+  line-height: 1.65;
 }
-.title-page-main .title-info-accordion > summary::-webkit-details-marker {
-  display: none;
-}
-.title-page-main .title-info-accordion > summary::after {
-  flex: none;
-  color: var(--accent);
-  content: "+";
-  font-size: 1.2rem;
-  line-height: 1;
-}
-.title-page-main .title-info-accordion[open] > summary::after {
-  content: "−";
+.title-page-main .title-info-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 5px;
+  border-radius: .35rem;
 }
 .title-page-main .title-info-summary-hint {
   max-width: 48%;
   color: var(--muted);
-  font-size: .72rem;
+  font-size: .76rem;
   font-weight: 450;
   text-align: end;
   overflow-wrap: anywhere;
 }
+.title-page-main .title-info-toggle-icon {
+  display: grid;
+  width: 1.8rem;
+  height: 1.8rem;
+  flex: none;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+}
+.title-page-main .title-info-toggle-icon svg {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+}
+.title-page-main .title-info-content-clip {
+  overflow: hidden;
+}
 .title-page-main .title-info-content {
-  padding-top: .9rem;
+  padding-top: 1rem;
 }
 .title-page-main .title-info-content > p {
   max-width: 100%;
+  padding-inline-start: .15rem;
   overflow-wrap: anywhere;
+  text-align: start;
+  font-size: 1rem;
+  line-height: 1.9;
 }
 .title-page-main .title-people-section {
   display: flex;
@@ -1643,6 +1691,12 @@ html[lang] body .title-people-heading {
   line-height: 1.6;
 }
 @media (max-width: 767px) {
+  .title-page-main .title-page-banner {
+    height: 21rem;
+  }
+  .title-page-main .title-page-banner-image {
+    object-position: center 20%;
+  }
   .title-page-main .title-page-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 1.8rem;
