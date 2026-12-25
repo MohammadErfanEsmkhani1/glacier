@@ -7,10 +7,11 @@ type PeoplePickerProps = {
   selectedIds: string[]
   onChange: (ids: string[]) => void
   role?: PersonRole
+  columns?: 1 | 2
   onQuickAdd?: (name: string, role: PersonRole) => Promise<Person>
 }
 
-export default function PeoplePicker({ label, people, selectedIds, onChange, role, onQuickAdd }: PeoplePickerProps) {
+export default function PeoplePicker({ label, people, selectedIds, onChange, role, columns = 2, onQuickAdd }: PeoplePickerProps) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [quickAddOpen, setQuickAddOpen] = useState(false)
@@ -113,7 +114,7 @@ export default function PeoplePicker({ label, people, selectedIds, onChange, rol
         </div>}
       </div>}
       {selectedPeople.length > 0 && (
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className={columns === 2 ? "mt-3 grid grid-cols-2 gap-2" : "mt-3 grid grid-cols-1 gap-2"}>
           {selectedPeople.map((person) => (
             <span key={person.id} className="flex min-w-0 w-full items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] py-1 pl-1 pr-2 text-xs text-[var(--text)]">
               {person.profile_poster_url
