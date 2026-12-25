@@ -108,12 +108,14 @@ function AdminTabIcon({ tab }: { tab: AdminTab }) {
     case 'ai-library':
       return (
         <svg {...common}>
-          <path d="M6.9 12H5.6Q4.6 12 4.6 11V8M6.9 12H5.6Q4.6 12 4.6 13V16M9.5 12H11.2Q12.2 12 12.2 11V8Q12.2 7 13.2 7H15.5M9.5 12H11.2Q12.2 12 12.2 13V16Q12.2 17 13.2 17H15.5" />
-          <circle cx="8.2" cy="12" r="1.3" />
-          <circle cx="4.6" cy="6.8" r="1.2" />
-          <circle cx="4.6" cy="17.2" r="1.2" />
-          <circle cx="16.7" cy="7" r="1.2" />
-          <circle cx="16.7" cy="17" r="1.2" />
+          <g transform="translate(-1.6 -1.8) scale(1.15)">
+            <path d="M6.9 12H5.6Q4.6 12 4.6 11V8M6.9 12H5.6Q4.6 12 4.6 13V16M9.5 12H11.2Q12.2 12 12.2 11V8Q12.2 7 13.2 7H15.5M9.5 12H11.2Q12.2 12 12.2 13V16Q12.2 17 13.2 17H15.5" />
+            <circle cx="8.2" cy="12" r="1.3" />
+            <circle cx="4.6" cy="6.8" r="1.2" />
+            <circle cx="4.6" cy="17.2" r="1.2" />
+            <circle cx="16.7" cy="7" r="1.2" />
+            <circle cx="16.7" cy="17" r="1.2" />
+          </g>
           <path d="m21.1 1.6.55 1.7 1.7.55-1.7.55-.55 1.7-.55-1.7-1.7-.55 1.7-.55.55-1.7Z" />
         </svg>
       )
