@@ -85,6 +85,12 @@ function CatalogueTitlePicker({ titles, selectedTitleId, label, resultsId, onSel
     ].join(' ').toLocaleLowerCase().includes(query))
   }, [titles, search])
 
+  function selectTitle(nextTitleId: string) {
+    onSelect(nextTitleId)
+    setSearch('')
+    setIsOpen(false)
+  }
+
   useEffect(() => {
     if (!isOpen) return
     const handleOutsidePointerDown = (event: PointerEvent) => {
@@ -121,7 +127,7 @@ function CatalogueTitlePicker({ titles, selectedTitleId, label, resultsId, onSel
                 event.preventDefault()
               } else if (event.key === 'Enter' && isOpen && filteredTitles.length > 0) {
                 event.preventDefault()
-                onSelect(filteredTitles[0].id)
+                selectTitle(filteredTitles[0].id)
               }
             }}
             className={selectedTitle && !isOpen ? "admin-field admin-search-field is-selected pr-14" : "admin-field admin-search-field pr-14"}
@@ -155,7 +161,7 @@ function CatalogueTitlePicker({ titles, selectedTitleId, label, resultsId, onSel
               type="button"
               role="option"
               aria-selected={item.id === selectedTitleId}
-              onClick={() => onSelect(item.id)}
+              onClick={() => selectTitle(item.id)}
               className={item.id === selectedTitleId
                 ? 'flex w-full items-center justify-between gap-3 rounded-lg border border-[var(--accent)] bg-[var(--surface)] p-3 text-left'
                 : 'flex w-full items-center justify-between gap-3 rounded-lg border border-transparent p-3 text-left transition hover:border-[var(--line)] hover:bg-[var(--surface)]'}
@@ -177,7 +183,7 @@ function CatalogueTitlePicker({ titles, selectedTitleId, label, resultsId, onSel
       )}
       {selectedTitle && <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
         <span>Selected title: <span className="font-medium text-[var(--text)]">{selectedTitle.title} ({selectedTitle.release_year ?? '—'})</span></span>
-        <button type="button" onClick={() => onSelect('')} className="font-medium text-[var(--accent)] underline underline-offset-2">Clear selection</button>
+        <button type="button" onClick={() => selectTitle('')} className="font-medium text-[var(--accent)] underline underline-offset-2">Clear selection</button>
       </div>}
     </div>
   )
