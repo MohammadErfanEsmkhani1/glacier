@@ -106,7 +106,7 @@ function AdminTabIcon({ tab }: { tab: AdminTab }) {
     case 'seo':
       return <svg {...common}><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
     case 'ai-library':
-      return <svg {...common}><circle cx="10" cy="10.5" r="5.8" /><path d="m14.3 14.8 4.1 4.1M19 2.5l.85 2.65 2.65.85-2.65.85L19 9.5l-.85-2.65-2.65-.85 2.65-.85L19 2.5Z" /><circle cx="5" cy="18.5" r="3" /><path d="m6.8 16.7-2.4 2.4 1.8-.6.6-1.8Z" /></svg>
+      return <svg {...common}><path d="M9.5 4.2a3 3 0 0 0-5.7 1.4 3.1 3.1 0 0 0-1.1 5.5 3.1 3.1 0 0 0 2.5 5.2 3 3 0 0 0 4.3 2.4M9.5 4.2a3 3 0 0 1 5.7 1.4 3.1 3.1 0 0 1 1.1 5.5 3.1 3.1 0 0 1-2.5 5.2 3 3 0 0 1-4.3 2.4" /><path d="M9.5 4.1v14.6m-2.7-10h2.7m-2.7 4h2.7m2.7-4H9.5m2.7 4H9.5" /><path d="m20 2.5.85 2.65 2.65.85-2.65.85L20 9.5l-.85-2.65-2.65-.85 2.65-.85L20 2.5Z" /></svg>
     case 'appearance':
       return <svg {...common}><path d="M4 7h6m4 0h6M4 17h2m4 0h10" /><circle cx="12" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></svg>
   }
