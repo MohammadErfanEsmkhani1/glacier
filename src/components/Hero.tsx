@@ -67,7 +67,7 @@ export default function Hero() {
     nextVideo.addEventListener('ended', onEnded)
 
     const attachAndPlay = () => {
-      const requestedSource = mobileVideoQuery.matches ? '/Phone%20Hero2.mp4' : '/hero2.mp4'
+      const requestedSource = `${import.meta.env.BASE_URL}${mobileVideoQuery.matches ? 'Phone%20Hero2.mp4' : 'hero2.mp4'}`
       if (disposed || activeSource === requestedSource) return
 
       activeSource = requestedSource
@@ -146,7 +146,7 @@ export default function Hero() {
         muted
         playsInline
         preload="none"
-        poster="/images/hero-poster.svg"
+        poster={`${import.meta.env.BASE_URL}images/hero-poster.svg`}
         aria-hidden="true"
         tabIndex={-1}
       />
