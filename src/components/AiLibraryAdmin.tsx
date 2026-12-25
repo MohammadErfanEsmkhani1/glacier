@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { getCurrentLocale } from '../lib/i18n'
 import { fetchAllPages } from '../lib/paginatedQuery'
@@ -8,7 +8,7 @@ import AiDataImportPanel from './AiDataImportPanel'
 
 type AiDocumentType = 'overview' | 'plot' | 'scene' | 'character' | 'theme' | 'setting' | 'cast' | 'other'
 type AiDocumentStatus = 'draft' | 'approved'
-type TitleOption = { id: string; title: string; kind: string; release_year: number | null }
+type TitleOption = { id: string; title: string; kind: string; release_year: number | null; genre: string | null; poster_url: string | null }
 type BaselineTitle = {
   id: string
   title: string
@@ -66,7 +66,9 @@ export default function AiLibraryAdmin() {
   const [selectedTitleId, setSelectedTitleId] = useState('')
   const [documents, setDocuments] = useState<AiDocument[]>([])
   const [draft, setDraft] = useState<Draft>(emptyDraft)
-  const [searchText, setSearchText] = useState('')
+  const [titleSearch, setTitleSearch] = useState('')
+  const [titleSearchOpen, setTitleSearchOpen] = useState(false)
+  const titlePickerRef = useRef<HTMLDivElement>(null)
   const [sourceQuery, setSourceQuery] = useState('')
   const [sourceHits, setSourceHits] = useState<KnowledgeSourceHit[]>([])
   const [sourceWarnings, setSourceWarnings] = useState<string[]>([])
@@ -82,9 +84,25 @@ export default function AiLibraryAdmin() {
 
   const selectedTitle = useMemo(() => titles.find((title) => title.id === selectedTitleId), [titles, selectedTitleId])
   const filteredTitles = useMemo(() => {
-    const query = searchText.trim().toLocaleLowerCase()
-    return titles.filter((title) => !query || (title.title + ' ' + title.kind + ' ' + (title.release_year ?? '')).toLocaleLowerCase().includes(query))
-  }, [titles, searchText])
+    const query = titleSearch.trim().toLocaleLowerCase()
+    return titles.filter((title) => !query || [
+      title.title,
+      title.kind,
+      title.release_year ?? '',
+      title.genre ?? '',
+    ].join(' ').toLocaleLowerCase().includes(query))
+  }, [titles, titleSearch])
+
+  useEffect(() => {
+    if (!titleSearchOpen) return
+    const handleOutsidePointerDown = (event: PointerEvent) => {
+      if (titlePickerRef.current && !titlePickerRef.current.contains(event.target as Node)) {
+        setTitleSearchOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', handleOutsidePointerDown)
+    return () => document.removeEventListener('pointerdown', handleOutsidePointerDown)
+  }, [titleSearchOpen])
 
   useEffect(() => {
     const client = supabase
@@ -97,7 +115,7 @@ export default function AiLibraryAdmin() {
     let active = true
     void fetchAllPages<TitleOption>((from, to) => client
       .from('titles')
-      .select('id,title,kind,release_year')
+      .select('id,title,kind,release_year,genre,poster_url')
       .order('title', { ascending: true })
       .range(from, to))
       .then((rows) => {
@@ -143,6 +161,17 @@ export default function AiLibraryAdmin() {
     setDraft({ ...emptyDraft, language_code: getCurrentLocale() })
     setNotice('')
     setError('')
+  }
+
+  function chooseTitle(nextTitleId: string) {
+    const nextTitle = titles.find((title) => title.id === nextTitleId)
+    setSelectedTitleId(nextTitleId)
+    setTitleSearch('')
+    setTitleSearchOpen(false)
+    setSourceQuery(nextTitle?.title ?? '')
+    setSourceHits([])
+    setSourceWarnings([])
+    startNewDocument()
   }
 
   function editDocument(document: AiDocument) {
@@ -446,7 +475,7 @@ export default function AiLibraryAdmin() {
 
   return (
     <section className="mt-7 space-y-6">
-      <div className="admin-panel">
+      <header className="admin-panel">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="font-serif text-2xl text-[var(--text)]">AI Library</h2>
@@ -456,55 +485,157 @@ export default function AiLibraryAdmin() {
         </div>
         {error && <p role="alert" className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">{error}</p>}
         {notice && <p role="status" className="mt-4 rounded-lg border border-[var(--line)] bg-[var(--page)] p-3 text-xs leading-5 text-[var(--muted)]">{notice}</p>}
-        <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-4">
-          <div className="min-w-0 flex-1">
-            <h3 className="text-sm font-semibold text-[var(--text)]">Build baseline catalogue index</h3>
-            <p className="mt-1 text-xs leading-5 text-[var(--muted)]">Generate approved English and available Persian embeddings from existing descriptions, genres, cast, and directors. This makes search and personal recommendations useful before external scene enrichment.</p>
-            {indexProgress && <p className="mt-2 text-xs font-medium text-[var(--accent)]">{indexProgress}</p>}
-          </div>
-          <button type="button" disabled={indexingMetadata || saving || !titles.length} onClick={() => void indexCatalogueMetadata()} className="admin-primary shrink-0">{indexingMetadata ? 'Indexing catalogue…' : 'Build baseline index'}</button>
+      </header>
+
+      <section className="admin-panel space-y-5">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--accent)]">Group 1</p>
+          <h3 className="mt-1 font-serif text-xl text-[var(--text)]">Data gathering &amp; baseline index</h3>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted)]">Prepare Glacier’s starting knowledge, then bring in additional information from external datasets and public sources.</p>
         </div>
-        {titles.length === 0
-          ? <p className="mt-5 text-sm text-[var(--muted)]">No catalogue titles are available yet.</p>
-          : <>
-            <div className="mt-5 grid gap-3 md:grid-cols-[1fr_1.5fr]">
-              <label className="admin-label">Find a catalogue title
-                <input value={searchText} onChange={(event) => setSearchText(event.target.value)} className="admin-field mt-2" placeholder="Search title, category or year" />
-              </label>
-              <label className="admin-label">Selected title
-                <select value={selectedTitleId} onChange={(event) => { setSelectedTitleId(event.target.value); setSourceQuery(titles.find((title) => title.id === event.target.value)?.title ?? ''); setSourceHits([]); setSourceWarnings([]); startNewDocument() }} className="admin-field mt-2">
-                  {filteredTitles.map((title) => <option key={title.id} value={title.id}>{title.title} · {title.kind} · {title.release_year ?? '—'}</option>)}
-                </select>
-              </label>
+
+        <div className="rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <h4 className="text-sm font-semibold text-[var(--text)]">Build baseline catalogue index</h4>
+              <p className="mt-2 max-w-3xl text-xs leading-5 text-[var(--muted)]">This creates an initial AI knowledge profile for every catalogue title from the information Glacier already stores: title, format, year, genres, descriptions, cast, and director. Available Persian title translations are indexed too. The browser model turns these profiles into embeddings, giving semantic search and recommendations a useful starting point before richer plot or scene information is added. Unchanged entries are skipped on later runs, so rebuilding the baseline does not duplicate them.</p>
+              {indexProgress && <p className="mt-2 text-xs font-medium text-[var(--accent)]">{indexProgress}</p>}
             </div>
+            <button type="button" disabled={indexingMetadata || saving || !titles.length} onClick={() => void indexCatalogueMetadata()} className="admin-primary shrink-0">{indexingMetadata ? 'Indexing catalogue…' : 'Build baseline index'}</button>
+          </div>
+        </div>
+
+        {titles.length === 0
+          ? <p className="text-sm text-[var(--muted)]">No catalogue titles are available yet.</p>
+          : <>
             <AiDataImportPanel
               titles={titles}
               onImported={() => setDocumentRefresh((current) => current + 1)}
             />
-            <div className="mt-5 grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
-              <label className="admin-label">Search public knowledge sources
-                <input value={sourceQuery} onChange={(event) => setSourceQuery(event.target.value)} className="admin-field mt-2" placeholder={selectedTitle?.title ?? 'Enter a movie or series title'} />
-              </label>
-              <button type="button" disabled={!selectedTitle || searchingSources} onClick={() => void findSources()} className="admin-secondary">{searchingSources ? 'Searching English and Persian sources…' : 'Find free source material'}</button>
-              <button type="button" onClick={startNewDocument} className="admin-secondary">New knowledge document</button>
-              <span className="text-xs text-[var(--muted)]">{documents.length} saved document(s) · {documents.filter((document) => document.status === 'approved').length} approved</span>
+
+            <div className="border-t border-[var(--line)] pt-5">
+              <div>
+                <h4 className="font-serif text-xl text-[var(--text)]">Search public knowledge sources</h4>
+                <p className="mt-1 text-xs leading-5 text-[var(--muted)]">Search the enabled free sources in English and Persian for the title selected in Group 2. Source results are loaded into the knowledge editor as drafts for review.</p>
+              </div>
+              <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+                <label className="admin-label">Search query
+                  <input value={sourceQuery} onChange={(event) => setSourceQuery(event.target.value)} className="admin-field mt-2" placeholder={selectedTitle?.title ?? 'Enter a movie or series title'} />
+                </label>
+                <button type="button" disabled={!selectedTitle || searchingSources} onClick={() => void findSources()} className="admin-secondary">{searchingSources ? 'Searching English and Persian sources…' : 'Find free source material'}</button>
+              </div>
+              {sourceWarnings.length > 0 && <p role="status" className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">Some sources could not be searched: {sourceWarnings.join(' · ')}</p>}
+              {sourceHits.length > 0 && <div className="mt-5 space-y-2">
+                <h5 className="text-sm font-semibold text-[var(--text)]">Public source matches</h5>
+                {sourceHits.map((hit) => <div key={hit.provider + ':' + hit.id} className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-3 sm:flex-row sm:items-center">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-[var(--text)]">{hit.title} <span className="text-[10px] uppercase text-[var(--accent)]">{hit.provider}</span></p>
+                    {hit.description && <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{hit.description}</p>}
+                    <p className="mt-1 text-[10px] uppercase tracking-wide text-[var(--muted)]">{hit.language.toUpperCase()} language</p>
+                    <a href={hit.url} target="_blank" rel="noreferrer" className="mt-1 inline-block break-all text-[10px] text-[var(--accent)] underline">{hit.url}</a>
+                  </div>
+                  <button type="button" onClick={() => void useSource(hit)} className="admin-secondary shrink-0">Load as draft</button>
+                </div>)}
+              </div>}
             </div>
-            {sourceWarnings.length > 0 && <p role="status" className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">Some sources could not be searched: {sourceWarnings.join(' · ')}</p>}
-            {sourceHits.length > 0 && <div className="mt-5 space-y-2">
-              <h3 className="text-sm font-semibold text-[var(--text)]">Public source matches</h3>
-              {sourceHits.map((hit) => <div key={hit.provider + ':' + hit.id} className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-3 sm:flex-row sm:items-center">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-[var(--text)]">{hit.title} <span className="text-[10px] uppercase text-[var(--accent)]">{hit.provider}</span></p>
-                  {hit.description && <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{hit.description}</p>}
-                  <p className="mt-1 text-[10px] uppercase tracking-wide text-[var(--muted)]">{hit.language.toUpperCase()} language</p>
-                  <a href={hit.url} target="_blank" rel="noreferrer" className="mt-1 inline-block break-all text-[10px] text-[var(--accent)] underline">{hit.url}</a>
+          </>}
+      </section>
+
+      <section className="admin-panel space-y-5">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--accent)]">Group 2</p>
+          <h3 className="mt-1 font-serif text-xl text-[var(--text)]">Title selection &amp; knowledge approval</h3>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted)]">Choose a catalogue title to review its AI knowledge documents, edit their contents, or approve them for search and recommendations.</p>
+        </div>
+
+        {titles.length === 0
+          ? <p className="text-sm text-[var(--muted)]">Add a title to the catalogue first. Its knowledge documents will appear here after data is imported or added.</p>
+          : <>
+            <div ref={titlePickerRef} className="relative w-full">
+              <label className="admin-label">Search or choose a title
+                <div className="admin-search-wrap mt-2">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-search-icon"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+                  <input
+                    type="text"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded={titleSearchOpen}
+                    aria-controls="ai-library-title-results"
+                    value={titleSearchOpen ? titleSearch : (selectedTitle?.title ?? '')}
+                    onFocus={() => { setTitleSearch(selectedTitle?.title ?? ''); setTitleSearchOpen(true) }}
+                    onChange={(event) => { setTitleSearch(event.target.value); setTitleSearchOpen(true) }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') {
+                        setTitleSearchOpen(false)
+                        event.preventDefault()
+                      } else if (event.key === 'Enter' && titleSearchOpen && filteredTitles.length > 0) {
+                        event.preventDefault()
+                        chooseTitle(filteredTitles[0].id)
+                      }
+                    }}
+                    className={selectedTitle && !titleSearchOpen ? "admin-field admin-search-field is-selected pr-14" : "admin-field admin-search-field pr-14"}
+                    placeholder="Type to search, or open to browse all titles"
+                  />
+                  {titleSearchOpen && titleSearch.length > 0 && (
+                    <button
+                      type="button"
+                      aria-label="Clear title search"
+                      title="Clear search"
+                      onClick={() => setTitleSearch('')}
+                      className="absolute right-2 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 active:scale-95"
+                    >
+                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="h-5 w-5"><path d="m18 6-12 12M6 6l12 12" /></svg>
+                    </button>
+                  )}
                 </div>
-                <button type="button" onClick={() => void useSource(hit)} className="admin-secondary shrink-0">Load as draft</button>
-              </div>)}
-            </div>}
-            <div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,.85fr)]">
+              </label>
+              {titleSearchOpen && (
+                <div id="ai-library-title-results" role="listbox" aria-label="Matching titles" className="absolute left-0 right-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-2xl">
+                  <p className="px-3 py-2 text-xs text-[var(--muted)]">
+                    {titleSearch.trim()
+                      ? filteredTitles.length === 0
+                        ? 'No matching titles'
+                        : filteredTitles.length + ' matching ' + (filteredTitles.length === 1 ? 'title' : 'titles')
+                      : 'Browse all ' + titles.length + ' titles'}
+                  </p>
+                  {filteredTitles.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="option"
+                      aria-selected={item.id === selectedTitleId}
+                      onClick={() => chooseTitle(item.id)}
+                      className={item.id === selectedTitleId
+                        ? 'flex w-full items-center justify-between gap-3 rounded-lg border border-[var(--accent)] bg-[var(--surface)] p-3 text-left'
+                        : 'flex w-full items-center justify-between gap-3 rounded-lg border border-transparent p-3 text-left transition hover:border-[var(--line)] hover:bg-[var(--surface)]'}
+                    >
+                      <span className="flex min-w-0 items-center gap-3">
+                        {item.poster_url
+                          ? <img src={item.poster_url} alt="" loading="lazy" className="h-12 w-8 shrink-0 rounded-md border border-[var(--line)] object-cover shadow-sm" />
+                          : <span aria-hidden="true" className="flex h-12 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--page)] text-[var(--muted)]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4m8 0h4M4 16h4m8 0h4" /></svg></span>}
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-medium text-[var(--text)]">{item.title} <span className="text-xs text-[var(--muted)]">({item.release_year ?? '—'})</span></span>
+                          <span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? 'Movie' : 'Series'} · {item.genre || 'No genre set'}</span>
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{item.id === selectedTitleId ? 'Selected' : 'Select'}</span>
+                    </button>
+                  ))}
+                  {filteredTitles.length === 0 && <p className="px-3 pb-3 text-sm text-[var(--muted)]">Try another title, release year, or genre.</p>}
+                </div>
+              )}
+              {selectedTitle && <p className="mt-3 text-xs text-[var(--muted)]">Selected title: <span className="font-medium text-[var(--text)]">{selectedTitle.title} ({selectedTitle.release_year ?? '—'})</span> · Click the field to change it.</p>}
+            </div>
+
+            <div className="mt-2 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,.85fr)]">
               <div className="space-y-3">
-                <h3 className="font-serif text-xl text-[var(--text)]">Knowledge documents</h3>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h4 className="font-serif text-xl text-[var(--text)]">Knowledge documents</h4>
+                    <p className="mt-1 text-xs text-[var(--muted)]">{documents.length} saved document(s) · {documents.filter((document) => document.status === 'approved').length} approved</p>
+                  </div>
+                  <button type="button" onClick={startNewDocument} className="admin-secondary">New knowledge document</button>
+                </div>
                 {loadingDocuments
                   ? <p className="text-sm text-[var(--muted)]">Loading saved documents…</p>
                   : documents.length === 0
@@ -526,7 +657,7 @@ export default function AiLibraryAdmin() {
               </div>
 
               <div className="admin-panel h-fit space-y-4">
-                <div><h3 className="font-serif text-xl text-[var(--text)]">{draft.id ? 'Edit knowledge' : 'Add knowledge'}</h3><p className="mt-1 text-xs leading-5 text-[var(--muted)]">Each saved document receives a browser-generated embedding. Use the same model for all indexed material.</p></div>
+                <div><h4 className="font-serif text-xl text-[var(--text)]">{draft.id ? 'Edit knowledge' : 'Add knowledge'}</h4><p className="mt-1 text-xs leading-5 text-[var(--muted)]">Each saved document receives a browser-generated embedding. Use the same model for all indexed material.</p></div>
                 <label className="admin-label">Document type
                   <select value={draft.document_type} onChange={(event) => updateDraft('document_type', event.target.value as AiDocumentType)} className="admin-field">
                     <option value="overview">Overview</option><option value="plot">Plot detail</option><option value="scene">Scene description</option><option value="character">Character</option><option value="theme">Theme</option><option value="setting">Setting</option><option value="cast">Cast detail</option><option value="other">Other facts</option>
@@ -549,7 +680,7 @@ export default function AiLibraryAdmin() {
               </div>
             </div>
           </>}
-      </div>
+      </section>
     </section>
   )
 }
