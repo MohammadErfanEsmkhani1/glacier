@@ -1599,17 +1599,37 @@ html[lang] body .title-people-heading {
   font-weight: 650;
   line-height: 1.65;
 }
+.title-page-main .title-info-toggle-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: .65rem .8rem;
+  text-align: start;
+}
+.title-page-main .title-info-toggle-copy > span:first-child {
+  min-width: 0;
+}
 .title-page-main .title-info-toggle:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 5px;
   border-radius: .35rem;
 }
 .title-page-main .title-info-summary-hint {
-  max-width: 48%;
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  padding: .16rem .62rem;
   color: var(--muted);
-  font-size: .76rem;
-  font-weight: 450;
-  text-align: end;
+  font-size: .68rem;
+  font-weight: 500;
+  line-height: 1.55;
+  text-align: start;
   overflow-wrap: anywhere;
 }
 .title-page-main .title-info-toggle-icon {
