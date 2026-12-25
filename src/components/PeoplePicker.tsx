@@ -103,7 +103,7 @@ export default function PeoplePicker({ label, people, selectedIds, onChange, rol
         )}
       </div>
       {onQuickAdd && role && <div className="mt-2">
-        <button type="button" onClick={() => { setQuickAddOpen((current) => !current); setQuickAddError('') }} className="text-xs font-semibold text-[var(--accent)] underline underline-offset-2">{quickAddOpen ? 'Cancel quick add' : '+ Quick add ' + (role === 'actor' ? 'cast member' : 'director')}</button>
+        <button type="button" onClick={() => { setQuickAddOpen((current) => !current); setQuickAddError(''); setOpen(false) }} className="text-xs font-semibold text-[var(--accent)] underline underline-offset-2">{quickAddOpen ? 'Cancel quick add' : '+ Quick add ' + (role === 'actor' ? 'cast member' : 'director')}</button>
         {quickAddOpen && <div className="mt-2 rounded-lg border border-[var(--line)] bg-[var(--page)]/60 p-3">
           <label className="admin-label">Full name<input autoFocus value={quickAddName} onChange={(event) => setQuickAddName(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void addPersonQuickly() } }} className="admin-field mt-2" placeholder="First and family name" /></label>
           {quickAddError && <p role="alert" className="mt-2 text-xs text-amber-600">{quickAddError}</p>}
