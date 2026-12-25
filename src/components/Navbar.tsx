@@ -157,38 +157,50 @@ export default function Navbar({ mode, onToggleMode }: NavbarProps) {
             <circle cx="12" cy="8" r="3.5" /><path d="M5 20c.7-3.4 3.2-5.2 7-5.2s6.3 1.8 7 5.2" />
           </svg>
         </a>
-      <motion.nav
-        aria-label={translate("Primary navigation")}
-        initial={{ opacity: 0, y: -14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: 'easeOut' }}
-        className="glacier-homebar-nav inline-flex items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/[0.075] px-2.5 py-1.5 shadow-[0_12px_44px_rgba(0,0,0,.4),inset_0_1px_0_rgba(255,255,255,.16)] backdrop-blur-[22px]"
-      >
-        {items.map(({ key, label, Icon }) => {
-          const itemLabel = key === 'mission' ? translate('About Glacier').replace('Glacier', branding.name) : translate(label);
-          const isActive = active === key
-          return (
-            <button
-              key={key}
-              type="button"
-              onClick={() => goTo(key)}
-              aria-label={itemLabel}
-              title={itemLabel}
-              aria-current={isActive ? 'location' : undefined}
-              className={`glacier-focus relative flex h-10 w-[52px] cursor-pointer sm:w-[60px] items-center justify-center rounded-full border-0 bg-transparent transition-colors ${isActive ? 'text-white' : 'text-white/65 hover:text-white'}`}
-            >
-              {isActive && (
-                <motion.span
-                  layoutId="dock-active"
-                  className="absolute inset-0 rounded-full border border-white/[0.08] bg-black/30 shadow-[inset_0_1px_0_rgba(255,255,255,.08)]"
-                  transition={{ type: 'tween', duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
-                />
-              )}
-              <span className="relative z-10 flex"><Icon /></span>
-            </button>
-          )
-        })}
-      </motion.nav>
+      <div className="glacier-homebar-dock-group">
+        <motion.nav
+          aria-label={translate("Primary navigation")}
+          initial={{ opacity: 0, y: -14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: 'easeOut' }}
+          className="glacier-homebar-nav inline-flex items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/[0.075] px-2.5 py-1.5 shadow-[0_12px_44px_rgba(0,0,0,.4),inset_0_1px_0_rgba(255,255,255,.16)] backdrop-blur-[22px]"
+        >
+          {items.map(({ key, label, Icon }) => {
+            const itemLabel = key === 'mission' ? translate('About Glacier').replace('Glacier', branding.name) : translate(label);
+            const isActive = active === key
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => goTo(key)}
+                aria-label={itemLabel}
+                title={itemLabel}
+                aria-current={isActive ? 'location' : undefined}
+                className={`glacier-focus relative flex h-10 w-[52px] cursor-pointer sm:w-[60px] items-center justify-center rounded-full border-0 bg-transparent transition-colors ${isActive ? 'text-white' : 'text-white/65 hover:text-white'}`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="dock-active"
+                    className="absolute inset-0 rounded-full border border-white/[0.08] bg-black/30 shadow-[inset_0_1px_0_rgba(255,255,255,.08)]"
+                    transition={{ type: 'tween', duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+                  />
+                )}
+                <span className="relative z-10 flex"><Icon /></span>
+              </button>
+            )
+          })}
+        </motion.nav>
+        <div className="glacier-homebar-discovery-dock inline-flex items-center justify-center rounded-full border border-white/[0.14] bg-white/[0.075] px-2.5 py-1.5 shadow-[0_12px_44px_rgba(0,0,0,.4),inset_0_1px_0_rgba(255,255,255,.16)] backdrop-blur-[22px]">
+          <a
+            href={localizePath('/ai-discovery', getCurrentLocale())}
+            aria-label={translate('AI Discovery')}
+            title={translate('AI Discovery')}
+            className="glacier-focus relative flex h-10 w-[60px] items-center justify-center rounded-full text-white/65 transition-colors hover:text-white"
+          >
+            <span className="relative z-10 flex"><AiDiscoveryIcon /></span>
+          </a>
+        </div>
+      </div>
       <div className="glacier-homebar-utilities">
         <LanguageSwitch />
         <button type="button" onClick={onToggleMode} aria-pressed={mode === 'light'} className="theme-control" aria-label={translate(mode === 'dark' ? 'Switch to light appearance' : 'Switch to dark appearance')} title={translate(mode === 'dark' ? 'Switch to light appearance' : 'Switch to dark appearance')}>
