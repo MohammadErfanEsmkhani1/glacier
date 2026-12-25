@@ -1492,14 +1492,19 @@ html[lang] body .title-people-heading {
   /* Reach just below the poster on desktop and tablet. */
   height: clamp(34rem, 44vw, 38rem);
   overflow: hidden;
+  /* Keep a stable page-coloured base visible while the banner image loads. */
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 58%),
+    var(--page);
   pointer-events: none;
 }
 .title-page-main .title-page-banner-image {
   position: absolute;
-  inset: 0;
+  /* Overscan the clipped container so blur and sub-pixel rounding cannot expose an edge seam. */
+  inset: -1.5rem;
   display: block;
-  width: 100%;
-  height: 100%;
+  width: calc(100% + 3rem);
+  height: calc(100% + 3rem);
   object-fit: cover;
   object-position: center 26%;
   /* A restrained blur keeps the banner cinematic without obscuring the artwork. */
