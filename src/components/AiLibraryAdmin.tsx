@@ -475,22 +475,14 @@ export default function AiLibraryAdmin() {
 
   return (
     <section className="mt-7 space-y-6">
-      <header className="admin-panel">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="font-serif text-2xl text-[var(--text)]">AI Library</h2>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted)]">Build searchable knowledge for plot, scenes, characters, themes, and settings. Imported material is saved as a draft until you approve it.</p>
-          </div>
-          <span className="rounded-full border border-[var(--line)] px-3 py-1 text-xs text-[var(--muted)]">384-dimensional · {AI_EMBEDDING_MODEL}</span>
-        </div>
-        {error && <p role="alert" className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">{error}</p>}
-        {notice && <p role="status" className="mt-4 rounded-lg border border-[var(--line)] bg-[var(--page)] p-3 text-xs leading-5 text-[var(--muted)]">{notice}</p>}
-      </header>
+      {(error || notice) && <div className="space-y-3">
+        {error && <p role="alert" className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">{error}</p>}
+        {notice && <p role="status" className="rounded-lg border border-[var(--line)] bg-[var(--page)] p-3 text-xs leading-5 text-[var(--muted)]">{notice}</p>}
+      </div>}
 
       <section className="admin-panel space-y-5">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--accent)]">Group 1</p>
-          <h3 className="mt-1 font-serif text-xl text-[var(--text)]">Data gathering &amp; baseline index</h3>
+          <h3 className="font-serif text-xl text-[var(--text)]">Data gathering</h3>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted)]">Prepare Glacier’s starting knowledge, then bring in additional information from external datasets and public sources.</p>
         </div>
 
@@ -543,8 +535,7 @@ export default function AiLibraryAdmin() {
 
       <section className="admin-panel space-y-5">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--accent)]">Group 2</p>
-          <h3 className="mt-1 font-serif text-xl text-[var(--text)]">Title selection &amp; knowledge approval</h3>
+          <h3 className="font-serif text-xl text-[var(--text)]">Data management</h3>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted)]">Choose a catalogue title to review its AI knowledge documents, edit their contents, or approve them for search and recommendations.</p>
         </div>
 
