@@ -40,6 +40,8 @@ export default function PeoplePicker({ label, people, selectedIds, onChange, rol
 
   const togglePerson = (id: string) => {
     onChange(selectedIds.includes(id) ? selectedIds.filter((selectedId) => selectedId !== id) : [...selectedIds, id])
+    setQuery('')
+    setOpen(false)
   }
 
   const addPersonQuickly = async () => {
@@ -137,7 +139,7 @@ export default function PeoplePicker({ label, people, selectedIds, onChange, rol
         </div>
       )}
       {open && (
-        <div id={label.toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-') + '-people-options'} role="listbox" aria-label={label + ' choices'} aria-multiselectable="true" className="absolute left-0 right-0 top-full z-40 mt-2 max-h-64 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-2xl">
+        <div id={label.toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-') + '-people-options'} role="listbox" aria-label={label + ' choices'} aria-multiselectable="true" className="absolute left-0 right-0 top-[4.5rem] z-40 max-h-64 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-2xl">
           {filteredPeople.length === 0
             ? <p className="px-3 py-3 text-sm text-[var(--muted)]">{onQuickAdd ? 'No matching people yet. Use Quick add above to create one.' : 'No matching people. Add this person in the Cast section first.'}</p>
             : filteredPeople.map((person) => {
@@ -161,7 +163,7 @@ export default function PeoplePicker({ label, people, selectedIds, onChange, rol
             })}
         </div>
       )}
-      <p className="mt-2 text-xs text-[var(--muted)]">{selectedPeople.length} selected · Select multiple names to build the list.</p>
+      <p className="mt-2 text-xs text-[var(--muted)]">{selectedPeople.length} selected · Search to add another person.</p>
     </div>
   )
 }
