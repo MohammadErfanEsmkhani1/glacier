@@ -1202,28 +1202,6 @@
     line-height:1;
   }
 }
-@media (max-width:380px) {
-  .glacier-homebar { padding:.3rem .32rem; }
-  .glacier-homebar > .account-header-link,
-  .glacier-pagebar > .home-header-link-centered {
-    width:2.25rem;
-    min-width:2.25rem;
-    height:2.3rem;
-    padding:.28rem;
-  }
-  .glacier-homebar-nav {
-    width:max-content;
-    min-width:max-content;
-    max-width:none;
-    height:2.3rem;
-    min-height:2.3rem;
-    top:50%;
-    translate:-50% -50%;
-    padding:0 .12rem;
-  }
-  .glacier-pagebar > .home-header-link-centered {
-    top:50%;
-  }
 @media (max-width:520px) {
   .glacier-homebar-dock-group { gap:.2rem; }
   .glacier-homebar-nav > button {
@@ -1239,6 +1217,27 @@
     flex:0 0 38px;
   }
 }
+
+@media (max-width:380px) {
+  .glacier-homebar { padding:.3rem .32rem; }
+  .glacier-homebar > .account-header-link,
+  .glacier-pagebar > .home-header-link-centered {
+    width:2.25rem;
+    min-width:2.25rem;
+    height:2.3rem;
+    padding:.28rem;
+  }
+  .glacier-homebar-nav {
+    width:max-content;
+    min-width:max-content;
+    max-width:none;
+    height:2.3rem;
+    min-height:2.3rem;
+    padding:0 .12rem;
+  }
+  .glacier-pagebar > .home-header-link-centered {
+    top:50%;
+  }
   .glacier-homebar-nav > button {
     width:30px;
     min-width:30px;
