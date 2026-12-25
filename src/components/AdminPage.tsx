@@ -51,7 +51,7 @@ function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleT
     {peopleDirectoryReady ? (
       <div className="grid gap-5 md:grid-cols-2">
         <PeoplePicker label="Cast" role="actor" onQuickAdd={onQuickAddPerson} people={people.filter((person) => person.role === 'actor')} selectedIds={value.actorIds} onChange={(ids) => onChange('actorIds', ids)} />
-        <PeoplePicker label="Directors" role="director" onQuickAdd={onQuickAddPerson} people={people.filter((person) => person.role === 'director')} selectedIds={value.directorIds} onChange={(ids) => onChange('directorIds', ids)} />
+        <PeoplePicker label="Directors" role="director" columns={1} onQuickAdd={onQuickAddPerson} people={people.filter((person) => person.role === 'director')} selectedIds={value.directorIds} onChange={(ids) => onChange('directorIds', ids)} />
       </div>
     ) : (
       <div className="space-y-3 rounded-xl border border-[var(--line)] p-4">
