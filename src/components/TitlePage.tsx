@@ -372,7 +372,8 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                   <a href={localizePath("/register")} className="favorite-action mt-5 inline-flex self-start rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]">{translate("Sign in to save")}</a>
                 )}
                 <div className="mt-8 h-px w-20 bg-[var(--accent)]/60" />
-                <div className="title-info-stack mt-8">
+              </div>
+              <div className="title-info-stack md:col-span-2">
                   <div className="title-info-primary">
                   <section className="title-info-accordion" aria-labelledby="title-description-heading">
                     <button
@@ -478,8 +479,6 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                       </div>}
                     </dl>
                   </aside>
-                </div>
-
               </div>
             </motion.article>
 
