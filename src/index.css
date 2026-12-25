@@ -253,6 +253,24 @@
   min-height:40px;
   flex:0 0 60px;
 }
+.glacier-homebar-dock-group {
+  grid-column:2;
+  grid-row:1;
+  justify-self:center;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:.45rem;
+  width:max-content;
+  max-width:100%;
+}
+.glacier-homebar-dock-group > .glacier-homebar-nav {
+  grid-column:auto;
+  grid-row:auto;
+  justify-self:auto;
+  max-width:none;
+}
+.glacier-homebar-discovery-dock { flex:0 0 auto; }
 .glacier-homebar-utilities {
   grid-column:3;
   grid-row:1;
@@ -428,6 +446,23 @@
   box-shadow: 0 10px 35px color-mix(in srgb,var(--accent) 30%,transparent);
 }
 .hero-primary-cta:hover { filter: brightness(1.12); }
+.hero-secondary-cta {
+  border:1px solid rgba(255,255,255,.52);
+  background:rgba(255,255,255,.1);
+  color:#fff;
+  box-shadow:0 10px 35px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.16);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+}
+.hero-secondary-cta:hover {
+  border-color:rgba(255,255,255,.82);
+  background:rgba(255,255,255,.16);
+  box-shadow:0 13px 38px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.2);
+}
+.hero-secondary-cta:focus-visible {
+  outline:2px solid #fff;
+  outline-offset:3px;
+}
 .hero-theme-overlay {
   background: radial-gradient(ellipse at 50% 44%, color-mix(in srgb,var(--hero-tint) 22%,transparent), transparent 68%);
   mix-blend-mode: screen;
@@ -980,11 +1015,28 @@
   .glacier-pagebar > .page-header-center { gap:.3rem; }
   .glacier-homebar > .account-header-link .account-header-icon { width:18px; height:18px; }
 
-  .glacier-homebar-nav {
+  .glacier-homebar-dock-group {
     position:absolute;
     left:50%;
     top:50%;
     translate:-50% -50%;
+    grid-column:auto;
+    grid-row:auto;
+    justify-self:auto;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:.25rem;
+    width:max-content;
+    max-width:calc(100vw - 8rem);
+    box-sizing:border-box;
+    flex:0 0 auto;
+  }
+  .glacier-homebar-nav {
+    position:static;
+    left:auto;
+    top:auto;
+    translate:none;
     grid-column:auto;
     grid-row:auto;
     justify-self:auto;
@@ -1000,6 +1052,29 @@
     justify-content:center;
     gap:0;
     padding:0 .2rem;
+  }
+  .glacier-homebar-discovery-dock {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:max-content;
+    height:2.45rem;
+    min-height:2.45rem;
+    padding:0 .2rem;
+    box-sizing:border-box;
+    flex:0 0 auto;
+  }
+  .glacier-homebar-discovery-dock > a {
+    display:flex;
+    width:48px;
+    min-width:48px;
+    max-width:48px;
+    height:2.35rem;
+    min-height:2.35rem;
+    flex:0 0 48px;
+    align-items:center;
+    justify-content:center;
+    padding:0;
   }
   .glacier-homebar-nav > button {
     width:48px;
@@ -1149,13 +1224,41 @@
   .glacier-pagebar > .home-header-link-centered {
     top:50%;
   }
+@media (max-width:520px) {
+  .glacier-homebar-dock-group { gap:.2rem; }
   .glacier-homebar-nav > button {
-    width:42px;
-    min-width:42px;
-    max-width:42px;
+    width:38px;
+    min-width:38px;
+    max-width:38px;
+    flex:0 0 38px;
+  }
+  .glacier-homebar-discovery-dock > a {
+    width:38px;
+    min-width:38px;
+    max-width:38px;
+    flex:0 0 38px;
+  }
+}
+  .glacier-homebar-nav > button {
+    width:30px;
+    min-width:30px;
+    max-width:30px;
     height:2.2rem;
     min-height:2.2rem;
-    flex:0 0 42px;
+    flex:0 0 30px;
+  }
+  .glacier-homebar-discovery-dock {
+    height:2.3rem;
+    min-height:2.3rem;
+    padding:0 .12rem;
+  }
+  .glacier-homebar-discovery-dock > a {
+    width:30px;
+    min-width:30px;
+    max-width:30px;
+    height:2.2rem;
+    min-height:2.2rem;
+    flex:0 0 30px;
   }
   .glacier-homebar-utilities > .theme-control {
     width:3.75rem;
@@ -1202,6 +1305,13 @@
   background:rgba(255,255,255,.075);
   box-shadow:0 12px 44px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.16);
 }
+:root[data-mode="light"] .site-home .glacier-homebar-discovery-dock {
+  border-color:rgba(255,255,255,.14);
+  background:rgba(255,255,255,.075);
+  box-shadow:0 12px 44px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.16);
+}
+:root[data-mode="light"] .site-home .glacier-homebar-discovery-dock > a,
+:root[data-mode="light"] .site-home .glacier-homebar-discovery-dock > a:hover,
 :root[data-mode="light"] .site-home .glacier-homebar-nav > button,
 :root[data-mode="light"] .site-home .glacier-homebar-nav > button:hover,
 :root[data-mode="light"] .site-home .glacier-homebar-nav > button[aria-current="location"] {
