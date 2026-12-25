@@ -1810,9 +1810,9 @@ html[lang] body .title-people-heading {
 /* Responsive Brief and title-page content density. */
 @media (min-width: 768px) {
   .title-page-main .title-info-stack {
-    grid-template-columns: minmax(0, 11.5rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
     align-items: start;
-    column-gap: clamp(2rem, 5vw, 4rem);
+    column-gap: clamp(1.5rem, 3vw, 2.5rem);
     row-gap: 1.5rem;
   }
   .title-page-main .title-info-primary {
