@@ -296,10 +296,10 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
   ) => (
     <div key={version} className="min-w-0">
       <div>
-        <h3 className="font-serif text-xl text-[var(--text)]">{translate(heading)}</h3>
-        <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{translate(description)}</p>
+        <h3 className="download-group-heading font-serif text-xl text-[var(--text)]">{translate(heading)}</h3>
+        <p className="download-group-description mt-2 text-sm leading-6 text-[var(--muted)]">{translate(description)}</p>
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-3" role="group" aria-label={heading + ' download qualities'}>
+      <div className="download-quality-grid mt-3 grid grid-cols-2 gap-2 sm:gap-3" role="group" aria-label={heading + ' download qualities'}>
         {availableQualities.map((quality, qualityIndex) => {
           const isSelected = selectedVersion === version && selectedQuality === quality.value
           const versionLabel = translate(version === 'subbed' ? 'Subbed' : 'Dubbed')
@@ -363,9 +363,9 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                 {title.poster_url ? <img src={getPosterImageUrl(title.poster_url, 360)} srcSet={getPosterImageSrcSet(title.poster_url)} sizes="184px" alt={translate('Poster for') + ' ' + title.title} className="aspect-[2/3] w-full rounded-xl border border-[var(--line)] object-cover shadow-2xl" /> : <div className="catalogue-artwork home-artwork artwork-0 aspect-[2/3] w-full rounded-xl"><span className="rounded-full border border-white/25 bg-black/20 px-3 py-1 text-[10px] uppercase tracking-[0.16em] text-white" >{translate(title.kind === 'movie' ? 'Movie' : 'Series')}</span></div>}
               </div>
               <div className="title-page-details flex min-w-0 flex-col justify-center py-1 md:min-h-[276px]">
-                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{translate(title.kind === 'movie' ? 'Movie' : 'Series')} · {branding.name} catalogue</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{branding.name} catalogue</p>
                 <h1 className="mt-5 font-serif text-4xl leading-tight text-[var(--text)] sm:text-5xl"><LocalizedTitle title={title} /></h1>
-                <p className="mt-5 text-sm text-[var(--muted)]">{title.year}{title.genre ? ' · ' + title.genre : ''}</p>
+                
                 {userId ? (
                   <button type="button" disabled={favoritesLoading} aria-pressed={isFavorite} onClick={() => void toggleFavorite(title.id)} className="favorite-action mt-5 self-start rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:bg-[var(--surface)] disabled:opacity-50">{translate(isFavorite ? '♥ Saved to favorites' : '♡ Add to favorites')}</button>
                 ) : (
@@ -373,6 +373,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                 )}
                 <div className="mt-8 h-px w-20 bg-[var(--accent)]/60" />
                 <div className="title-info-stack mt-8">
+                  <div className="title-info-primary">
                   <section className="title-info-accordion" aria-labelledby="title-description-heading">
                     <button
                       type="button"
@@ -459,6 +460,24 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                       </div>
                     ) : <p className="text-sm text-[var(--muted)]">{translate("Director information will be added soon.")}</p>}
                   </section>
+                  </div>
+                  <aside className="title-brief" aria-labelledby="title-brief-heading">
+                    <h2 id="title-brief-heading" className="title-brief-heading">{translate('Brief')}</h2>
+                    <dl className="title-brief-list">
+                      <div className="title-brief-item">
+                        <dt>{translate('Type')}</dt>
+                        <dd>{translate(title.kind === 'movie' ? 'Movie' : 'Series')}</dd>
+                      </div>
+                      {title.year > 0 && <div className="title-brief-item">
+                        <dt>{translate('Year')}</dt>
+                        <dd>{title.year}</dd>
+                      </div>}
+                      {title.genre?.trim() && <div className="title-brief-item">
+                        <dt>{translate('Genre')}</dt>
+                        <dd>{title.genre}</dd>
+                      </div>}
+                    </dl>
+                  </aside>
                 </div>
 
               </div>
@@ -469,15 +488,15 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.12 }}
               aria-labelledby="download-heading"
-              className="download-panel mt-16"
+              className="download-panel mt-10"
             >
               <div className="download-panel-glow" aria-hidden="true" />
               <div className="relative z-10">
-                <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+                <div className="download-panel-header flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
                   <div>
                     <p className="download-eyebrow">{translate("Your viewing experience")}</p>
                     <h2 id="download-heading" className="mt-3 font-serif text-3xl text-[var(--text)] sm:text-4xl">{translate("Download")}</h2>
-                    <p className="mt-3 max-w-xl text-sm leading-7 text-[var(--muted)]">{translate("Choose a subtitled or Persian-dubbed version and select the picture quality you prefer.")}</p>
+                    <p className="download-panel-description mt-3 max-w-xl text-sm leading-7 text-[var(--muted)]">{translate("Choose a subtitled or Persian-dubbed version and select the picture quality you prefer.")}</p>
                   </div>
                   <div className="download-format-chip">
                     <span className="download-format-dot" aria-hidden="true" />
@@ -487,7 +506,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                   </div>
                 </div>
 
-                <div className={availableSubbedQualities.length > 0 && availableDubbedQualities.length > 0 ? 'mt-8 grid gap-8 md:grid-cols-2' : 'mt-8 grid gap-8'}>
+                <div className={availableSubbedQualities.length > 0 && availableDubbedQualities.length > 0 ? 'download-groups mt-6 grid gap-6 md:grid-cols-2' : 'download-groups mt-6 grid gap-6'}>
                   {availableSubbedQualities.length > 0 && renderDownloadGroup(
                     'subbed',
                     'Subtitled',
@@ -524,7 +543,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                 </div>
               </div>
             </motion.section>}
-            {subtitleDownloads.length > 0 && <section className="mt-8 rounded-2xl border border-[var(--line)] bg-[var(--surface)]/70 p-5 sm:p-7" aria-labelledby="subtitle-downloads-heading">
+            {subtitleDownloads.length > 0 && <section className="subtitle-download-panel mt-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)]/70 p-4 sm:p-5" aria-labelledby="subtitle-downloads-heading">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">{translate('Subtitle files')}</p>
                 <h2 id="subtitle-downloads-heading" className="mt-2 font-serif text-2xl text-[var(--text)]">{translate('Available subtitles')}</h2>
