@@ -334,7 +334,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
 
 
   return (
-    <main data-preloader-pending={loading || favoritesLoading ? 'true' : undefined} className="title-page-main relative isolate min-h-screen px-5 pb-24 pt-36 sm:px-8">
+    <main dir={getCurrentLocale() === 'fa' ? 'rtl' : 'ltr'} data-preloader-pending={loading || favoritesLoading ? 'true' : undefined} className="title-page-main relative isolate min-h-screen px-5 pb-24 pt-36 sm:px-8">
       {!loading && title && (
         <div className="title-page-banner" aria-hidden="true">
           {(title.banner_url || title.poster_url) && (
@@ -355,11 +355,11 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
           <div className="mx-auto max-w-xl py-24 text-center"><h1 className="font-serif text-4xl text-[var(--text)]">{translate("Title unavailable")}</h1><p className="mt-4 text-sm leading-7 text-[var(--muted)]">{loadError}</p><a href={returnTo} onClick={handleTitlePageBack} className="mt-7 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">{translate("Back")}</a></div>
         ) : (
           <>
-            <motion.article initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55 }} className="mt-10 grid items-start gap-10 md:grid-cols-[minmax(184px,0.55fr)_1.45fr] md:gap-16">
-              <div className="mx-auto w-full max-w-[184px]">
+            <motion.article initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55 }} className="title-page-layout mt-10 grid items-start gap-10 md:grid-cols-[minmax(184px,0.55fr)_1.45fr] md:gap-16">
+              <div className="title-page-poster-column mx-auto w-full max-w-[184px]">
                 {title.poster_url ? <img src={getPosterImageUrl(title.poster_url, 360)} srcSet={getPosterImageSrcSet(title.poster_url)} sizes="184px" alt={translate('Poster for') + ' ' + title.title} className="aspect-[2/3] w-full rounded-xl border border-[var(--line)] object-cover shadow-2xl" /> : <div className="catalogue-artwork home-artwork artwork-0 aspect-[2/3] w-full rounded-xl"><span className="rounded-full border border-white/25 bg-black/20 px-3 py-1 text-[10px] uppercase tracking-[0.16em] text-white" >{translate(title.kind === 'movie' ? 'Movie' : 'Series')}</span></div>}
               </div>
-              <div className="flex flex-col justify-center py-1 md:min-h-[276px]">
+              <div className="title-page-details flex min-w-0 flex-col justify-center py-1 md:min-h-[276px]">
                 <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{translate(title.kind === 'movie' ? 'Movie' : 'Series')} · {branding.name} catalogue</p>
                 <h1 className="mt-5 font-serif text-4xl leading-tight text-[var(--text)] sm:text-5xl"><LocalizedTitle title={title} /></h1>
                 <p className="mt-5 text-sm text-[var(--muted)]">{title.year}{title.genre ? ' · ' + title.genre : ''}</p>
