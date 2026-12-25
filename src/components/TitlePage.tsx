@@ -351,7 +351,15 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         </div>
       )}
       <div className="relative z-10 mx-auto max-w-6xl">
-        <a href={returnTo} onClick={handleTitlePageBack} className="inline-flex items-center gap-2 text-sm text-[var(--muted)] transition hover:text-[var(--text)]">← {translate("Back")}</a>
+        <a
+          href={returnTo}
+          onClick={handleTitlePageBack}
+          aria-label={translate("Back")}
+          className="mb-7 inline-flex items-center gap-2 rounded-full border border-[var(--line)] px-4 py-2 text-sm text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]"
+        >
+          <span aria-hidden="true">←</span>
+          {translate("Back")}
+        </a>
         {loading ? (
           <div className="py-28 text-center text-sm text-[var(--muted)]">{translate("Loading title…")}</div>
         ) : loadError || !title ? (
