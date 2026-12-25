@@ -381,8 +381,10 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                       aria-controls="title-full-description"
                       onClick={() => setDescriptionExpanded((expanded) => !expanded)}
                     >
-                      <span id="title-description-heading">{translate("About the movie")}</span>
-                      <span className="title-info-summary-hint">{translate("Full description")}</span>
+                      <span className="title-info-toggle-copy">
+                        <span id="title-description-heading">{translate("About the movie")}</span>
+                        <span className="title-info-summary-hint">{translate("Full description")}</span>
+                      </span>
                       <motion.span
                         className="title-info-toggle-icon"
                         aria-hidden="true"
