@@ -1499,11 +1499,13 @@ html[lang] body .title-people-heading {
     ),
     radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 58%),
     var(--title-page-banner-source, none);
+  /* 100vw includes the reserved scrollbar gutter; 100% stops at the layout viewport. */
   background-size:
-    100% var(--title-page-banner-height),
-    100% var(--title-page-banner-height),
-    100% var(--title-page-banner-height);
-  background-position:center top;
+    100vw var(--title-page-banner-height),
+    100vw var(--title-page-banner-height),
+    100vw var(--title-page-banner-height);
+  /* Keep the extra viewport width on the right, including in RTL pages. */
+  background-position:left top;
   background-repeat:no-repeat;
   scrollbar-color:color-mix(in srgb, var(--muted) 54%, var(--page)) transparent;
 }
