@@ -259,7 +259,7 @@ export default function TasteNetwork({ items, catalog }: Props) {
                   {node.item.poster_url ? (
                     <img src={node.item.poster_url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                   ) : (
-                    <div className="grid h-full w-full place-items-center bg-[radial-gradient(circle_at_30%_20%,rgba(120,216,206,.38),transparent_60%),linear-gradient(145deg,var(--surface),var(--page))] text-xl text-[var(--accent)]">✧</div>
+                    <div className="grid h-full w-full place-items-center bg-[var(--section)] text-xl text-[var(--accent)]" style={{ backgroundImage: "radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--accent) 32%, transparent), transparent 60%)" }}>✧</div>
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
