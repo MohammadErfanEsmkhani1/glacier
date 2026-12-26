@@ -1,4 +1,5 @@
 import { memo } from 'react'
+import { motion } from 'framer-motion'
 import { getTitleUrl, type CatalogTitle } from '../lib/catalog'
 import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
 import { getPosterImageSrcSet, getPosterImageUrl } from '../lib/imagekit'
@@ -20,7 +21,12 @@ const CatalogTitleCard = memo(function CatalogTitleCard({
   toggleFavorite,
 }: CatalogTitleCardProps) {
   return (
-    <article className="group min-w-0">
+    <motion.article
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, delay: Math.min(index * 0.035, 0.28) }}
+      className="group min-w-0"
+    >
       <a href={getTitleUrl(item)} className="group block rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]">
         {item.poster_url ? (
           <img
@@ -60,7 +66,7 @@ const CatalogTitleCard = memo(function CatalogTitleCard({
           {translate('Sign in to save')}
         </a>
       )}
-    </article>
+    </motion.article>
   )
 })
 
