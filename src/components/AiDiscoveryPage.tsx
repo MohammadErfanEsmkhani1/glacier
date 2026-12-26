@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useFavorites } from '../lib/favorites'
 import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
-import { getAiRecommendations, searchAiTitles, type AiRecommendation, type AiSearchResult, AI_EMBEDDING_MODEL } from '../lib/aiDiscovery'
+import { useCatalog, type CatalogTitle } from '../lib/catalog'
+import { getAiRecommendations, searchAiTitles, type AiRecommendation } from '../lib/aiDiscovery'
+import CatalogTitleCard from './CatalogTitleCard'
 
 function titleUrl(slug: string, id: string) {
   return localizePath('/title/' + (slug || id), getCurrentLocale())
@@ -11,27 +13,6 @@ function Poster({ url, title }: { url: string | null; title: string }) {
   return url
     ? <img src={url} alt={translate('Poster for') + ' ' + title} loading="lazy" className="aspect-[2/3] w-full rounded-xl border border-[var(--line)] object-cover" />
     : <div className="catalogue-artwork home-artwork artwork-1 flex aspect-[2/3] items-end rounded-xl p-3"><span className="rounded-full border border-white/25 bg-black/20 px-2 py-1 text-[9px] uppercase tracking-[0.16em] text-white">GLACIER</span></div>
-}
-
-function SearchResultCard({ item }: { item: AiSearchResult }) {
-  return (
-    <article className="grid gap-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:grid-cols-[112px_1fr]">
-      <a href={titleUrl(item.slug, item.title_id)} className="block w-28 max-w-full">
-        <Poster url={item.poster_url} title={item.title} />
-      </a>
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
-          <span>{translate(item.kind === 'series' ? 'Series' : 'Movie')}</span>
-          {item.release_year && <span>· {item.release_year}</span>}
-          {item.genre && <span>· {item.genre}</span>}
-        </div>
-        <a href={titleUrl(item.slug, item.title_id)} className="mt-1 inline-block font-serif text-xl text-[var(--text)] transition hover:text-[var(--accent)]">{item.title}</a>
-        {item.document_title && <p className="mt-1 text-sm font-medium text-[var(--accent)]">{item.document_title}</p>}
-        <p className="mt-2 line-clamp-4 text-sm leading-6 text-[var(--muted)]">{item.matched_excerpt || item.content || item.short_description}</p>
-        {item.source_url && <a href={item.source_url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs text-[var(--accent)] underline underline-offset-4">{item.source_attribution || item.source_name}</a>}
-      </div>
-    </article>
-  )
 }
 
 function RecommendationCard({ item }: { item: AiRecommendation }) {
@@ -49,17 +30,59 @@ export default function AiDiscoveryPage() {
   const [searching, setSearching] = useState(false)
   const [results, setResults] = useState<AiSearchResult[]>([])
   const [searchError, setSearchError] = useState('')
-  const [searchNotice, setSearchNotice] = useState('')
-  const [hasSearched, setHasSearched] = useState(false)
+  const [resultsOpen, setResultsOpen] = useState(false)
+  const titles = useCatalog()
   const [recommendations, setRecommendations] = useState<AiRecommendation[]>([])
   const [recommendationError, setRecommendationError] = useState('')
   const [loadingRecommendations, setLoadingRecommendations] = useState(false)
-  const { userId, favoriteIds, recentIds, loading, recentLoading } = useFavorites()
+  const { userId, favoriteIds, recentIds, loading, recentLoading, toggleFavorite } = useFavorites()
 
   const seedIds = useMemo(
     () => [...new Set([...favoriteIds, ...recentIds])].slice(0, 30),
     [favoriteIds, recentIds],
   )
+
+  const searchTitles = useMemo(() => {
+    const titlesById = new Map(titles.map((title) => [title.id, title]))
+    const seen = new Set<string>()
+    return results.flatMap((result) => {
+      if (seen.has(result.title_id)) return []
+      seen.add(result.title_id)
+      const catalogTitle = titlesById.get(result.title_id)
+      if (catalogTitle) return [catalogTitle]
+      // Keep a valid title card for a search match while the shared catalogue
+      // is still loading. AI document details are deliberately not displayed.
+      const fallback: CatalogTitle = {
+        id: result.title_id,
+        slug: result.slug,
+        title: result.title,
+        kind: result.kind,
+        year: result.release_year ?? 0,
+        genre: result.genre ?? '',
+        short_description: result.short_description ?? '',
+        full_description: '',
+        actors: '',
+        director: '',
+        poster_url: result.poster_url,
+        featured: false,
+      }
+      return [fallback]
+    })
+  }, [results, titles])
+
+  useEffect(() => {
+    if (!resultsOpen) return
+    const previousOverflow = document.body.style.overflow
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setResultsOpen(false)
+    }
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [resultsOpen])
 
   useEffect(() => {
     if (loading || recentLoading) return
@@ -89,16 +112,11 @@ export default function AiDiscoveryPage() {
 
     setSearching(true)
     setSearchError('')
-    setSearchNotice('')
-    setHasSearched(true)
+    setResults([])
+    setResultsOpen(true)
     try {
       const response = await searchAiTitles(cleaned)
       setResults(response.results)
-      if (response.mode === 'keyword') {
-        setSearchNotice(translate('The local model could not load, so this search used keyword matching instead.'))
-      } else {
-        setSearchNotice(translate('Search completed with the local multilingual model.') + ' · ' + AI_EMBEDDING_MODEL)
-      }
       if (response.modelError) console.info('AI embedding fallback:', response.modelError)
     } catch (error) {
       setResults([])
@@ -136,18 +154,58 @@ export default function AiDiscoveryPage() {
           </div>
         </form>
 
-        {searchNotice && <p role="status" className="mx-auto mt-4 max-w-4xl text-xs leading-5 text-[var(--muted)]">{searchNotice}</p>}
-        {searchError && <p role="alert" className="mx-auto mt-4 max-w-4xl rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm leading-6 text-[var(--muted)]">{searchError}</p>}
 
-        {hasSearched && !searchError && (
-          <section className="mt-12">
-            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-              <div><h2 className="font-serif text-3xl text-[var(--text)]">{translate('Search matches')}</h2><p className="mt-1 text-xs text-[var(--muted)]">{results.length} {translate('titles found')}</p></div>
-            </div>
-            {results.length > 0
-              ? <div className="grid gap-4 md:grid-cols-2">{results.map((item) => <SearchResultCard key={item.document_id} item={item} />)}</div>
-              : <p className="rounded-2xl border border-dashed border-[var(--line)] p-8 text-center text-sm text-[var(--muted)]">{translate('No approved AI knowledge matched this description yet. The AI Library can be enriched from Admin.')}</p>}
-          </section>
+
+
+        {resultsOpen && (
+          <div
+            className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050b15]/80 p-3 backdrop-blur-md sm:p-6"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setResultsOpen(false)
+            }}
+          >
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="ai-search-results-heading"
+              className="flex max-h-[88vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-[var(--line)] bg-[var(--page)] shadow-2xl"
+            >
+              <header className="flex items-center justify-between gap-4 border-b border-[var(--line)] px-5 py-4 sm:px-7">
+                <div className="min-w-0">
+                  <h2 id="ai-search-results-heading" className="font-serif text-2xl text-[var(--text)] sm:text-3xl">{translate('Search matches')}</h2>
+                  {!searching && !searchError && <p className="mt-1 text-xs text-[var(--muted)]">{searchTitles.length} {translate(searchTitles.length === 1 ? 'title' : 'titles')}</p>}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setResultsOpen(false)}
+                  aria-label={translate('Close')}
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--line)] text-xl text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]"
+                >×</button>
+              </header>
+              <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-7">
+                {searching ? (
+                  <p role="status" className="py-12 text-center text-sm text-[var(--muted)]">{translate('Searching…')}</p>
+                ) : searchError ? (
+                  <p role="alert" className="mx-auto max-w-xl rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm leading-6 text-[var(--muted)]">{searchError}</p>
+                ) : searchTitles.length > 0 ? (
+                  <div className="grid grid-cols-3 gap-4 sm:grid-cols-4 md:gap-6 lg:grid-cols-6">
+                    {searchTitles.map((item, index) => (
+                      <CatalogTitleCard
+                        key={item.id}
+                        item={item}
+                        index={index}
+                        isFavorite={favoriteIds.includes(item.id)}
+                        isSignedIn={Boolean(userId)}
+                        toggleFavorite={toggleFavorite}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="rounded-2xl border border-dashed border-[var(--line)] p-8 text-center text-sm text-[var(--muted)]">{translate('No titles found. Try another search or choose a different category.')}</p>
+                )}
+              </div>
+            </section>
+          </div>
         )}
 
         <section className="mt-20">
