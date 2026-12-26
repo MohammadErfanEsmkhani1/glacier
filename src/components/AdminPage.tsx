@@ -59,7 +59,7 @@ function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleT
         <label className="admin-label">Directors<textarea rows={3} value={value.director} onChange={(e) => onChange('director', e.target.value)} className="admin-field" placeholder="Add directors, one per line." /></label>
       </div>
     )}
-    <label className="flex items-center gap-2 text-sm text-[var(--muted)]"><input type="checkbox" checked={value.featured} onChange={(e) => onChange('featured', e.target.checked)} /> Feature on the home page</label>
+    <label className="inline-flex w-fit max-w-full items-center gap-2 text-sm text-[var(--muted)]"><input type="checkbox" checked={value.featured} onChange={(e) => onChange('featured', e.target.checked)} /> Feature on the home page</label>
   </>
 }
 
