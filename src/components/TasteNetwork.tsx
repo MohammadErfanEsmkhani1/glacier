@@ -25,16 +25,6 @@ type PeerEdge = {
 }
 
 const CORE = { x: 500, y: 310 }
-const CORE_GLOW_POINTS = [
-  { top: '0px', left: '82px' },
-  { top: '24px', left: '140px' },
-  { top: '82px', left: '164px' },
-  { top: '140px', left: '140px' },
-  { top: '164px', left: '82px' },
-  { top: '140px', left: '24px' },
-  { top: '82px', left: '0px' },
-  { top: '24px', left: '24px' },
-]
 
 function parseGenres(value: string) {
   return [...new Set(
@@ -230,16 +220,14 @@ export default function TasteNetwork({ items, catalog }: Props) {
           <div className="absolute left-1/2 top-1/2 z-10 grid h-[112px] w-[112px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-center shadow-[0_0_38px_rgba(0,0,0,.16)]">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -inset-8 z-0 rounded-full"
-            >
-              {CORE_GLOW_POINTS.map((point, index) => (
-                <span
-                  key={index}
-                  className="absolute h-3 w-3 rounded-full bg-[var(--accent)] opacity-80 blur-[6px] animate-pulse motion-reduce:animate-none"
-                  style={{ top: point.top, left: point.left, animationDelay: `${index * 240}ms` }}
-                />
-              ))}
-            </div>
+              className="pointer-events-none absolute -inset-[44px] z-0 rounded-full opacity-80 blur-[2px] animate-pulse motion-reduce:animate-none"
+              style={{
+                backgroundImage: 'radial-gradient(circle, transparent 0 70%, color-mix(in srgb, var(--accent) 22%, transparent) 77%, color-mix(in srgb, var(--accent) 5%, transparent) 100%), repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--accent) 30%, transparent) 0deg 1.5deg, transparent 1.5deg 12deg)',
+                maskImage: 'radial-gradient(circle, transparent 0 74%, #000 77% 100%)',
+                WebkitMaskImage: 'radial-gradient(circle, transparent 0 74%, #000 77% 100%)',
+                animationDuration: '3.2s',
+              }}
+            />
             <div aria-hidden="true" className="absolute -inset-2 rounded-full border border-[var(--line)]" />
             <div aria-hidden="true" className="absolute -inset-5 rounded-full border border-dashed border-[var(--line)]" />
             <div className="relative px-2">
