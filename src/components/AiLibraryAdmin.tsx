@@ -183,7 +183,7 @@ function CatalogueTitlePicker({ titles, selectedTitleId, label, resultsId, onSel
       )}
       {selectedTitle && <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
         <span>Selected title: <span className="font-medium text-[var(--text)]">{selectedTitle.title} ({selectedTitle.release_year ?? '—'})</span></span>
-        <button type="button" onClick={() => selectTitle('')} className="font-medium text-[var(--accent)] underline underline-offset-2">Clear selection</button>
+        <button type="button" onClick={() => selectTitle('')} className="ai-library-clear-selection font-medium text-[var(--accent)] underline underline-offset-2">Clear selection</button>
       </div>}
     </div>
   )
@@ -196,6 +196,8 @@ export default function AiLibraryAdmin() {
   const [draft, setDraft] = useState<Draft>(emptyDraft)
   const [sourceHits, setSourceHits] = useState<KnowledgeSourceHit[]>([])
   const sourceSearchRequest = useRef(0)
+  const draftCardRef = useRef<HTMLDivElement>(null)
+  const [focusDraftCard, setFocusDraftCard] = useState(false)
   const [sourceWarnings, setSourceWarnings] = useState<string[]>([])
   const [loadingTitles, setLoadingTitles] = useState(true)
   const [loadingDocuments, setLoadingDocuments] = useState(false)
@@ -208,6 +210,18 @@ export default function AiLibraryAdmin() {
   const [error, setError] = useState('')
 
   const selectedTitle = useMemo(() => titles.find((title) => title.id === selectedTitleId), [titles, selectedTitleId])
+
+  useEffect(() => {
+    if (!focusDraftCard) return
+    const draftCard = draftCardRef.current
+    if (draftCard) {
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      draftCard.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' })
+      draftCard.focus({ preventScroll: true })
+    }
+    setFocusDraftCard(false)
+  }, [focusDraftCard])
+
   useEffect(() => {
     const client = supabase
     if (!client) {
@@ -335,8 +349,8 @@ export default function AiLibraryAdmin() {
     setNotice('Importing and checking the source…')
     try {
       const imported = await importKnowledgeSource(hit)
-      setDraft((current) => ({
-        ...current,
+      setDraft({
+        ...emptyDraft,
         document_type: hit.provider === 'wikidata' ? 'other' : hit.provider === 'tvmaze' || (hit.provider === 'persian-cinema-json' && hit.recordType === 'movie') ? 'plot' : hit.provider === 'persian-cinema-json' && hit.recordType === 'actor' ? 'cast' : 'overview',
         document_title: hit.title,
         content: imported.content,
@@ -346,8 +360,13 @@ export default function AiLibraryAdmin() {
         source_license: imported.source_license,
         source_attribution: imported.source_attribution,
         source_external_id: imported.source_external_id,
-      }))
+      })
+      sourceSearchRequest.current += 1
+      setSearchingSources(false)
+      setSourceHits([])
+      setSourceWarnings([])
       setNotice('Source content loaded as a draft. Review it before publishing.')
+      setFocusDraftCard(true)
     } catch (sourceError) {
       setError(sourceError instanceof Error ? sourceError.message : 'The source could not be imported.')
       setNotice('')
@@ -579,10 +598,10 @@ export default function AiLibraryAdmin() {
     }
   }
 
-  if (loadingTitles) return <section className="admin-panel mt-7"><p className="text-sm text-[var(--muted)]">Loading catalogue titles…</p></section>
+  if (loadingTitles) return <section className="ai-library-admin admin-panel mt-7"><p className="text-sm text-[var(--muted)]">Loading catalogue titles…</p></section>
 
   return (
-    <section className="mt-7 space-y-6">
+    <section className="ai-library-admin mt-7 space-y-6">
       <h2 className="font-serif text-2xl text-[var(--text)]">AI Library</h2>
 
       {(error || notice) && <div className="space-y-3">
@@ -634,7 +653,7 @@ export default function AiLibraryAdmin() {
               {sourceWarnings.length > 0 && <p role="status" className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">Some sources could not be searched: {sourceWarnings.join(' · ')}</p>}
               {selectedTitle && sourceHits.length > 0 && <div className="mt-5 space-y-2">
                 <h5 className="text-sm font-semibold text-[var(--text)]">Public source matches</h5>
-                {sourceHits.map((hit) => <div key={hit.provider + ':' + hit.id} className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-3 sm:flex-row sm:items-center">
+                {sourceHits.map((hit) => <div key={hit.provider + ':' + hit.id} className="ai-source-match-card flex flex-col justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-3 sm:flex-row sm:items-center">
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-[var(--text)]">{hit.title} <span className="text-[10px] uppercase text-[var(--accent)]">{hit.provider}</span></p>
                     {hit.description && <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{hit.description}</p>}
@@ -677,7 +696,7 @@ export default function AiLibraryAdmin() {
                   ? <p className="text-sm text-[var(--muted)]">Loading saved documents…</p>
                   : documents.length === 0
                     ? <p className="rounded-xl border border-dashed border-[var(--line)] p-5 text-sm text-[var(--muted)]">No AI documents for this title yet.</p>
-                    : documents.map((document) => <article key={document.id} className="rounded-xl border border-[var(--line)] p-4">
+                    : documents.map((document) => <article key={document.id} className="ai-knowledge-card rounded-xl border border-[var(--line)] p-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="font-medium text-[var(--text)]">{document.document_title || document.document_type}</p>
@@ -693,7 +712,7 @@ export default function AiLibraryAdmin() {
                     </article>)}
               </div>
 
-              <div className="admin-panel h-fit space-y-4">
+              <div ref={draftCardRef} id="ai-library-draft-card" tabIndex={-1} className="ai-library-draft-card admin-panel h-fit space-y-4">
                 <div><h4 className="font-serif text-xl text-[var(--text)]">{draft.id ? 'Edit knowledge' : 'Add knowledge'}</h4><p className="mt-1 text-xs leading-5 text-[var(--muted)]">Each saved document receives a browser-generated embedding. Use the same model for all indexed material.</p></div>
                 <label className="admin-label">Document type
                   <select value={draft.document_type} onChange={(event) => updateDraft('document_type', event.target.value as AiDocumentType)} className="admin-field">
