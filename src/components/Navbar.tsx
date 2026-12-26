@@ -3,6 +3,7 @@ import { motion } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { useSiteBranding } from '../lib/siteStorage'
 import LanguageSwitch from './LanguageSwitch'
+import HeaderActionsSidebar from './HeaderActionsSidebar'
 import { getCurrentLocale, getRoutePath, localizePath, translate } from '../lib/i18n'
 import { getLocalizedBrandName } from '../lib/siteStorage'
 
@@ -220,6 +221,13 @@ export default function Navbar({ mode, onToggleMode }: NavbarProps) {
           <span className={mode === 'light' ? 'theme-track is-on' : 'theme-track'} aria-hidden="true"><span /></span>
         </button>
       </div>
+      <HeaderActionsSidebar
+        mode={mode}
+        onToggleMode={onToggleMode}
+        accountHref={localizePath(signedIn ? '/account' : '/register')}
+        accountLabel={signedIn ? 'Your Account' : 'Sign in / Create account ↗'}
+        accountAriaLabel={translate(signedIn ? 'Your account' : 'Sign in or create an account')}
+      />
     </header>
   )
 }
