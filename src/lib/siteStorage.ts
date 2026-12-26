@@ -4,7 +4,7 @@ import { getCurrentLocale, translate } from './i18n'
 
 export type Palette = 'glacier' | 'aurora' | 'ember'
 export type BrandIcon = 'diamond' | 'snowflake' | 'sparkle' | 'star'
-export type SiteBranding = { name: string; icon: BrandIcon; tagline: string }
+export type SiteBranding = { name: string; nameFa: string; icon: BrandIcon; tagline: string }
 export type SiteCopy = {
   title: string
   description: string
@@ -81,6 +81,7 @@ export function applyLanguageFontSettings(settings: LanguageFontSettings) {
 
 export const defaultBranding: SiteBranding = {
   name: 'Glacier',
+  nameFa: '',
   icon: 'diamond',
   tagline: 'Movies · Series · Discovery',
 }
@@ -247,6 +248,7 @@ function normalizeBranding(value: Partial<SiteBranding> | null | undefined): Sit
   const icon = value?.icon
   return {
     name: typeof value?.name === 'string' && value.name.trim() ? value.name.trim() : defaultBranding.name,
+    nameFa: typeof value?.nameFa === 'string' ? value.nameFa.trim() : '',
     icon: icon === 'snowflake' || icon === 'sparkle' || icon === 'star' ? icon : 'diamond',
     tagline: typeof value?.tagline === 'string' ? value.tagline : defaultBranding.tagline,
   }
@@ -255,6 +257,7 @@ export function getSiteBranding(): SiteBranding {
   try {
     return normalizeBranding({
       name: localStorage.getItem('glacier-site-name') ?? defaultBranding.name,
+      nameFa: localStorage.getItem('glacier-site-name-fa') ?? '',
       icon: (localStorage.getItem('glacier-brand-icon') ?? defaultBranding.icon) as BrandIcon,
       tagline: localStorage.getItem('glacier-brand-tagline') ?? defaultBranding.tagline,
     })
@@ -265,6 +268,7 @@ export function getSiteBranding(): SiteBranding {
 export function applySiteBranding(value: SiteBranding) {
   const next = normalizeBranding(value)
   localStorage.setItem('glacier-site-name', next.name)
+  localStorage.setItem('glacier-site-name-fa', next.nameFa)
   localStorage.setItem('glacier-brand-icon', next.icon)
   localStorage.setItem('glacier-brand-tagline', next.tagline)
   brandingPromise = Promise.resolve(next)
@@ -276,11 +280,12 @@ async function loadSiteBranding(): Promise<SiteBranding> {
     const fallback = getSiteBranding()
     if (!isSupabaseConfigured || !supabase) return fallback
     try {
-      const { data, error } = await supabase.from('site_settings').select('site_name,brand_icon,brand_tagline').eq('id', true).maybeSingle()
+      const { data, error } = await supabase.from('site_settings').select('site_name,site_name_fa,brand_icon,brand_tagline').eq('id', true).maybeSingle()
       if (error || !data) return fallback
-      const next = normalizeBranding({ name: data.site_name, icon: data.brand_icon as BrandIcon, tagline: data.brand_tagline })
+      const next = normalizeBranding({ name: data.site_name, nameFa: data.site_name_fa, icon: data.brand_icon as BrandIcon, tagline: data.brand_tagline })
       try {
         localStorage.setItem('glacier-site-name', next.name)
+        localStorage.setItem('glacier-site-name-fa', next.nameFa)
         localStorage.setItem('glacier-brand-icon', next.icon)
         localStorage.setItem('glacier-brand-tagline', next.tagline)
       } catch {
@@ -310,6 +315,7 @@ export function useSiteBranding() {
   return branding
 }
 export function getBrandIconGlyph(icon: BrandIcon) { return brandIconGlyphs[icon] ?? brandIconGlyphs.diamond }
+export function getLocalizedBrandName(value: SiteBranding) { return getCurrentLocale() === 'fa' && value.nameFa.trim() ? value.nameFa.trim() : value.name }
 export function replaceBrandName(value: string, siteName: string) {
   return value.replace(/\bGlacier\b/g, siteName)
 }
@@ -390,7 +396,8 @@ export function useSectionCopy(key: string) {
       window.removeEventListener('storage', refresh)
     }
   }, [key])
-  const replace = (value?: string) => value === undefined ? undefined : replaceBrandName(translate(value), branding.name)
+  const localizedBrandName = getLocalizedBrandName(branding)
+  const replace = (value?: string) => value === undefined ? undefined : replaceBrandName(translate(value), localizedBrandName)
   return {
     ...copy,
     title: replace(copy.title) ?? copy.title,
