@@ -288,6 +288,18 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
   // portrait crops, so it is only appropriate for the fallback poster.
   const bannerImage = title?.banner_url || getPosterImageUrl(title?.poster_url, 1600)
 
+  // Mirror the banner source onto the document canvas so the artwork can also
+  // show through a transparent scrollbar gutter outside the layout viewport.
+  useEffect(() => {
+    const root = document.documentElement
+    if (!bannerImage) {
+      root.style.removeProperty('--title-page-banner-source')
+      return
+    }
+    root.style.setProperty('--title-page-banner-source', `url(${JSON.stringify(bannerImage)})`)
+    return () => root.style.removeProperty('--title-page-banner-source')
+  }, [bannerImage])
+
   const renderDownloadGroup = (
     version: DownloadVersion,
     heading: string,
