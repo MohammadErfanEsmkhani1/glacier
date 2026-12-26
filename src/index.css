@@ -1788,6 +1788,25 @@ html[lang] body .title-people-heading {
   stroke: var(--muted);
   stroke-width: 1.3;
 }
+
+/* Keep the viewport scrollbar from looking like an empty right gutter on title pages.
+   A thin, theme-matched track also returns the width reserved by classic scrollbars. */
+:root:has(.title-page-main) {
+  scrollbar-width:thin;
+  scrollbar-color:color-mix(in srgb,var(--muted) 54%,var(--page)) var(--page);
+}
+:root:has(.title-page-main)::-webkit-scrollbar {
+  width:7px;
+}
+:root:has(.title-page-main)::-webkit-scrollbar-track {
+  background:var(--page);
+}
+:root:has(.title-page-main)::-webkit-scrollbar-thumb {
+  border:2px solid var(--page);
+  border-radius:999px;
+  background:color-mix(in srgb,var(--muted) 54%,var(--page));
+}
+
 .title-page-main .title-person-card > span {
   display: block;
   width: 100%;
