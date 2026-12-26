@@ -131,18 +131,9 @@ export default function TasteNetwork({ items, catalog }: Props) {
           <p className="mt-2 max-w-xl text-xs leading-6 text-[var(--muted)] sm:text-sm">{translate('A connected map shaped by the titles you save and explore.')}</p>
         </div>
         <div className="flex items-center gap-3 rounded-full border border-[var(--line)] bg-[var(--page)] px-4 py-2 text-[10px] text-[var(--text)]">
-          <span aria-hidden="true" className="grid h-[18px] w-[18px] shrink-0 place-items-center text-[var(--accent)]">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.25"
-              strokeLinecap="round"
-              className="h-full w-full animate-[spin_12s_linear_infinite] motion-reduce:animate-none"
-            >
-              <circle cx="12" cy="12" r="9" />
-              <path d="M3 12h18M12 3c-2.7 2.5-4 5.5-4 9s1.3 6.5 4 9m0-18c2.7 2.5 4 5.5 4 9s-1.3 6.5-4 9M4.5 8.5h15m-15 7h15" />
-            </svg>
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--accent)] opacity-50 motion-reduce:animate-none" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--accent)]" />
           </span>
           <span className="font-mono text-sm font-semibold tabular-nums">{String(items.length).padStart(2, '0')}</span>
           <span className="uppercase tracking-[.14em]">{translate('titles connected')}</span>
@@ -230,8 +221,17 @@ export default function TasteNetwork({ items, catalog }: Props) {
             <div aria-hidden="true" className="absolute -inset-2 rounded-full border border-[var(--line)]" />
             <div aria-hidden="true" className="absolute -inset-5 rounded-full border border-dashed border-[var(--line)]" />
             <div className="relative px-2">
-              <svg aria-hidden="true" viewBox="0 0 32 32" className="mx-auto mb-1 h-6 w-6 text-[var(--accent)]" fill="none" stroke="currentColor" strokeWidth="1.25">
-                <path d="M8 3c16 5 0 21 16 26M24 3C8 8 24 24 8 29M10 7h12M9 13h14M9 19h14M10 25h12" strokeLinecap="round" />
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                className="mx-auto mb-1 h-6 w-6 animate-[spin_12s_linear_infinite] text-[var(--accent)] motion-reduce:animate-none"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.25"
+                strokeLinecap="round"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M3 12h18M12 3c-2.7 2.5-4 5.5-4 9s1.3 6.5 4 9m0-18c2.7 2.5 4 5.5 4 9s-1.3 6.5-4 9M4.5 8.5h15m-15 7h15" />
               </svg>
               <p className="text-[9px] font-bold uppercase tracking-[.16em] text-[var(--text)]">{translate('YOUR TASTE')}</p>
               <p className="mt-1 text-[8px] leading-3 text-[var(--muted)]">{translate('Profile core')}</p>
