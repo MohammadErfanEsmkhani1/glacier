@@ -1501,9 +1501,9 @@ html[lang] body .title-people-heading {
     var(--title-page-banner-source, none);
   /* 100vw includes the reserved scrollbar gutter; 100% stops at the layout viewport. */
   background-size:
-    100vw var(--title-page-banner-height),
-    100vw var(--title-page-banner-height),
-    100vw var(--title-page-banner-height);
+    calc(100vw + clamp(16px, 5vw, 24px)) var(--title-page-banner-height),
+    calc(100vw + clamp(16px, 5vw, 24px)) var(--title-page-banner-height),
+    calc(100vw + clamp(16px, 5vw, 24px)) var(--title-page-banner-height);
   /* Keep the extra viewport width on the right, including in RTL pages. */
   background-position:left top;
   background-repeat:no-repeat;
@@ -1524,7 +1524,7 @@ html[lang] body .title-people-heading {
   top: 0;
   left: 0;
   right: auto;
-  width: 100vw;
+  width: calc(100vw + clamp(16px, 5vw, 24px));
   z-index: 0;
   /* Reach just below the poster on desktop and tablet. */
   height: clamp(34rem, 44vw, 38rem);
