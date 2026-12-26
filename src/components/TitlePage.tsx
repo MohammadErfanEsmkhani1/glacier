@@ -355,7 +355,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
           href={returnTo}
           onClick={handleTitlePageBack}
           aria-label={translate("Back")}
-          className="mb-7 inline-flex items-center gap-2 rounded-full border border-[var(--line)] px-4 py-2 text-sm text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]"
+          className="back-navigation-button mb-7 inline-flex items-center gap-2 rounded-full border border-[var(--line)] px-4 py-2 text-sm text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]"
         >
           <span aria-hidden="true">←</span>
           {translate("Back")}
@@ -363,7 +363,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         {loading ? (
           <div className="py-28 text-center text-sm text-[var(--muted)]">{translate("Loading title…")}</div>
         ) : loadError || !title ? (
-          <div className="mx-auto max-w-xl py-24 text-center"><h1 className="font-serif text-4xl text-[var(--text)]">{translate("Title unavailable")}</h1><p className="mt-4 text-sm leading-7 text-[var(--muted)]">{loadError}</p><a href={returnTo} onClick={handleTitlePageBack} className="mt-7 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">{translate("Back")}</a></div>
+          <div className="mx-auto max-w-xl py-24 text-center"><h1 className="font-serif text-4xl text-[var(--text)]">{translate("Title unavailable")}</h1><p className="mt-4 text-sm leading-7 text-[var(--muted)]">{loadError}</p><a href={returnTo} onClick={handleTitlePageBack} className="back-navigation-button mt-7 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">{translate("Back")}</a></div>
         ) : (
           <>
             <motion.article initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55 }} className="title-page-layout mt-10 grid items-start gap-10 md:grid-cols-[minmax(184px,0.55fr)_1.45fr] md:gap-16">
