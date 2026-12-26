@@ -13,9 +13,9 @@ import { applyPalette, applySiteBranding, defaultBranding, defaultCopy, defaultS
 type AdminTab = 'catalogue' | 'downloads' | 'subtitles' | 'people' | 'content' | 'seo' | 'ai-library' | 'appearance'
 
 const adminTabGroups: { label: string; items: [AdminTab, string][] }[] = [
-  { label: 'Library', items: [['catalogue', 'Catalogue'], ['people', 'Cast'], ['downloads', 'Download links'], ['subtitles', 'Subtitles']] },
+  { label: 'Content', items: [['catalogue', 'Catalogue'], ['people', 'Cast'], ['downloads', 'Download links'], ['subtitles', 'Subtitles']] },
   { label: 'Website', items: [['content', 'Section content'], ['seo', 'Page SEO'], ['appearance', 'Appearance']] },
-  { label: 'Intelligence', items: [['ai-library', 'AI Library']] },
+  { label: 'A.I.', items: [['ai-library', 'AI Library']] },
 ]
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
 type DownloadVersion = 'subbed' | 'dubbed'
