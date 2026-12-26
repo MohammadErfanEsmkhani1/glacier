@@ -11,6 +11,12 @@ import { fetchWikipediaTitleDetails, searchWikipediaTitleCatalog, type Wikipedia
 import { applyPalette, applySiteBranding, defaultBranding, defaultCopy, defaultSeo, getPalette, type BrandIcon, type LanguageCode, type LanguageFontFormat, type LanguageFontRecord, type LanguageFontSettings, type PageSeo, type Palette, type SiteBranding, type SiteCopy } from '../lib/siteStorage'
 
 type AdminTab = 'catalogue' | 'downloads' | 'subtitles' | 'people' | 'content' | 'seo' | 'ai-library' | 'appearance'
+
+const adminTabGroups: { label: string; items: [AdminTab, string][] }[] = [
+  { label: 'Library', items: [['catalogue', 'Catalogue'], ['people', 'Cast'], ['downloads', 'Download links'], ['subtitles', 'Subtitles']] },
+  { label: 'Website', items: [['content', 'Section content'], ['seo', 'Page SEO'], ['appearance', 'Appearance']] },
+  { label: 'Intelligence', items: [['ai-library', 'AI Library']] },
+]
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
 type DownloadVersion = 'subbed' | 'dubbed'
 const downloadVersions: DownloadVersion[] = ['subbed', 'dubbed']
@@ -117,6 +123,7 @@ function AdminTabIcon({ tab }: { tab: AdminTab }) {
 
 export default function AdminPage() {
   const [tab, setTab] = useState<AdminTab>('catalogue')
+  const [mobileAdminMenuOpen, setMobileAdminMenuOpen] = useState(false)
   const [titles, setTitles] = useState<CatalogTitle[]>([])
   const [titleTranslationsReady, setTitleTranslationsReady] = useState(false)
   const [titleTranslationsError, setTitleTranslationsError] = useState('')
@@ -167,6 +174,20 @@ export default function AdminPage() {
   const [fontUploading, setFontUploading] = useState<LanguageCode | null>(null)
   const [seo, setSeo] = useState<Record<string, PageSeo>>(defaultSeo)
   const isPersianAdmin = getCurrentLocale() === 'fa'
+
+  useEffect(() => {
+    if (!mobileAdminMenuOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileAdminMenuOpen(false)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [mobileAdminMenuOpen])
   const activeCopy: Record<string, SiteCopy> = isPersianAdmin
     ? Object.fromEntries([...new Set([...Object.keys(defaultCopy), ...Object.keys(copy), ...Object.keys(persianCopy)])].map((key) => {
         const value = persianCopy[key] ?? { title: '', description: '' }
@@ -1146,26 +1167,99 @@ export default function AdminPage() {
       type="button"
       role="tab"
       aria-selected={tab === key}
-      onClick={() => { setTab(key); setNotice('') }}
-      className={tab === key ? 'admin-tab is-active inline-flex items-center gap-2' : 'admin-tab inline-flex items-center gap-2'}
+      aria-current={tab === key ? 'page' : undefined}
+      onClick={() => { setTab(key); setNotice(''); setMobileAdminMenuOpen(false) }}
+      className={tab === key ? 'admin-nav-item is-active' : 'admin-nav-item'}
     >
-      <AdminTabIcon tab={key} />
+      <span className="admin-nav-item-icon"><AdminTabIcon tab={key} /></span>
       <span>{label}</span>
+      {tab === key && <span className="admin-nav-item-indicator" aria-hidden="true" />}
     </button>
   )
 
+  const renderAdminTabGroups = () => adminTabGroups.map((group) => (
+    <div key={group.label} className="admin-nav-group">
+      <p className="admin-nav-group-label">{group.label}</p>
+      <div className="admin-nav-group-items">
+        {group.items.map(([key, label]) => <span key={key}>{tabButton(key, label)}</span>)}
+      </div>
+    </div>
+  ))
+
+  const currentTabLabel = adminTabGroups.flatMap((group) => group.items).find(([key]) => key === tab)?.[1] ?? 'Catalogue'
+
   return (
-    <main data-preloader-pending={initialDataReady ? undefined : 'true'} className="min-h-screen px-5 pb-24 pt-36 sm:px-8">
-      <div className="mx-auto max-w-6xl">
-        <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">Glacier control room</p>
-        <div className="mt-3 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div><h1 className="font-serif text-5xl text-[var(--text)]">Admin panel</h1><p className="mt-3 text-sm text-[var(--muted)]">Manage your shared Glacier catalogue and website content.</p></div>
-          <span className="w-fit rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-medium text-[var(--text)]">Supabase connected</span>
-        </div>
-        <div className="mt-8 flex flex-wrap gap-2" role="tablist" aria-label="Admin sections">
-          {tabButton('catalogue', 'Catalogue')}{tabButton('downloads', 'Download links')}{tabButton('subtitles', 'Subtitles')}{tabButton('people', 'Cast')}{tabButton('content', 'Section content')}{tabButton('seo', 'Page SEO')}{tabButton('ai-library', 'AI Library')}{tabButton('appearance', 'Appearance')}
-        </div>
-        {notice && <p role="status" className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{notice}</p>}
+    <main data-preloader-pending={initialDataReady ? undefined : 'true'} className="admin-control-room min-h-screen px-5 pb-24 pt-36 sm:px-8">
+      <div className="admin-control-layout mx-auto">
+        <aside className="admin-sidebar" aria-label="Admin navigation">
+          <div className="admin-sidebar-card">
+            <div className="admin-sidebar-brand">
+              <span className="admin-sidebar-brand-mark" aria-hidden="true">◇</span>
+              <div>
+                <p className="admin-sidebar-brand-eyebrow">GLACIER</p>
+                <p className="admin-sidebar-brand-title">Control Center</p>
+              </div>
+            </div>
+            <nav className="admin-sidebar-navigation" role="tablist" aria-label="Admin sections">
+              {renderAdminTabGroups()}
+            </nav>
+            <div className="admin-sidebar-footer">
+              <span className="admin-sidebar-status-dot" />
+              <span>Workspace settings</span>
+            </div>
+          </div>
+        </aside>
+
+        <div className="admin-control-workspace">
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">Glacier control room</p>
+          <div className="mt-3 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div><h1 className="font-serif text-5xl text-[var(--text)]">Admin panel</h1><p className="mt-3 text-sm text-[var(--muted)]">Manage your shared Glacier catalogue and website content.</p></div>
+            <span className="w-fit rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-medium text-[var(--text)]">Supabase connected</span>
+          </div>
+
+          <button
+            type="button"
+            className="admin-mobile-section-trigger"
+            aria-haspopup="dialog"
+            aria-expanded={mobileAdminMenuOpen}
+            onClick={() => setMobileAdminMenuOpen(true)}
+          >
+            <span className="admin-mobile-trigger-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+            </span>
+            <span className="admin-mobile-trigger-copy">
+              <span>ADMIN SECTIONS</span>
+              <strong>{currentTabLabel}</strong>
+            </span>
+            <svg className="admin-mobile-trigger-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
+
+          {mobileAdminMenuOpen && (
+            <div className="admin-mobile-menu-layer">
+              <button type="button" className="admin-mobile-menu-backdrop" aria-label="Close admin menu" onClick={() => setMobileAdminMenuOpen(false)} />
+              <aside className="admin-mobile-menu-panel" role="dialog" aria-modal="true" aria-label="Admin sections" dir={isPersianAdmin ? 'rtl' : 'ltr'}>
+                <div className="admin-mobile-menu-heading">
+                  <div>
+                    <p className="admin-sidebar-brand-eyebrow">GLACIER CONTROL CENTER</p>
+                    <h2>Admin sections</h2>
+                  </div>
+                  <button type="button" className="admin-mobile-menu-close" aria-label="Close admin menu" onClick={() => setMobileAdminMenuOpen(false)}>
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg>
+                  </button>
+                </div>
+                <nav className="admin-mobile-menu-navigation" role="tablist" aria-label="Admin sections">
+                  {renderAdminTabGroups()}
+                </nav>
+              </aside>
+            </div>
+          )}
+
+          {notice && <p role="status" className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{notice}</p>}
+          <div id="admin-section-content" role="tabpanel" aria-label={currentTabLabel} className="admin-section-content">
         {tab === 'catalogue' && <>
           <section className="mt-7 space-y-6">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -1539,6 +1633,8 @@ export default function AdminPage() {
             <h2 className="font-serif text-2xl text-[var(--text)]">Website colour palette</h2><p className="mt-2 text-sm text-[var(--muted)]">Choose one of three palettes. The header switch separately controls light and dark appearance.</p><div className="mt-6 grid gap-4 md:grid-cols-3">{([{id:'glacier',name:'Glacier',base:'#0b1626',surface:'#142b3b',accent:'#a28dff',description:'Midnight navy and violet'},{id:'aurora',name:'Aurora',base:'#101d2a',surface:'#1b3b43',accent:'#78d8ce',description:'Deep teal and icy mint'},{id:'ember',name:'Ember',base:'#211923',surface:'#3b2936',accent:'#f1bf79',description:'Plum and warm gold'}] as const).map((item) => <button key={item.id} type="button" onClick={() => void selectPalette(item.id)} aria-pressed={palette === item.id} className={palette === item.id ? 'palette-card is-selected' : 'palette-card'}><div className="flex gap-2"><span className="palette-swatch h-9 flex-1 rounded-lg" style={{background:item.base}}/><span className="palette-swatch h-9 flex-1 rounded-lg" style={{background:item.surface}}/><span className="palette-swatch h-9 w-9 rounded-lg" style={{background:item.accent}}/></div><p className="mt-4 font-semibold text-[var(--text)]">{item.name}</p><p className="mt-1 text-xs text-[var(--muted)]">{item.description}</p>{palette === item.id && <p className="mt-3 text-xs font-semibold text-[var(--accent)]">Currently selected</p>}</button>)}</div>
           </section>
         </section>}
+          </div>
+        </div>
       </div>
       <AdminFeedbackLayer busy={isSaving} dialog={adminDialog} onConfirm={confirmPendingDelete} onClose={closeAdminDialog} />
     </main>
