@@ -293,7 +293,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
   // The rest of the title page keeps its normal layout width.
   useEffect(() => {
     const banner = titlePageBannerRef.current
-    if (!banner || loading || !title) return
+    if (!banner || loading || !title?.id) return
 
     const updateBannerWidth = () => {
       const scrollbarSpace = Math.max(0, window.innerWidth - document.documentElement.clientWidth)
