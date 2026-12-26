@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
+import { getCurrentLocale, getRoutePath, localizePath, translate } from '../lib/i18n'
+import AdminSectionNavigation, { isAdminTab, type AdminTab } from './AdminSectionNavigation'
 import LanguageSwitch from './LanguageSwitch'
 
 type Props = {
@@ -20,7 +21,25 @@ export default function HeaderActionsSidebar({
   includeAiDiscovery = false,
 }: Props) {
   const [open, setOpen] = useState(false)
+  const [activeAdminTab, setActiveAdminTab] = useState<AdminTab>('catalogue')
   const locale = getCurrentLocale()
+  const isAdminRoute = getRoutePath() === '/admin'
+
+  useEffect(() => {
+    if (!isAdminRoute) return
+
+    const syncActiveTab = (event: Event) => {
+      const nextTab = (event as CustomEvent<{ tab?: unknown }>).detail?.tab
+      if (isAdminTab(nextTab)) setActiveAdminTab(nextTab)
+    }
+    window.addEventListener('glacier:admin-tab-changed', syncActiveTab)
+    return () => window.removeEventListener('glacier:admin-tab-changed', syncActiveTab)
+  }, [isAdminRoute])
+
+  const selectAdminTab = (nextTab: AdminTab) => {
+    window.dispatchEvent(new CustomEvent('glacier:admin-tab-select', { detail: { tab: nextTab } }))
+    setOpen(false)
+  }
 
   useEffect(() => {
     if (!open) return
@@ -109,6 +128,18 @@ export default function HeaderActionsSidebar({
                 </a>
               )}
             </nav>
+
+            {isAdminRoute && (
+              <section className="header-sidebar-admin-sections" aria-label="Admin sections">
+                <div className="header-sidebar-divider" />
+                <p className="header-sidebar-admin-label">Admin sections</p>
+                <AdminSectionNavigation
+                  activeTab={activeAdminTab}
+                  onSelect={selectAdminTab}
+                  className="header-sidebar-admin-navigation"
+                />
+              </section>
+            )}
 
             <div className="header-sidebar-divider" />
 
