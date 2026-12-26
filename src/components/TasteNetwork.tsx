@@ -218,13 +218,34 @@ export default function TasteNetwork({ items, catalog }: Props) {
           </svg>
 
           <div className="absolute left-1/2 top-1/2 z-10 grid h-[112px] w-[112px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-center shadow-[0_0_38px_rgba(0,0,0,.16)]">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-8 z-0 rounded-full"
+            >
+              {[
+                'left-1/2 -top-[31px] -translate-x-1/2',
+                '-right-[31px] top-1/2 -translate-y-1/2',
+                'bottom-[calc(100%+19px)] right-[7px]',
+                'bottom-[calc(100%+19px)] left-[7px]',
+                'bottom-[-31px] left-1/2 -translate-x-1/2',
+                '-left-[31px] top-1/2 -translate-y-1/2',
+                'top-[7px] -right-[19px]',
+                'top-[7px] -left-[19px]',
+              ].map((position, index) => (
+                <span
+                  key={index}
+                  className={`absolute h-3 w-3 rounded-full bg-[var(--accent)] opacity-80 blur-[6px] animate-pulse motion-reduce:animate-none ${position}`}
+                  style={{ animationDelay: `${index * 240}ms` }}
+                />
+              ))}
+            </div>
             <div aria-hidden="true" className="absolute -inset-2 rounded-full border border-[var(--line)]" />
             <div aria-hidden="true" className="absolute -inset-5 rounded-full border border-dashed border-[var(--line)]" />
             <div className="relative px-2">
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
-                className="mx-auto mb-1 h-6 w-6 animate-[spin_12s_linear_infinite] text-[var(--accent)] motion-reduce:animate-none"
+                className="mx-auto mb-1 h-6 w-6 text-[var(--accent)]"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.25"
