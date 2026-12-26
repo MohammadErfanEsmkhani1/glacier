@@ -1482,16 +1482,45 @@ html[lang] body .title-people-heading {
 
 
 /* Title-page layout: keep the poster/details grid stable in both writing directions. */
+
+/* Extend the title artwork into the browser's reserved scrollbar gutter.
+   The page banner remains in normal layout; this canvas layer only paints behind it. */
+:root:has(.title-page-main)::before {
+  --title-page-banner-height: clamp(34rem, 44vw, 38rem);
+  content:"";
+  position:absolute;
+  z-index:-1;
+  top:-1.5rem;
+  left:-1.5rem;
+  width:calc(100vw + 3rem);
+  height:calc(var(--title-page-banner-height) + 3rem);
+  background-image:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 58%),
+    var(--title-page-banner-source, none);
+  background-size:100% 100%, cover;
+  background-position:center, center 26%;
+  background-repeat:no-repeat;
+  filter:blur(8px) saturate(.96);
+  transform:scale(1.04);
+  -webkit-mask-image:linear-gradient(to bottom, #000 0%, #000 38%, transparent 88%);
+  mask-image:linear-gradient(to bottom, #000 0%, #000 38%, transparent 88%);
+  pointer-events:none;
+}
+:root:has(.title-page-main) {
+  scrollbar-color:color-mix(in srgb, var(--muted) 54%, var(--page)) transparent;
+}
+:root:has(.title-page-main)::-webkit-scrollbar-track {
+  background:transparent;
+}
+
 .title-page-main {
-  /* The document already clips horizontal overflow; let the banner reach the viewport edges. */
+  overflow-x: clip;
+  /* Keep the banner's fade landing on the exact page surface colour. */
   background-color: var(--page);
 }
 .title-page-main .title-page-banner {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: auto;
-  width: 100vw;
+  inset: 0 0 auto;
   z-index: 0;
   /* Reach just below the poster on desktop and tablet. */
   height: clamp(34rem, 44vw, 38rem);
@@ -1929,6 +1958,9 @@ html[lang] body .title-people-heading {
 }
 
 @media (max-width: 767px) {
+  :root:has(.title-page-main)::before {
+    --title-page-banner-height:43rem;
+  }
   .title-page-main .title-page-banner {
     /* Extend behind the poster and the Glacier catalogue eyebrow. */
     height: 43rem;
