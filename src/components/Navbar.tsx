@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useSiteBranding } from '../lib/siteStorage'
 import LanguageSwitch from './LanguageSwitch'
 import { getCurrentLocale, getRoutePath, localizePath, translate } from '../lib/i18n'
+import { getLocalizedBrandName } from '../lib/siteStorage'
 
 function HomeIcon() {
   return (
@@ -165,7 +166,7 @@ export default function Navbar({ mode, onToggleMode }: NavbarProps) {
           className="glacier-homebar-nav inline-flex items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/[0.075] px-2.5 py-1.5 shadow-[0_12px_44px_rgba(0,0,0,.4),inset_0_1px_0_rgba(255,255,255,.16)] backdrop-blur-[22px]"
         >
           {items.map(({ key, label, Icon }) => {
-            const itemLabel = key === 'mission' ? translate('About Glacier').replace('Glacier', branding.name) : translate(label);
+            const itemLabel = key === 'mission' ? translate('About Glacier').replace('Glacier', getLocalizedBrandName(branding)) : translate(label);
             const isActive = active === key
             return (
               <button
