@@ -2118,3 +2118,37 @@ html[lang] body .title-people-heading {
   }
 
 }
+
+@keyframes taste-water-ripple {
+  0% {
+    transform: scale(.88);
+    opacity: .24;
+  }
+  70% {
+    opacity: .1;
+  }
+  100% {
+    transform: scale(1.34);
+    opacity: 0;
+  }
+}
+
+.taste-water-ripple {
+  pointer-events: none;
+  border-width: 1.5px;
+  opacity: 0;
+  animation: taste-water-ripple 3.8s cubic-bezier(.18, .52, .35, 1) infinite;
+}
+
+.taste-water-ripple-delayed {
+  animation-delay: 1.9s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .taste-water-ripple,
+  .taste-water-ripple-delayed {
+    animation: none;
+    opacity: 0;
+  }
+}
+
