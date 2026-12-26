@@ -991,7 +991,7 @@
 
 /* Tablet and phone header: keep the dock centered and place language below appearance,
    with the full glass bar expanding to contain both controls. */
-@media (max-width:820px) {
+@media (max-width:900px) {
   .glacier-homebar {
     grid-template-columns:minmax(0,1fr) minmax(0,1fr);
     gap:.25rem;
@@ -1339,7 +1339,7 @@
 
 /* Keep the inner-page Home control on the viewport centerline on phones,
    independently of the unequal-width account and appearance columns. */
-@media (max-width:820px) {
+@media (max-width:900px) {
   .glacier-pagebar > .home-header-link-centered {
     position:absolute;
     left:50%;
@@ -2158,7 +2158,7 @@ html[lang] body .title-people-heading {
   display:none;
 }
 
-@media (max-width:820px) {
+@media (max-width:900px) {
   .mobile-header-menu {
     display:block;
     grid-column:2;
@@ -2485,7 +2485,7 @@ html[lang] body .title-people-heading {
   }
 }
 
-@media (min-width:821px) {
+@media (min-width:901px) {
   .mobile-header-menu,
   .header-sidebar-layer { display:none !important; }
 }
@@ -2517,7 +2517,7 @@ html[lang] body .title-people-heading {
 
 
 /* Inner-page mobile topbar: one centered Home pill, with AI Discovery only in the drawer. */
-@media (max-width:820px) {
+@media (max-width:900px) {
   .glacier-pagebar > .page-header-center {
     position:absolute;
     left:50%;
@@ -2973,7 +2973,7 @@ html[lang] body .title-people-heading {
   display:none;
 }
 
-@media (min-width:821px) {
+@media (min-width:901px) {
   .admin-control-layout {
     display:block;
     max-width:96rem;
@@ -3064,7 +3064,7 @@ html[lang] body .title-people-heading {
   }
 }
 
-@media (max-width:820px) {
+@media (max-width:900px) {
   .admin-desktop-navigation {
     display:none !important;
   }
@@ -3073,7 +3073,7 @@ html[lang] body .title-people-heading {
 
 
 /* Keep the expanded desktop tabs on one row where there is enough room. */
-@media (min-width:821px) and (max-width:1199px) {
+@media (min-width:901px) and (max-width:1199px) {
   .admin-desktop-navigation {
     grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(7.5rem,.55fr);
   }
@@ -3172,7 +3172,7 @@ html[lang] body .title-people-heading {
 }
 
 /* The mobile menu control follows the same light-surface contrast as the header. */
-@media (max-width:820px) {
+@media (max-width:900px) {
   :root[data-mode="light"] .mobile-header-menu-trigger {
     border-color:rgba(25,43,59,.19);
     background:rgba(250,252,254,.96);
