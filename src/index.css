@@ -1483,36 +1483,6 @@ html[lang] body .title-people-heading {
 
 /* Title-page layout: keep the poster/details grid stable in both writing directions. */
 
-/* Paint the banner image on the root canvas as well as the page element.
-   The root canvas also reaches the reserved scrollbar gutter at the viewport edge. */
-:root:has(.title-page-main) {
-  --title-page-banner-height:clamp(34rem, 44vw, 38rem);
-  background-image:
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--page) 7%, transparent) 0%,
-      color-mix(in srgb, var(--page) 16%, transparent) 38%,
-      color-mix(in srgb, var(--page) 44%, transparent) 62%,
-      color-mix(in srgb, var(--page) 82%, transparent) 82%,
-      var(--page) 96%,
-      var(--page) 100%
-    ),
-    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 58%),
-    var(--title-page-banner-source, none);
-  /* 100vw includes the reserved scrollbar gutter; 100% stops at the layout viewport. */
-  background-size:
-    100vw var(--title-page-banner-height),
-    100vw var(--title-page-banner-height),
-    100vw var(--title-page-banner-height);
-  /* Keep the extra viewport width on the right, including in RTL pages. */
-  background-position:left top;
-  background-repeat:no-repeat;
-  scrollbar-color:color-mix(in srgb, var(--muted) 54%, var(--page)) transparent;
-}
-:root:has(.title-page-main)::-webkit-scrollbar-track {
-  background:transparent;
-}
-
 .title-page-main {
   /* The document already suppresses horizontal scrolling; let the banner reach the viewport edge. */
   overflow-x: visible;
@@ -1524,7 +1494,7 @@ html[lang] body .title-people-heading {
   top: 0;
   left: 0;
   right: auto;
-  width: 100vw;
+  width: 100%;
   z-index: 0;
   /* Reach just below the poster on desktop and tablet. */
   height: clamp(34rem, 44vw, 38rem);
