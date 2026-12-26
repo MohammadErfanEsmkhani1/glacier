@@ -218,6 +218,11 @@ export default function TasteNetwork({ items, catalog }: Props) {
           </svg>
 
           <div className="absolute left-1/2 top-1/2 z-10 grid h-[112px] w-[112px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-center shadow-[0_0_38px_rgba(0,0,0,.16)]">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-7 rounded-full opacity-45 blur-2xl animate-pulse motion-reduce:animate-none"
+              style={{ background: 'radial-gradient(circle, color-mix(in srgb, var(--accent) 48%, transparent), transparent 68%)' }}
+            />
             <div aria-hidden="true" className="absolute -inset-2 rounded-full border border-[var(--line)] animate-pulse motion-reduce:animate-none" />
             <div aria-hidden="true" className="absolute -inset-5 rounded-full border border-dashed border-[var(--line)]" />
             <div className="relative px-2">
