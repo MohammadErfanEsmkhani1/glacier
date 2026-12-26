@@ -6,10 +6,6 @@ import { getAiRecommendations, searchAiTitles, type AiRecommendation, type AiSea
 import CatalogTitleCard from './CatalogTitleCard'
 import TasteNetwork from './TasteNetwork'
 
-function titleUrl(slug: string, id: string) {
-  return localizePath('/title/' + (slug || id), getCurrentLocale())
-}
-
 export default function AiDiscoveryPage() {
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
