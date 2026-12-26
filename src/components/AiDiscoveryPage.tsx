@@ -116,7 +116,7 @@ export default function AiDiscoveryPage() {
           <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-[var(--muted)]">{translate('Describe a scene, a character, a plot detail, or simply the kind of story you want. Search works by meaning, not only exact words.')}</p>
         </header>
 
-        <form onSubmit={submitSearch} className="mx-auto mt-10 max-w-4xl rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl sm:p-4">
+        <form onSubmit={submitSearch} className="glacier-search-control mx-auto mt-10 max-w-4xl rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl sm:p-4">
           <label htmlFor="ai-discovery-query" className="sr-only">{translate('Describe what you remember')}</label>
           <textarea
             id="ai-discovery-query"
