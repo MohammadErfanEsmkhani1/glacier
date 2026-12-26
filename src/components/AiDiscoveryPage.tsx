@@ -4,25 +4,10 @@ import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
 import { useCatalog, type CatalogTitle } from '../lib/catalog'
 import { getAiRecommendations, searchAiTitles, type AiRecommendation, type AiSearchResult } from '../lib/aiDiscovery'
 import CatalogTitleCard from './CatalogTitleCard'
+import TasteNetwork from './TasteNetwork'
 
 function titleUrl(slug: string, id: string) {
   return localizePath('/title/' + (slug || id), getCurrentLocale())
-}
-
-function Poster({ url, title }: { url: string | null; title: string }) {
-  return url
-    ? <img src={url} alt={translate('Poster for') + ' ' + title} loading="lazy" className="aspect-[2/3] w-full rounded-xl border border-[var(--line)] object-cover" />
-    : <div className="catalogue-artwork home-artwork artwork-1 flex aspect-[2/3] items-end rounded-xl p-3"><span className="rounded-full border border-white/25 bg-black/20 px-2 py-1 text-[9px] uppercase tracking-[0.16em] text-white">GLACIER</span></div>
-}
-
-function RecommendationCard({ item }: { item: AiRecommendation }) {
-  return (
-    <a href={titleUrl(item.slug, item.title_id)} className="group min-w-0">
-      <Poster url={item.poster_url} title={item.title} />
-      <h3 className="mt-2 break-words font-serif text-sm leading-snug text-[var(--text)] transition group-hover:text-[var(--accent)]">{item.title}</h3>
-      <p className="mt-1 text-xs text-[var(--muted)]">{item.release_year ?? ''}{item.genre ? ' · ' + item.genre : ''}</p>
-    </a>
-  )
 }
 
 export default function AiDiscoveryPage() {
@@ -209,11 +194,13 @@ export default function AiDiscoveryPage() {
         )}
 
         <section className="mt-20">
-          <div className="mb-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">{translate('Personalized')}</p>
-            <h2 className="mt-2 font-serif text-3xl text-[var(--text)]">{translate('Picked around your taste')}</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">{translate('Recommendations use the movies you saved and recently explored. Your viewing history is used only for your own suggestions.')}</p>
-          </div>
+          {recommendations.length === 0 && (
+            <div className="mb-6">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">{translate('TASTE DNA')}</p>
+              <h2 className="mt-2 font-serif text-3xl text-[var(--text)]">{translate('Your taste, mapped.')}</h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">{translate('A connected map shaped by the titles you save and explore.')}</p>
+            </div>
+          )}
 
           {!userId
             ? <div className="rounded-2xl border border-[var(--line)] p-6 text-sm text-[var(--muted)]">{translate('Sign in and save a few favourites to start building personal recommendations.')} <a href={localizePath('/login', getCurrentLocale())} className="text-[var(--accent)] underline">{translate('Sign in')}</a></div>
@@ -224,7 +211,7 @@ export default function AiDiscoveryPage() {
                 : recommendationError
                   ? <p role="status" className="rounded-xl border border-[var(--line)] p-4 text-sm text-[var(--muted)]">{recommendationError}</p>
                   : recommendations.length > 0
-                    ? <div className="grid grid-cols-3 gap-4 sm:grid-cols-4 md:grid-cols-6">{recommendations.map((item) => <RecommendationCard key={item.title_id} item={item} />)}</div>
+                    ? <TasteNetwork items={recommendations} catalog={titles} />
                     : <p className="text-sm text-[var(--muted)]">{translate('There are not enough approved AI descriptions to recommend titles yet.')}</p>}
         </section>
 
