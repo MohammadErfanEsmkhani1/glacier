@@ -312,7 +312,9 @@ export function useSiteBranding() {
       window.removeEventListener('storage', refresh)
     }
   }, [])
-  return branding
+  // Expose the correct name through the shared hook so every header, hero,
+  // account and footer consumer uses the active language consistently.
+  return { ...branding, name: getLocalizedBrandName(branding) }
 }
 export function getBrandIconGlyph(icon: BrandIcon) { return brandIconGlyphs[icon] ?? brandIconGlyphs.diamond }
 export function getLocalizedBrandName(value: SiteBranding) { return getCurrentLocale() === 'fa' && value.nameFa.trim() ? value.nameFa.trim() : value.name }
@@ -405,6 +407,6 @@ export function useSectionCopy(key: string) {
     eyebrow: replace(copy.eyebrow),
     buttonText: replace(copy.buttonText),
     supportingText: replace(copy.supportingText),
-    extras: Object.fromEntries(Object.entries(copy.extras ?? {}).map(([extraKey, value]) => [extraKey, replaceBrandName(translate(value), branding.name)])),
+    extras: Object.fromEntries(Object.entries(copy.extras ?? {}).map(([extraKey, value]) => [extraKey, replaceBrandName(translate(value), localizedBrandName)])),
   }
 }
