@@ -1,5 +1,7 @@
 const fa: Record<string, string> = {
   'Subtitle files': 'فایل‌های زیرنویس',
+  "If the AI model isn't available on this device, it needs to be downloaded and prepared before searching. This can take around 5 minutes, including after browser data or cache is cleared. Once ready, later searches should be faster.": "اگر مدل هوش مصنوعی در این مرورگر در دسترس نباشد، پیش از جست‌وجو باید بارگیری و آماده شود. این فرایند ممکن است حدود ۵ دقیقه طول بکشد؛ حتی اگر داده‌ها یا حافظهٔ پنهان مرورگر پاک شده باشند. پس از آماده شدن مدل، جست‌وجوهای بعدی سریع‌تر خواهند بود.",
+
   'Available subtitles': 'زیرنویس‌های موجود',
   'Download subtitle tracks for this title.': 'زیرنویس‌های این عنوان را دریافت کنید.',
   "Find a story worth staying for.": "داستانی پیدا کنید که ارزش ماندن داشته باشد.",
