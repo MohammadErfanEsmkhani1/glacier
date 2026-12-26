@@ -397,7 +397,7 @@ export default function AdminPage() {
         supabase.from('titles').select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured,created_at').order('release_year', { ascending: false }).order('created_at', { ascending: false }),
         supabase.from('site_sections').select('section_key,title,description,eyebrow,button_text,supporting_text,extra_copy'),
         supabase.from('site_pages').select('slug,seo_title,seo_description'),
-        supabase.from('site_settings').select('palette,site_name,brand_icon,brand_tagline').eq('id', true).maybeSingle(),
+        supabase.from('site_settings').select('palette,site_name,site_name_fa,brand_icon,brand_tagline').eq('id', true).maybeSingle(),
         supabase.from('title_download_links').select('title_id,version,quality,url'),
         supabase.from('people').select('id,first_name,family_name,profile_poster_url,role,created_at').order('created_at', { ascending: false }),
         supabase.from('title_people').select('title_id,person_id,sort_order').order('sort_order'),
@@ -499,7 +499,7 @@ export default function AdminPage() {
       }
       setLanguageFonts(nextLanguageFonts)
       if (settingsResult.data?.palette) setPalette(settingsResult.data.palette as Palette)
-      if (settingsResult.data) setBranding({ name: settingsResult.data.site_name || defaultBranding.name, icon: (settingsResult.data.brand_icon || defaultBranding.icon) as BrandIcon, tagline: settingsResult.data.brand_tagline ?? defaultBranding.tagline })
+      if (settingsResult.data) setBranding({ name: settingsResult.data.site_name || defaultBranding.name, nameFa: settingsResult.data.site_name_fa ?? '', icon: (settingsResult.data.brand_icon || defaultBranding.icon) as BrandIcon, tagline: settingsResult.data.brand_tagline ?? defaultBranding.tagline })
     } catch (error) {
       setNotice('Could not load saved settings: ' + (error instanceof Error ? error.message : 'Please try again.'))
     } finally {
@@ -1104,10 +1104,10 @@ export default function AdminPage() {
   const saveBranding = async () => {
     if (!supabase) return
     setBusy(true)
-    const normalized = { ...branding, name: branding.name.trim() || defaultBranding.name }
+    const normalized = { ...branding, name: branding.name.trim() || defaultBranding.name, nameFa: branding.nameFa.trim() }
     let outcome: AdminDialogContent | null = null
     try {
-      const { error } = await supabase.from('site_settings').update({ site_name: normalized.name, brand_icon: normalized.icon, brand_tagline: normalized.tagline }).eq('id', true)
+      const { error } = await supabase.from('site_settings').update({ site_name: normalized.name, site_name_fa: normalized.nameFa || null, brand_icon: normalized.icon, brand_tagline: normalized.tagline }).eq('id', true)
       if (error) {
         outcome = { variant: 'error', title: 'Save failed', message: error.message }
       } else {
@@ -1481,7 +1481,8 @@ export default function AdminPage() {
             <h2 className="font-serif text-2xl text-[var(--text)]">Website identity</h2>
             <p className="mt-2 text-sm text-[var(--muted)]">The website name is reused across site branding and text that refers to Glacier.</p>
             <div className="mt-5 grid gap-4 md:grid-cols-2">
-              <label className="admin-label">Website name<input value={branding.name} onChange={(e) => setBranding((current) => ({ ...current, name: e.target.value }))} className="admin-field" placeholder="Glacier" /></label>
+              <label className="admin-label">Website name (English)<input dir="ltr" value={branding.name} onChange={(e) => setBranding((current) => ({ ...current, name: e.target.value }))} className="admin-field" placeholder="Glacier" /></label>
+              <label className="admin-label">Website name (Persian)<input dir="rtl" lang="fa" value={branding.nameFa} onChange={(e) => setBranding((current) => ({ ...current, nameFa: e.target.value }))} className="admin-field" placeholder="نام فارسی وب‌سایت (اختیاری)" /><span className="mt-1 block text-xs font-normal text-[var(--muted)]">If left empty, the English website name is used on Persian pages.</span></label>
               <label className="admin-label">Hero tagline<input value={branding.tagline} onChange={(e) => setBranding((current) => ({ ...current, tagline: e.target.value }))} className="admin-field" placeholder="Movies · Series · Discovery" /></label>
             </div>
             <p className="mt-5 text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">Icon beside the website name</p>
