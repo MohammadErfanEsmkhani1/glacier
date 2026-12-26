@@ -3320,3 +3320,173 @@ html[lang] body .title-people-heading {
   border-color:color-mix(in srgb,var(--accent) 65%,var(--text));
   box-shadow:0 4px 13px rgba(21,38,56,.13),0 0 0 2px color-mix(in srgb,var(--accent) 16%,transparent);
 }
+
+
+/* Light-mode polish for Admin Wikipedia import and the A.I. Library. */
+/* Wikipedia add-title modal and its search/results states. */
+:root[data-mode="light"] .wikipedia-title-modal {
+  border-color:color-mix(in srgb,var(--text) 20%,var(--line));
+  background:var(--surface);
+  box-shadow:0 24px 70px rgba(21,38,56,.2),inset 0 1px 0 rgba(255,255,255,.98);
+}
+
+:root[data-mode="light"] .wikipedia-title-modal .admin-field,
+:root[data-mode="light"] .wikipedia-title-modal .wikipedia-search-input {
+  border-color:color-mix(in srgb,var(--text) 22%,var(--line));
+  background:var(--surface);
+  box-shadow:0 3px 10px rgba(21,38,56,.1),inset 0 1px 0 rgba(255,255,255,.98);
+}
+
+:root[data-mode="light"] .wikipedia-title-modal .admin-field:focus,
+:root[data-mode="light"] .wikipedia-title-modal .wikipedia-search-input:focus {
+  border-color:color-mix(in srgb,var(--accent) 68%,var(--text));
+  box-shadow:0 4px 13px rgba(21,38,56,.12),0 0 0 2px color-mix(in srgb,var(--accent) 17%,transparent);
+}
+
+:root[data-mode="light"] .wikipedia-search-panel {
+  border-color:color-mix(in srgb,var(--text) 16%,var(--line));
+  background:color-mix(in srgb,var(--page) 74%,var(--surface));
+  box-shadow:0 5px 16px rgba(21,38,56,.07),inset 0 1px 0 rgba(255,255,255,.9);
+}
+
+:root[data-mode="light"] .wikipedia-search-results {
+  border-color:color-mix(in srgb,var(--text) 18%,var(--line));
+  background:color-mix(in srgb,var(--page) 66%,var(--surface));
+  box-shadow:inset 0 1px 3px rgba(21,38,56,.05);
+}
+
+:root[data-mode="light"] .wikipedia-search-result {
+  border-color:color-mix(in srgb,var(--text) 14%,var(--line));
+  background:var(--surface);
+  box-shadow:0 2px 7px rgba(21,38,56,.07),inset 0 1px 0 rgba(255,255,255,.98);
+}
+
+:root[data-mode="light"] .wikipedia-search-result:hover {
+  border-color:color-mix(in srgb,var(--accent) 58%,var(--text));
+  background:color-mix(in srgb,var(--accent) 5%,var(--surface));
+  box-shadow:0 5px 13px rgba(21,38,56,.12);
+}
+
+:root[data-mode="light"] .wikipedia-search-language {
+  border-color:color-mix(in srgb,var(--accent) 42%,var(--line));
+  background:color-mix(in srgb,var(--accent) 9%,var(--surface));
+}
+
+:root[data-mode="light"] .wikipedia-title-modal .admin-secondary,
+:root[data-mode="light"] .wikipedia-title-modal-close {
+  border-color:color-mix(in srgb,var(--text) 23%,var(--line));
+  background:var(--surface);
+  color:var(--text);
+  box-shadow:0 4px 11px rgba(21,38,56,.11),inset 0 1px 0 rgba(255,255,255,.98);
+}
+
+:root[data-mode="light"] .wikipedia-title-modal .admin-secondary:hover,
+:root[data-mode="light"] .wikipedia-title-modal-close:hover {
+  border-color:color-mix(in srgb,var(--accent) 62%,var(--text));
+  box-shadow:0 6px 15px rgba(21,38,56,.14);
+}
+
+:root[data-mode="light"] .wikipedia-title-modal .admin-primary {
+  border:1px solid color-mix(in srgb,var(--accent) 72%,var(--text));
+  box-shadow:0 5px 14px color-mix(in srgb,var(--accent) 22%,rgba(21,38,56,.1)),inset 0 1px 0 rgba(255,255,255,.42);
+}
+
+/* AI Library section surfaces, source hits, saved knowledge cards, and Add knowledge. */
+:root[data-mode="light"] .ai-library-admin > .admin-panel,
+:root[data-mode="light"] .ai-library-admin .admin-panel {
+  border-color:color-mix(in srgb,var(--text) 17%,var(--line));
+  background:var(--surface);
+  box-shadow:0 8px 22px rgba(21,38,56,.09),inset 0 1px 0 rgba(255,255,255,.98);
+}
+
+:root[data-mode="light"] .ai-library-admin .ai-source-match-card {
+  border-color:color-mix(in srgb,var(--text) 18%,var(--line));
+  background:color-mix(in srgb,var(--surface) 96%,var(--page));
+  box-shadow:0 5px 15px rgba(21,38,56,.1),inset 0 1px 0 rgba(255,255,255,.98);
+}
+
+:root[data-mode="light"] .ai-library-admin .ai-knowledge-card {
+  border-color:color-mix(in srgb,var(--text) 20%,var(--line));
+  background:color-mix(in srgb,var(--surface) 96%,var(--page));
+  box-shadow:0 9px 22px rgba(21,38,56,.13),0 2px 5px rgba(21,38,56,.05),inset 0 1px 0 rgba(255,255,255,.98);
+  transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease;
+}
+
+:root[data-mode="light"] .ai-library-admin .ai-knowledge-card:hover {
+  border-color:color-mix(in srgb,var(--accent) 42%,var(--line));
+  box-shadow:0 12px 26px rgba(21,38,56,.16),0 3px 7px rgba(21,38,56,.06),inset 0 1px 0 rgba(255,255,255,.98);
+  transform:translateY(-1px);
+}
+
+:root[data-mode="light"] .ai-library-admin .ai-library-draft-card {
+  border-color:color-mix(in srgb,var(--accent) 42%,var(--text));
+  background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 5%,var(--surface)),var(--surface) 54%);
+  box-shadow:0 14px 32px rgba(21,38,56,.15),0 3px 8px rgba(21,38,56,.06),inset 0 1px 0 rgba(255,255,255,.98);
+  scroll-margin-block:6rem;
+}
+
+:root[data-mode="light"] .ai-library-admin .ai-library-draft-card:focus {
+  outline:2px solid color-mix(in srgb,var(--accent) 55%,transparent);
+  outline-offset:4px;
+}
+
+:root[data-mode="light"] .ai-library-admin .admin-field,
+:root[data-mode="light"] .ai-library-admin .admin-search-field,
+:root[data-mode="light"] .ai-library-admin select,
+:root[data-mode="light"] .ai-library-admin textarea {
+  border-color:color-mix(in srgb,var(--text) 22%,var(--line));
+  background:var(--surface);
+  box-shadow:0 3px 10px rgba(21,38,56,.09),inset 0 1px 0 rgba(255,255,255,.98);
+}
+
+:root[data-mode="light"] .ai-library-admin .admin-field:focus,
+:root[data-mode="light"] .ai-library-admin select:focus,
+:root[data-mode="light"] .ai-library-admin textarea:focus {
+  border-color:color-mix(in srgb,var(--accent) 66%,var(--text));
+  box-shadow:0 4px 13px rgba(21,38,56,.12),0 0 0 2px color-mix(in srgb,var(--accent) 16%,transparent);
+}
+
+:root[data-mode="light"] .ai-library-admin .admin-secondary,
+:root[data-mode="light"] .ai-library-admin .ai-library-clear-selection,
+:root[data-mode="light"] .ai-library-admin [aria-label="Clear title search"] {
+  border:1px solid color-mix(in srgb,var(--text) 22%,var(--line));
+  background:var(--surface);
+  color:var(--text);
+  box-shadow:0 4px 11px rgba(21,38,56,.11),inset 0 1px 0 rgba(255,255,255,.98);
+}
+
+:root[data-mode="light"] .ai-library-admin .ai-library-clear-selection {
+  padding:.3rem .6rem;
+  border-radius:999px;
+  text-decoration:none;
+}
+
+:root[data-mode="light"] .ai-library-admin .admin-secondary:hover,
+:root[data-mode="light"] .ai-library-admin .ai-library-clear-selection:hover,
+:root[data-mode="light"] .ai-library-admin [aria-label="Clear title search"]:hover {
+  border-color:color-mix(in srgb,var(--accent) 60%,var(--text));
+  background:color-mix(in srgb,var(--accent) 6%,var(--surface));
+  box-shadow:0 6px 15px rgba(21,38,56,.14);
+}
+
+:root[data-mode="light"] .ai-library-admin .admin-primary {
+  border:1px solid color-mix(in srgb,var(--accent) 76%,var(--text));
+  box-shadow:0 5px 14px rgba(21,38,56,.13),inset 0 1px 0 rgba(255,255,255,.4);
+}
+
+:root[data-mode="light"] .ai-library-admin [role="option"] {
+  border-color:color-mix(in srgb,var(--text) 18%,var(--line));
+  background:var(--surface);
+  box-shadow:0 2px 8px rgba(21,38,56,.08);
+}
+
+:root[data-mode="light"] .ai-library-admin [role="option"]:hover {
+  border-color:color-mix(in srgb,var(--accent) 55%,var(--text));
+  box-shadow:0 5px 12px rgba(21,38,56,.12);
+}
+
+:root[data-mode="light"] .ai-library-admin [role="option"][aria-selected="true"] {
+  border-color:color-mix(in srgb,var(--accent) 68%,var(--text));
+  background:color-mix(in srgb,var(--accent) 7%,var(--surface));
+  box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 13%,rgba(21,38,56,.1));
+}
