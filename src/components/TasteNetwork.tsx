@@ -25,6 +25,16 @@ type PeerEdge = {
 }
 
 const CORE = { x: 500, y: 310 }
+const CORE_GLOW_POINTS = [
+  { top: '0px', left: '82px' },
+  { top: '24px', left: '140px' },
+  { top: '82px', left: '164px' },
+  { top: '140px', left: '140px' },
+  { top: '164px', left: '82px' },
+  { top: '140px', left: '24px' },
+  { top: '82px', left: '0px' },
+  { top: '24px', left: '24px' },
+]
 
 function parseGenres(value: string) {
   return [...new Set(
@@ -222,20 +232,11 @@ export default function TasteNetwork({ items, catalog }: Props) {
               aria-hidden="true"
               className="pointer-events-none absolute -inset-8 z-0 rounded-full"
             >
-              {[
-                'left-1/2 -top-[31px] -translate-x-1/2',
-                '-right-[31px] top-1/2 -translate-y-1/2',
-                'bottom-[calc(100%+19px)] right-[7px]',
-                'bottom-[calc(100%+19px)] left-[7px]',
-                'bottom-[-31px] left-1/2 -translate-x-1/2',
-                '-left-[31px] top-1/2 -translate-y-1/2',
-                'top-[7px] -right-[19px]',
-                'top-[7px] -left-[19px]',
-              ].map((position, index) => (
+              {CORE_GLOW_POINTS.map((point, index) => (
                 <span
                   key={index}
-                  className={`absolute h-3 w-3 rounded-full bg-[var(--accent)] opacity-80 blur-[6px] animate-pulse motion-reduce:animate-none ${position}`}
-                  style={{ animationDelay: `${index * 240}ms` }}
+                  className="absolute h-3 w-3 rounded-full bg-[var(--accent)] opacity-80 blur-[6px] animate-pulse motion-reduce:animate-none"
+                  style={{ top: point.top, left: point.left, animationDelay: `${index * 240}ms` }}
                 />
               ))}
             </div>
