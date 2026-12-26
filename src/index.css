@@ -1932,9 +1932,6 @@ html[lang] body .title-people-heading {
 }
 
 @media (max-width: 767px) {
-  :root:has(.title-page-main) {
-    --title-page-banner-height:43rem;
-  }
   .title-page-main .title-page-banner {
     /* Extend behind the poster and the Glacier catalogue eyebrow. */
     height: 43rem;
