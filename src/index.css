@@ -2987,7 +2987,7 @@ html[lang] body .title-people-heading {
 
   .admin-desktop-navigation {
     display:grid;
-    grid-template-columns:repeat(3,minmax(0,1fr));
+    grid-template-columns:minmax(0,1.65fr) minmax(0,1.45fr) minmax(8rem,.4fr);
     align-items:start;
     gap:.55rem;
     margin-top:1.65rem;
@@ -3006,8 +3006,8 @@ html[lang] body .title-people-heading {
   }
 
   .admin-desktop-navigation .admin-nav-group + .admin-nav-group {
-    border-inline-start:1px solid var(--line);
-    padding-inline-start:.85rem;
+    border-inline-start:0;
+    padding-inline-start:.4rem;
   }
 
   .admin-desktop-navigation .admin-nav-group-label {
@@ -3018,9 +3018,9 @@ html[lang] body .title-people-heading {
 
   .admin-desktop-navigation .admin-nav-group-items {
     display:flex;
-    flex-wrap:wrap;
+    flex-wrap:nowrap;
     align-items:center;
-    gap:.3rem;
+    gap:.25rem;
   }
 
   .admin-desktop-navigation .admin-nav-group-items > span {
@@ -3031,18 +3031,18 @@ html[lang] body .title-people-heading {
 
   .admin-desktop-navigation .admin-nav-item {
     width:auto;
-    min-height:2.45rem;
-    gap:.45rem;
-    padding:.35rem .55rem;
-    border-radius:.72rem;
-    font-size:.69rem;
+    min-height:2.7rem;
+    gap:.55rem;
+    padding:.43rem .68rem;
+    border-radius:.78rem;
+    font-size:.76rem;
     white-space:nowrap;
   }
 
   .admin-desktop-navigation .admin-nav-item-icon {
-    width:1.65rem;
-    height:1.65rem;
-    border-radius:.52rem;
+    width:1.9rem;
+    height:1.9rem;
+    border-radius:.58rem;
   }
 
   .admin-desktop-navigation .admin-nav-item-icon svg {
@@ -3067,3 +3067,15 @@ html[lang] body .title-people-heading {
   }
 }
 
+
+
+/* Keep the expanded desktop tabs on one row where there is enough room. */
+@media (min-width:1024px) and (max-width:1199px) {
+  .admin-desktop-navigation {
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(7.5rem,.55fr);
+  }
+
+  .admin-desktop-navigation .admin-nav-group-items {
+    flex-wrap:wrap;
+  }
+}
