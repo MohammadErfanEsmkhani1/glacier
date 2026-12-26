@@ -2987,7 +2987,7 @@ html[lang] body .title-people-heading {
 
   .admin-desktop-navigation {
     display:grid;
-    grid-template-columns:minmax(0,1.65fr) minmax(0,1.45fr) minmax(8rem,.4fr);
+    grid-template-columns:minmax(0,1.65fr) minmax(0,1.45fr) minmax(9rem,.4fr);
     align-items:start;
     gap:.55rem;
     margin-top:1.65rem;
@@ -3046,8 +3046,8 @@ html[lang] body .title-people-heading {
   }
 
   .admin-desktop-navigation .admin-nav-item-icon svg {
-    width:.88rem;
-    height:.88rem;
+    width:1rem;
+    height:1rem;
   }
 
   .admin-desktop-navigation .admin-nav-item-indicator {
