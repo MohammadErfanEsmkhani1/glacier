@@ -71,7 +71,6 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
   const [titlePeople, setTitlePeople] = useState<TitlePerson[]>([])
   const [peopleDirectoryReady, setPeopleDirectoryReady] = useState(false)
   const lastRecordedRecentKey = useRef<string | null>(null)
-  const titlePageBannerRef = useRef<HTMLDivElement>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [selectedQuality, setSelectedQuality] = useState<DownloadQuality>('720p')
@@ -289,24 +288,19 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
   // portrait crops, so it is only appropriate for the fallback poster.
   const bannerImage = title?.banner_url || getPosterImageUrl(title?.poster_url, 1600)
 
-  // Extend only the banner by the scrollbar gutter reserved by the browser.
-  // The rest of the title page keeps its normal layout width.
+  // Mirror the banner source onto the document canvas so the artwork can also
+  // show through a transparent scrollbar gutter outside the layout viewport.
   useEffect(() => {
-    const banner = titlePageBannerRef.current
-    if (!banner || loading || !title?.id) return
-
-    const updateBannerWidth = () => {
-      const scrollbarSpace = Math.max(0, window.innerWidth - document.documentElement.clientWidth)
-      banner.style.width = `calc(100% + ${scrollbarSpace}px)`
+    const root = document.documentElement
+    if (!bannerImage) {
+      root.style.removeProperty('--title-page-banner-source')
+      return
     }
-
-    updateBannerWidth()
-    window.addEventListener('resize', updateBannerWidth)
+    root.style.setProperty('--title-page-banner-source', `url(${JSON.stringify(bannerImage)})`)
     return () => {
-      window.removeEventListener('resize', updateBannerWidth)
-      banner.style.removeProperty('width')
+      root.style.removeProperty('--title-page-banner-source')
     }
-  }, [bannerImage, loading, title?.id])
+  }, [bannerImage])
 
   const renderDownloadGroup = (
     version: DownloadVersion,
@@ -359,7 +353,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
   return (
     <main dir={getCurrentLocale() === 'fa' ? 'rtl' : 'ltr'} data-preloader-pending={loading || favoritesLoading ? 'true' : undefined} className="title-page-main relative isolate min-h-screen px-5 pb-24 pt-36 sm:px-8">
       {!loading && title && (
-        <div ref={titlePageBannerRef} className="title-page-banner" aria-hidden="true">
+        <div className="title-page-banner" aria-hidden="true">
           {bannerImage && (
             <img
               src={bannerImage}
