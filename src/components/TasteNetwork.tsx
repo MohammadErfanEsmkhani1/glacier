@@ -97,6 +97,37 @@ function titlePath(item: AiRecommendation) {
   return localizePath('/title/' + (item.slug || item.title_id), getCurrentLocale())
 }
 
+
+function ProfileCore({ compact = false }: { compact?: boolean }) {
+  return (
+    <div className={[
+      'relative z-10 grid shrink-0 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-center shadow-[0_0_38px_rgba(0,0,0,.16)]',
+      compact ? 'h-24 w-24' : 'h-[112px] w-[112px]',
+    ].join(' ')}>
+      <span aria-hidden="true" className="taste-water-ripple absolute -inset-6 rounded-full border border-[var(--accent)]" />
+      <span aria-hidden="true" className="taste-water-ripple taste-water-ripple-delayed absolute -inset-6 rounded-full border border-[var(--accent)]" />
+      <div aria-hidden="true" className="absolute -inset-2 rounded-full border border-[var(--line)]" />
+      <div aria-hidden="true" className="absolute -inset-5 rounded-full border border-dashed border-[var(--line)]" />
+      <div className="relative px-2">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          className="mx-auto mb-1 h-6 w-6 text-[var(--accent)]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.25"
+          strokeLinecap="round"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12h18M12 3c-2.7 2.5-4 5.5-4 9s1.3 6.5 4 9m0-18c2.7 2.5 4 5.5 4 9s-1.3 6.5-4 9M4.5 8.5h15m-15 7h15" />
+        </svg>
+        <p className="text-[9px] font-bold uppercase tracking-[.16em] text-[var(--text)]">{translate('YOUR TASTE')}</p>
+        <p className="mt-1 text-[8px] leading-3 text-[var(--muted)]">{translate('Profile core')}</p>
+      </div>
+    </div>
+  )
+}
+
 export default function TasteNetwork({ items, catalog }: Props) {
   const [activeNodeId, setActiveNodeId] = useState<string | null>(null)
   const nodes = useMemo(() => {
@@ -124,7 +155,7 @@ export default function TasteNetwork({ items, catalog }: Props) {
       />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[size:34px_34px]" style={{ backgroundImage: "linear-gradient(color-mix(in srgb, var(--accent) 5%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--accent) 5%, transparent) 1px, transparent 1px)" }} />
 
-      <div className="relative z-10 flex flex-wrap items-end justify-between gap-4 border-b border-[var(--line)] px-5 py-5 sm:px-7 sm:py-6">
+      <div className="relative z-10 flex flex-col items-start gap-4 border-b border-[var(--line)] px-5 py-5 sm:flex-row sm:items-end sm:justify-between sm:px-7 sm:py-6">
         <div>
           <p className="text-[9px] font-semibold uppercase tracking-[.28em] text-[var(--accent)] sm:text-[10px]">{translate('TASTE DNA')}</p>
           <h3 className="mt-2 font-serif text-2xl text-[var(--text)] sm:text-3xl">{translate('Your taste, mapped.')}</h3>
@@ -140,7 +171,56 @@ export default function TasteNetwork({ items, catalog }: Props) {
         </div>
       </div>
 
-      <div className="relative z-10 overflow-x-auto px-2 py-3 sm:px-4 sm:py-5">
+      <div className="relative z-10 px-4 py-6 lg:hidden">
+        <div className="mx-auto flex max-w-2xl flex-col items-center">
+          <ProfileCore compact />
+          <div aria-hidden="true" className="h-8 w-px bg-[var(--accent)] opacity-30" />
+          <div className="grid w-full grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-3">
+            {nodes.map((node) => {
+              const active = activeNodeId === node.item.title_id
+              const firstGenre = node.genres[0] ?? translate('Story')
+              const title = node.catalogTitle
+              return (
+                <a
+                  key={node.item.title_id}
+                  href={titlePath(node.item)}
+                  aria-label={node.item.title + ' — ' + firstGenre}
+                  dir="auto"
+                  onMouseEnter={() => setActiveNodeId(node.item.title_id)}
+                  onMouseLeave={() => setActiveNodeId(null)}
+                  onFocus={() => setActiveNodeId(node.item.title_id)}
+                  onBlur={() => setActiveNodeId(null)}
+                  className={[
+                    'relative flex min-w-0 items-center gap-3 rounded-xl border bg-[var(--surface)] p-2.5 text-start shadow-[0_8px_24px_rgba(0,0,0,.1)] transition duration-200 motion-reduce:transition-none',
+                    'border-[var(--line)] hover:-translate-y-0.5 hover:border-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
+                    active ? 'border-[var(--accent)] shadow-[0_0_20px_color-mix(in_srgb,var(--accent)_16%,transparent)]' : '',
+                  ].join(' ')}
+                >
+                  <div className="relative h-[70px] w-[47px] shrink-0 overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--section)]">
+                    {node.item.poster_url ? (
+                      <img src={node.item.poster_url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="grid h-full w-full place-items-center bg-[var(--section)] text-xl text-[var(--accent)]" style={{ backgroundImage: "radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--accent) 32%, transparent), transparent 60%)" }}>✧</div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1 pr-5">
+                    <p className="line-clamp-2 text-[10px] font-semibold leading-snug text-[var(--text)] sm:text-[11px]">
+                      {title ? <LocalizedTitle title={title} /> : <bdi dir="auto">{node.item.title}</bdi>}
+                    </p>
+                    <p className="mt-1 truncate text-[8px] text-[var(--muted)] sm:text-[9px]">
+                      {node.item.release_year ?? ''}{node.item.release_year ? ' · ' : ''}{translate(node.item.kind === 'movie' ? 'Movie' : 'Series')}
+                    </p>
+                    <p className="mt-1 truncate text-[8px] font-medium text-[var(--accent)] sm:text-[9px]">{firstGenre}</p>
+                  </div>
+                  <span className="absolute right-2 top-2 grid h-5 min-w-5 place-items-center rounded-full border border-[var(--line)] bg-[var(--page)] px-1 font-mono text-[8px] text-[var(--text)]">{String(node.index + 1).padStart(2, '0')}</span>
+                </a>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="relative z-10 hidden overflow-x-auto px-2 py-3 sm:px-4 sm:py-5 lg:block">
         <div className="relative mx-auto h-[620px] min-w-[760px] max-w-[1120px]">
           <svg
             aria-hidden="true"
@@ -217,30 +297,7 @@ export default function TasteNetwork({ items, catalog }: Props) {
             ))}
           </svg>
 
-          <div className="absolute left-1/2 top-1/2 z-10 grid h-[112px] w-[112px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-center shadow-[0_0_38px_rgba(0,0,0,.16)]">
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute -inset-6 z-0 rounded-full border-2 border-[var(--accent)] opacity-50 blur-[3px] animate-ping motion-reduce:animate-none"
-            />
-            <div aria-hidden="true" className="absolute -inset-2 rounded-full border border-[var(--line)]" />
-            <div aria-hidden="true" className="absolute -inset-5 rounded-full border border-dashed border-[var(--line)]" />
-            <div className="relative px-2">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                className="mx-auto mb-1 h-6 w-6 text-[var(--accent)]"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.25"
-                strokeLinecap="round"
-              >
-                <circle cx="12" cy="12" r="9" />
-                <path d="M3 12h18M12 3c-2.7 2.5-4 5.5-4 9s1.3 6.5 4 9m0-18c2.7 2.5 4 5.5 4 9s-1.3 6.5-4 9M4.5 8.5h15m-15 7h15" />
-              </svg>
-              <p className="text-[9px] font-bold uppercase tracking-[.16em] text-[var(--text)]">{translate('YOUR TASTE')}</p>
-              <p className="mt-1 text-[8px] leading-3 text-[var(--muted)]">{translate('Profile core')}</p>
-            </div>
-          </div>
+          <ProfileCore />
 
           {nodes.map((node) => {
             const active = activeNodeId === node.item.title_id
