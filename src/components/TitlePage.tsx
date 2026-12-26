@@ -297,7 +297,9 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
       return
     }
     root.style.setProperty('--title-page-banner-source', `url(${JSON.stringify(bannerImage)})`)
-    return () => root.style.removeProperty('--title-page-banner-source')
+    return () => {
+      root.style.removeProperty('--title-page-banner-source')
+    }
   }, [bannerImage])
 
   const renderDownloadGroup = (
