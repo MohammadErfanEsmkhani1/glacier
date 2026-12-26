@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useFavorites } from '../lib/favorites'
 import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
 import { useCatalog, type CatalogTitle } from '../lib/catalog'
-import { getAiRecommendations, searchAiTitles, type AiRecommendation } from '../lib/aiDiscovery'
+import { getAiRecommendations, searchAiTitles, type AiRecommendation, type AiSearchResult } from '../lib/aiDiscovery'
 import CatalogTitleCard from './CatalogTitleCard'
 
 function titleUrl(slug: string, id: string) {
