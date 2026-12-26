@@ -1191,31 +1191,16 @@ export default function AdminPage() {
   return (
     <main data-preloader-pending={initialDataReady ? undefined : 'true'} className="admin-control-room min-h-screen px-5 pb-24 pt-36 sm:px-8">
       <div className="admin-control-layout mx-auto">
-        <aside className="admin-sidebar" aria-label="Admin navigation">
-          <div className="admin-sidebar-card">
-            <div className="admin-sidebar-brand">
-              <span className="admin-sidebar-brand-mark" aria-hidden="true">◇</span>
-              <div>
-                <p className="admin-sidebar-brand-eyebrow">GLACIER</p>
-                <p className="admin-sidebar-brand-title">Control Center</p>
-              </div>
-            </div>
-            <nav className="admin-sidebar-navigation" role="tablist" aria-label="Admin sections">
-              {renderAdminTabGroups()}
-            </nav>
-            <div className="admin-sidebar-footer">
-              <span className="admin-sidebar-status-dot" />
-              <span>Workspace settings</span>
-            </div>
-          </div>
-        </aside>
-
         <div className="admin-control-workspace">
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">Glacier control room</p>
           <div className="mt-3 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div><h1 className="font-serif text-5xl text-[var(--text)]">Admin panel</h1><p className="mt-3 text-sm text-[var(--muted)]">Manage your shared Glacier catalogue and website content.</p></div>
             <span className="w-fit rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-medium text-[var(--text)]">Supabase connected</span>
           </div>
+
+          <nav className="admin-desktop-navigation" role="tablist" aria-label="Admin sections">
+            {renderAdminTabGroups()}
+          </nav>
 
           <button
             type="button"
