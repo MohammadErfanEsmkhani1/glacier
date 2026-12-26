@@ -88,7 +88,7 @@ export default function AccountPage() {
   if (!signedIn) {
     return (
       <main className="account-page relative flex min-h-screen items-center justify-center px-4 pb-12 pt-28 sm:px-5 sm:pb-16 sm:pt-36">
-        <button type="button" onClick={goBack} className="glacier-focus absolute left-4 top-24 z-10 inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)]/80 px-4 py-2 text-sm font-medium text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--surface)] sm:left-8 sm:top-32">
+        <button type="button" onClick={goBack} className="back-navigation-button glacier-focus absolute left-4 top-24 z-10 inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)]/80 px-4 py-2 text-sm font-medium text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--surface)] sm:left-8 sm:top-32">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7" /></svg>
           {translate('Back')}
         </button>
@@ -108,7 +108,7 @@ export default function AccountPage() {
   return (
     <main data-preloader-pending={!catalogReady ? 'true' : undefined} className="account-page min-h-screen w-full min-w-0 overflow-x-clip px-4 pb-20 pt-28 sm:px-8 sm:pb-24 sm:pt-36">
       <div className="mx-auto w-full min-w-0 max-w-6xl">
-        <button type="button" onClick={goBack} className="glacier-focus mb-7 inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)]/80 px-4 py-2 text-sm font-medium text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--surface)] sm:mb-8">
+        <button type="button" onClick={goBack} className="back-navigation-button glacier-focus mb-7 inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)]/80 px-4 py-2 text-sm font-medium text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--surface)] sm:mb-8">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7" /></svg>
           {translate('Back')}
         </button>
