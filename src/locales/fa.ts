@@ -1,4 +1,9 @@
 const fa: Record<string, string> = {
+  'Menu': 'فهرست',
+  'Open menu': 'باز کردن فهرست',
+  'Close': 'بستن',
+  'Language': 'زبان',
+  'Appearance': 'ظاهر',
   'Subtitle files': 'فایل‌های زیرنویس',
   "If the AI model isn't available on this device, downloading it may take around 5 minutes.": "اگر مدل هوش مصنوعی روی این دستگاه در دسترس نباشد، بارگیری آن ممکن است حدود ۵ دقیقه طول بکشد.",
 
