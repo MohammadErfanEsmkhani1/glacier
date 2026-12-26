@@ -147,7 +147,7 @@ export default function AiDiscoveryPage() {
             className="admin-field min-h-28 resize-y border-0 bg-transparent text-base focus:ring-0"
           />
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-3">
-            <p className="max-w-xl text-xs leading-5 text-[var(--muted)]">{translate('If the AI model isn't available on this device, downloading it may take around 5 minutes.')}</p>
+            <p className="max-w-xl text-xs leading-5 text-[var(--muted)]">{translate("If the AI model isn't available on this device, downloading it may take around 5 minutes.")}</p>
             <button type="submit" disabled={searching || !query.trim()} className="admin-primary min-w-36">
               {searching ? translate('Searching…') : translate('Search with AI')}
             </button>
