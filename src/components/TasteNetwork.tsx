@@ -114,7 +114,7 @@ export default function TasteNetwork({ items, catalog }: Props) {
   const peerEdges = useMemo(() => buildPeerEdges(nodes), [nodes])
 
   return (
-    <div className="relative overflow-hidden rounded-[1.8rem] border border-[var(--accent)]/20 bg-[var(--surface)] shadow-[0_28px_90px_rgba(0,0,0,.24)]">
+    <div className="relative overflow-hidden rounded-[1.8rem] border border-[var(--line)] bg-[var(--surface)] shadow-[0_28px_90px_rgba(0,0,0,.24)]">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 opacity-80"
@@ -217,9 +217,9 @@ export default function TasteNetwork({ items, catalog }: Props) {
             ))}
           </svg>
 
-          <div className="absolute left-1/2 top-1/2 z-10 grid h-[112px] w-[112px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-[var(--accent)]/50 bg-[var(--surface)]/95 text-center shadow-[0_0_38px_color-mix(in srgb, var(--accent) 20%, transparent)]">
-            <div aria-hidden="true" className="absolute -inset-2 rounded-full border border-[var(--accent)]/25 animate-pulse motion-reduce:animate-none" />
-            <div aria-hidden="true" className="absolute -inset-5 rounded-full border border-dashed border-[var(--accent)]/25" />
+          <div className="absolute left-1/2 top-1/2 z-10 grid h-[112px] w-[112px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-center shadow-[0_0_38px_rgba(0,0,0,.16)]">
+            <div aria-hidden="true" className="absolute -inset-2 rounded-full border border-[var(--line)] animate-pulse motion-reduce:animate-none" />
+            <div aria-hidden="true" className="absolute -inset-5 rounded-full border border-dashed border-[var(--line)]" />
             <div className="relative px-2">
               <svg aria-hidden="true" viewBox="0 0 32 32" className="mx-auto mb-1 h-6 w-6 text-[var(--accent)]" fill="none" stroke="currentColor" strokeWidth="1.25">
                 <path d="M8 3c16 5 0 21 16 26M24 3C8 8 24 24 8 29M10 7h12M9 13h14M9 19h14M10 25h12" strokeLinecap="round" />
@@ -245,8 +245,8 @@ export default function TasteNetwork({ items, catalog }: Props) {
                 onBlur={() => setActiveNodeId(null)}
                 className={[
                   'absolute z-20 flex items-center gap-2 rounded-xl border p-2 text-start backdrop-blur-xl transition duration-200 motion-reduce:transition-none',
-                  'border-[var(--accent)]/20 bg-[var(--surface)]/95 shadow-[0_12px_28px_rgba(0,0,0,.3)] hover:-translate-y-1 hover:border-[var(--accent)]/65 hover:shadow-[0_0_28px_color-mix(in srgb, var(--accent) 18%, transparent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
-                  active ? 'border-[var(--accent)]/80 shadow-[0_0_28px_color-mix(in srgb, var(--accent) 22%, transparent)]' : '',
+                  'border-[var(--line)] bg-[var(--surface)] shadow-[0_12px_28px_rgba(0,0,0,.16)] hover:-translate-y-1 hover:border-[var(--accent)] hover:shadow-[0_0_28px_rgba(0,0,0,.16)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
+                  active ? 'border-[var(--accent)] shadow-[0_0_28px_rgba(0,0,0,.18)]' : '',
                 ].join(' ')}
                 style={{
                   left: `${node.x / 10}%`,
@@ -271,7 +271,7 @@ export default function TasteNetwork({ items, catalog }: Props) {
                   </p>
                   <p className="mt-1 truncate text-[8px] font-medium text-[var(--accent)] sm:text-[9px]">{firstGenre}</p>
                 </div>
-                <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full border border-[var(--accent)]/40 bg-[var(--page)] px-1 font-mono text-[8px] text-[var(--text)]">{String(node.index + 1).padStart(2, '0')}</span>
+                <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full border border-[var(--line)] bg-[var(--page)] px-1 font-mono text-[8px] text-[var(--text)]">{String(node.index + 1).padStart(2, '0')}</span>
               </a>
             )
           })}
