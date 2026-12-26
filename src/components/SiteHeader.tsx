@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import LanguageSwitch from './LanguageSwitch'
+import HeaderActionsSidebar from './HeaderActionsSidebar'
 import { localizePath, translate } from '../lib/i18n'
 
 type Props = { mode: 'dark' | 'light'; onToggleMode: () => void }
@@ -57,6 +58,14 @@ export default function SiteHeader({ mode, onToggleMode }: Props) {
         <span className={mode === 'light' ? 'theme-track is-on' : 'theme-track'} aria-hidden="true"><span /></span>
       </button>
       </div>
+      <HeaderActionsSidebar
+        mode={mode}
+        onToggleMode={onToggleMode}
+        accountHref={localizePath(signedIn ? '/account' : '/register')}
+        accountLabel={signedIn ? 'Your Account' : 'Sign in / Create account ↗'}
+        accountAriaLabel={translate(signedIn ? 'Your account' : 'Sign in or create an account')}
+        includeAiDiscovery
+      />
     </header>
   )
 }
