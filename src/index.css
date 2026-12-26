@@ -2964,3 +2964,106 @@ html[lang] body .title-people-heading {
   }
 }
 
+
+/* Keep the grouped Control Center navigation horizontal on desktop, at its original position. */
+.admin-desktop-navigation {
+  display:none;
+}
+
+@media (min-width:1024px) {
+  .admin-control-layout {
+    display:block;
+    max-width:96rem;
+  }
+
+  .admin-sidebar {
+    display:none !important;
+  }
+
+  .admin-control-workspace {
+    width:100%;
+    max-width:none;
+  }
+
+  .admin-desktop-navigation {
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    align-items:start;
+    gap:.55rem;
+    margin-top:1.65rem;
+    padding:.75rem;
+    border:1px solid var(--line);
+    border-radius:1.25rem;
+    background:
+      radial-gradient(ellipse at 8% 0%,color-mix(in srgb,var(--accent) 10%,transparent),transparent 46%),
+      var(--surface);
+    box-shadow:0 12px 34px rgba(0,0,0,.1),inset 0 1px 0 color-mix(in srgb,var(--text) 4%,transparent);
+  }
+
+  .admin-desktop-navigation .admin-nav-group {
+    min-width:0;
+    padding:.25rem .4rem;
+  }
+
+  .admin-desktop-navigation .admin-nav-group + .admin-nav-group {
+    border-inline-start:1px solid var(--line);
+    padding-inline-start:.85rem;
+  }
+
+  .admin-desktop-navigation .admin-nav-group-label {
+    margin-bottom:.45rem;
+    padding-inline:.35rem;
+    font-size:.55rem;
+  }
+
+  .admin-desktop-navigation .admin-nav-group-items {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:.3rem;
+  }
+
+  .admin-desktop-navigation .admin-nav-group-items > span {
+    display:block;
+    flex:0 0 auto;
+    max-width:100%;
+  }
+
+  .admin-desktop-navigation .admin-nav-item {
+    width:auto;
+    min-height:2.45rem;
+    gap:.45rem;
+    padding:.35rem .55rem;
+    border-radius:.72rem;
+    font-size:.69rem;
+    white-space:nowrap;
+  }
+
+  .admin-desktop-navigation .admin-nav-item-icon {
+    width:1.65rem;
+    height:1.65rem;
+    border-radius:.52rem;
+  }
+
+  .admin-desktop-navigation .admin-nav-item-icon svg {
+    width:.88rem;
+    height:.88rem;
+  }
+
+  .admin-desktop-navigation .admin-nav-item-indicator {
+    width:.32rem;
+    height:.32rem;
+    margin-inline-start:.08rem;
+  }
+
+  .admin-section-content > section:first-child {
+    margin-top:1.5rem;
+  }
+}
+
+@media (max-width:1023px) {
+  .admin-desktop-navigation {
+    display:none !important;
+  }
+}
+
