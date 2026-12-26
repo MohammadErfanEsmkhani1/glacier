@@ -2515,3 +2515,45 @@ html[lang] body .title-people-heading {
   }
 }
 
+
+/* Inner-page mobile topbar: one centered Home pill, with AI Discovery only in the drawer. */
+@media (max-width:820px) {
+  .glacier-pagebar > .page-header-center {
+    position:absolute;
+    left:50%;
+    top:50%;
+    transform:translate(-50%,-50%);
+    grid-column:auto;
+    grid-row:auto;
+    justify-self:auto;
+    width:max-content;
+    min-width:0;
+    max-width:calc(100% - 7rem);
+  }
+
+  .glacier-pagebar .page-ai-header-link {
+    display:none !important;
+  }
+
+  .glacier-pagebar > .page-header-center > .home-header-link {
+    display:inline-flex;
+    width:auto;
+    min-width:0;
+    max-width:100%;
+    height:2.55rem;
+    align-items:center;
+    justify-content:center;
+    gap:.48rem;
+    padding:.3rem 1rem;
+    font-size:.76rem;
+    line-height:1;
+    white-space:nowrap;
+  }
+
+  .glacier-pagebar .home-header-label {
+    display:inline !important;
+    font-size:inherit;
+    line-height:1;
+  }
+}
+
