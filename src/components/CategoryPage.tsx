@@ -70,7 +70,7 @@ export default function CategoryPage() {
           href={returnPath}
           onClick={handleCategoryBack}
           aria-label={translate("Back")}
-          className="mb-7 inline-flex items-center gap-2 rounded-full border border-[var(--line)] px-4 py-2 text-sm text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]"
+          className="back-navigation-button mb-7 inline-flex items-center gap-2 rounded-full border border-[var(--line)] px-4 py-2 text-sm text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]"
         >
           <span aria-hidden="true">←</span>
           {translate("Back")}
@@ -87,7 +87,7 @@ export default function CategoryPage() {
               <button key={value} type="button" aria-pressed={kind === value} onClick={() => setKind(value)} className={kind === value ? 'recommendation-filter is-active' : 'recommendation-filter'}>{translate(label)}</button>
             ))}
           </div>
-          <label className="flex w-full items-center gap-3 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 py-3 sm:max-w-[320px]">
+          <label className="glacier-search-control flex w-full items-center gap-3 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 py-3 sm:max-w-[320px]">
             <span aria-hidden="true" className="text-lg text-[var(--accent)]">⌕</span>
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={translate('Search titles, genres or years')} aria-label={translate('Search the catalogue')} className="glacier-focus w-full bg-transparent text-sm text-[var(--text)] outline-none placeholder:text-[var(--muted)]" />
             {query && <button type="button" onClick={() => setQuery('')} className="text-xs text-[var(--muted)] hover:text-[var(--text)]">{translate('Clear')}</button>}
