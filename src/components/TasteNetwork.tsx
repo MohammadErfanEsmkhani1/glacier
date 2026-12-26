@@ -101,8 +101,10 @@ function titlePath(item: AiRecommendation) {
 function ProfileCore({ compact = false }: { compact?: boolean }) {
   return (
     <div className={[
-      'relative z-10 grid shrink-0 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-center shadow-[0_0_38px_rgba(0,0,0,.16)]',
-      compact ? 'h-24 w-24' : 'h-[112px] w-[112px]',
+      'z-10 grid place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-center shadow-[0_0_38px_rgba(0,0,0,.16)]',
+      compact
+        ? 'relative h-24 w-24 shrink-0'
+        : 'absolute left-1/2 top-1/2 h-[112px] w-[112px] -translate-x-1/2 -translate-y-1/2',
     ].join(' ')}>
       <span aria-hidden="true" className="taste-water-ripple absolute -inset-6 rounded-full border border-[var(--accent)]" />
       <span aria-hidden="true" className="taste-water-ripple taste-water-ripple-delayed absolute -inset-6 rounded-full border border-[var(--accent)]" />
