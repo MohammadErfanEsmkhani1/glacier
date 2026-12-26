@@ -3186,3 +3186,137 @@ html[lang] body .title-people-heading {
     background:color-mix(in srgb,var(--accent) 9%,#fff);
   }
 }
+
+
+/* Light-mode contrast pass for interactive controls across the site. */
+/* Keep the homepage dock/capsule untouched; these are the separate header actions. */
+:root[data-mode="light"] .glacier-homebar > .account-header-link,
+:root[data-mode="light"] .glacier-pagebar .home-header-link,
+:root[data-mode="light"] .glacier-homebar-utilities > .theme-control,
+:root[data-mode="light"] .glacier-homebar-utilities .language-switch-header-button,
+:root[data-mode="light"] .mobile-header-menu-trigger {
+  border-color:color-mix(in srgb,var(--text) 22%,var(--line));
+  box-shadow:0 4px 13px rgba(21,38,56,.13),inset 0 1px 0 rgba(255,255,255,.96);
+}
+
+:root[data-mode="light"] .glacier-homebar > .account-header-link,
+:root[data-mode="light"] .glacier-pagebar .home-header-link,
+:root[data-mode="light"] .glacier-homebar-utilities > .theme-control,
+:root[data-mode="light"] .glacier-homebar-utilities .language-switch-header-button {
+  background:color-mix(in srgb,var(--surface) 96%,var(--page));
+}
+
+/* Right-side drawer: make every navigational and settings action read as a control. */
+:root[data-mode="light"] .header-sidebar-item,
+:root[data-mode="light"] .header-sidebar-close,
+:root[data-mode="light"] .header-sidebar-theme,
+:root[data-mode="light"] .language-switch-sidebar-button,
+:root[data-mode="light"] .header-sidebar-admin-navigation .admin-nav-item {
+  border-color:color-mix(in srgb,var(--text) 22%,var(--line));
+  box-shadow:0 4px 12px rgba(21,38,56,.11),inset 0 1px 0 rgba(255,255,255,.94);
+}
+
+:root[data-mode="light"] .header-sidebar-item,
+:root[data-mode="light"] .header-sidebar-close,
+:root[data-mode="light"] .header-sidebar-theme,
+:root[data-mode="light"] .language-switch-sidebar-button,
+:root[data-mode="light"] .header-sidebar-admin-navigation .admin-nav-item {
+  background-color:color-mix(in srgb,var(--surface) 94%,var(--page));
+}
+
+:root[data-mode="light"] .header-sidebar-item:hover,
+:root[data-mode="light"] .header-sidebar-close:hover,
+:root[data-mode="light"] .header-sidebar-theme:hover,
+:root[data-mode="light"] .language-switch-sidebar-button:hover,
+:root[data-mode="light"] .header-sidebar-admin-navigation .admin-nav-item:hover {
+  border-color:color-mix(in srgb,var(--accent) 55%,var(--line));
+  box-shadow:0 6px 16px rgba(21,38,56,.14),inset 0 1px 0 rgba(255,255,255,.96);
+}
+
+/* Favorite actions are repeated on cards, title pages, and the account page. */
+:root[data-mode="light"] .favorite-action {
+  border-color:color-mix(in srgb,var(--text) 23%,var(--line));
+  background:color-mix(in srgb,var(--surface) 96%,var(--page));
+  color:var(--text);
+  box-shadow:0 3px 10px rgba(21,38,56,.12),inset 0 1px 0 rgba(255,255,255,.96);
+}
+
+:root[data-mode="light"] .favorite-action:hover {
+  border-color:color-mix(in srgb,var(--accent) 65%,var(--text));
+  background:color-mix(in srgb,var(--accent) 8%,var(--surface));
+  box-shadow:0 5px 14px rgba(21,38,56,.15),0 0 0 1px color-mix(in srgb,var(--accent) 12%,transparent);
+}
+
+:root[data-mode="light"] .favorite-action[aria-pressed="true"] {
+  border-color:color-mix(in srgb,var(--accent) 52%,var(--line));
+  background:color-mix(in srgb,var(--accent) 10%,var(--surface));
+}
+
+/* Movies / Series filters across the homepage and catalogue pages. */
+:root[data-mode="light"] .recommendation-filter {
+  border-color:color-mix(in srgb,var(--text) 23%,var(--line));
+  background:var(--surface);
+  color:var(--text);
+  box-shadow:0 3px 10px rgba(21,38,56,.11),inset 0 1px 0 rgba(255,255,255,.96);
+}
+
+:root[data-mode="light"] .recommendation-filter:hover {
+  border-color:color-mix(in srgb,var(--accent) 62%,var(--text));
+  box-shadow:0 5px 13px rgba(21,38,56,.14);
+}
+
+:root[data-mode="light"] .recommendation-filter.is-active {
+  border-color:color-mix(in srgb,var(--accent) 75%,var(--text));
+  box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 22%,transparent),inset 0 1px 0 rgba(255,255,255,.38);
+}
+
+/* The home-page Browse all categories action. */
+:root[data-mode="light"] .recommendations-atmosphere a[href$="/categories"] {
+  border-color:color-mix(in srgb,var(--text) 24%,var(--line));
+  background:var(--surface);
+  box-shadow:0 4px 13px rgba(21,38,56,.12),inset 0 1px 0 rgba(255,255,255,.96);
+}
+
+:root[data-mode="light"] .recommendations-atmosphere a[href$="/categories"]:hover {
+  border-color:color-mix(in srgb,var(--accent) 62%,var(--text));
+  box-shadow:0 6px 16px rgba(21,38,56,.15);
+}
+
+/* Back controls on title, catalogue, and account pages. */
+:root[data-mode="light"] .back-navigation-button {
+  border-color:color-mix(in srgb,var(--text) 24%,var(--line));
+  box-shadow:0 4px 12px rgba(21,38,56,.12),inset 0 1px 0 rgba(255,255,255,.92);
+}
+
+:root[data-mode="light"] .back-navigation-button:hover {
+  border-color:color-mix(in srgb,var(--accent) 60%,var(--text));
+  box-shadow:0 6px 15px rgba(21,38,56,.15);
+}
+
+/* Public search surfaces, including catalogue search and the AI Discovery prompt. */
+:root[data-mode="light"] .glacier-search-control {
+  border-color:color-mix(in srgb,var(--text) 22%,var(--line));
+  box-shadow:0 5px 16px rgba(21,38,56,.12),inset 0 1px 0 rgba(255,255,255,.96);
+}
+
+:root[data-mode="light"] .glacier-search-control:focus-within {
+  border-color:color-mix(in srgb,var(--accent) 65%,var(--text));
+  box-shadow:0 6px 18px rgba(21,38,56,.14),0 0 0 2px color-mix(in srgb,var(--accent) 16%,transparent);
+}
+
+:root[data-mode="light"] .admin-search-wrap .admin-search-field,
+:root[data-mode="light"] input.admin-field[placeholder*="Search"],
+:root[data-mode="light"] input.admin-field[placeholder*="search"],
+:root[data-mode="light"] input[role="combobox"] {
+  border-color:color-mix(in srgb,var(--text) 23%,var(--line));
+  background:var(--surface);
+  box-shadow:0 3px 10px rgba(21,38,56,.11),inset 0 1px 0 rgba(255,255,255,.96);
+}
+
+:root[data-mode="light"] .admin-search-wrap:focus-within .admin-search-field,
+:root[data-mode="light"] input.admin-field[placeholder*="Search"]:focus,
+:root[data-mode="light"] input.admin-field[placeholder*="search"]:focus,
+:root[data-mode="light"] input[role="combobox"]:focus {
+  border-color:color-mix(in srgb,var(--accent) 65%,var(--text));
+  box-shadow:0 4px 13px rgba(21,38,56,.13),0 0 0 2px color-mix(in srgb,var(--accent) 16%,transparent);
+}
