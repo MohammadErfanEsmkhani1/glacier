@@ -283,10 +283,10 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
       </div>
 
       <div className="mt-4 grid gap-3 md:grid-cols-2">
-        <label className="admin-label">Source name
+        <label className="admin-label">{translateAdminText("Source name")}
           <input value={sourceName} onChange={(event) => setSourceName(event.target.value)} className="admin-field mt-2" placeholder={translateAdminText("e.g. IMVBox dataset")} />
         </label>
-        <label className="admin-label">Reuse licence / permission basis
+        <label className="admin-label">{translateAdminText("Reuse licence / permission basis")}
           <input value={sourceLicense} onChange={(event) => setSourceLicense(event.target.value)} className="admin-field mt-2" placeholder={translateAdminText("Unverified — review before approval")} />
         </label>
       </div>
@@ -296,12 +296,12 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
           <h4 className="text-sm font-semibold text-[var(--text)]">{translateAdminText("Upload a dataset")}</h4>
           <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{translateAdminText("CSV, TSV, JSON, XLSX and XLS are supported. The first worksheet is used for Excel files. The Wikipedia movie-plots dataset includes long plots and shorter summaries; the CMU corpus can be joined from its extracted metadata, plot, and optional character files.")}</p>
           <label className="admin-secondary mt-3 inline-flex cursor-pointer items-center justify-center">
-            {reading ? 'Reading source…' : 'Choose CSV / Excel / JSON'}
+            {reading ? translateAdminText('Reading source…') : translateAdminText('Choose CSV / Excel / JSON')}
             <input type="file" accept=".csv,.tsv,.txt,.json,.xlsx,.xls" disabled={reading || importing} onChange={(event) => void handleFile(event.target.files?.[0])} className="sr-only" />
           </label>
           <div className="mt-3 flex flex-wrap gap-2">
             <label className="admin-secondary inline-flex cursor-pointer items-center justify-center">
-              Select extracted CMU files
+              {translateAdminText("Select extracted CMU files")}
               <input type="file" accept=".tsv,.txt" multiple disabled={reading || importing} onChange={(event) => void handleCmuFiles(Array.from(event.target.files ?? []))} className="sr-only" />
             </label>
             <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent(importTemplate)} download="glacier-ai-import-template.csv" className="text-xs text-[var(--accent)] underline">{translateAdminText("Download CSV template")}</a>
@@ -316,7 +316,7 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
         <div className="rounded-xl border border-[var(--line)] p-4">
           <h4 className="text-sm font-semibold text-[var(--text)]">{translateAdminText("Fetch a public URL")}</h4>
           <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{translateAdminText("Fetches JSON/CSV feeds or structured metadata from a public title page. The current importer supports the listed Iranian sources and GitHub-hosted datasets; it does not bypass login or anti-bot controls.")}</p>
-          <label className="admin-label mt-3">Public HTTPS URL
+          <label className="admin-label mt-3">{translateAdminText("Public HTTPS URL")}
             <input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} className="admin-field mt-2" placeholder={translateAdminText("https://…")} />
           </label>
           <button type="button" disabled={reading || importing || !sourceUrl.trim()} onClick={() => void fetchUrl()} className="admin-secondary mt-3">{reading ? translateAdminText('Fetching…') : translateAdminText('Fetch URL and prepare import')}</button>
