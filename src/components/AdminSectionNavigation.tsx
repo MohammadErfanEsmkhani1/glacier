@@ -1,5 +1,6 @@
-export type AdminTab =
 import { translateAdminText } from '../lib/adminI18n'
+
+export type AdminTab =
   | 'catalogue'
   | 'downloads'
   | 'subtitles'
@@ -66,7 +67,7 @@ export default function AdminSectionNavigation({ activeTab, onSelect, className 
   return (
     <nav className={className} role="tablist" aria-label="Admin sections">
       {adminTabGroups.map((group) => (
-        <div key={translateAdminText(group.label)} className="admin-nav-group">
+        <div key={group.label} className="admin-nav-group">
           <p className="admin-nav-group-label">{group.label}</p>
           <div className="admin-nav-group-items">
             {group.items.map(([key, label]) => (
