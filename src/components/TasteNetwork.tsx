@@ -159,8 +159,8 @@ export default function TasteNetwork({ items, catalog }: Props) {
 
       <div className="relative z-10 flex flex-col items-start gap-4 border-b border-[var(--line)] px-5 py-5 sm:flex-row sm:items-end sm:justify-between sm:px-7 sm:py-6">
         <div>
-          <p className="text-[9px] font-semibold uppercase tracking-[.28em] text-[var(--accent)] sm:text-[10px]">{translate('TASTE DNA')}</p>
-          <h3 className="mt-2 font-serif text-2xl text-[var(--text)] sm:text-3xl">{translate('Your taste, mapped.')}</h3>
+          <p className="text-[9px] font-semibold uppercase tracking-[.28em] text-[var(--accent)] sm:text-[10px]">{translate('DNA MAPPED')}</p>
+          <h3 className="mt-2 font-serif text-2xl text-[var(--text)] sm:text-3xl">{translate('Your DNA taste')}</h3>
           <p className="mt-2 max-w-xl text-xs leading-6 text-[var(--muted)] sm:text-sm">{translate('A connected map shaped by the titles you save and explore.')}</p>
         </div>
         <div className="flex items-center gap-3 rounded-full border border-[var(--line)] bg-[var(--page)] px-4 py-2 text-[10px] text-[var(--text)]">
