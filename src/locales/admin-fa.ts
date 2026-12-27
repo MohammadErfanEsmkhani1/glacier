@@ -579,7 +579,9 @@ const adminFa: Record<string, string> = {
   "exact match": "تطبیق دقیق",
   "records.": "رکورد.",
   "English": "انگلیسی",
-  "Persian": "فارسی"
+  "Persian": "فارسی",
+  "Active file: ": "فایل فعال: ",
+  "Clear people search": "پاک کردن جست‌وجوی افراد"
 }
 
 export default adminFa
