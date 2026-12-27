@@ -450,7 +450,7 @@ export default function AiSubtitleAdmin({ titles }: Props) {
 
           <div className="mt-7">
             <div className="flex items-center justify-between gap-3"><h3 className="font-serif text-xl text-[var(--text)]">{translateAdminText("Uploaded tracks")}</h3><button type="button" onClick={() => void loadTracks()} className="text-xs text-[var(--accent)] underline">{translateAdminText("Refresh")}</button></div>
-            {loading ? <p className="mt-3 text-xs text-[var(--muted)]">{translateAdminText("Loading tracks…")}</p> {translateAdminText(": tracks.length === 0 ?")} <p className="mt-3 rounded-xl border border-dashed border-[var(--line)] p-4 text-xs text-[var(--muted)]">{translateAdminText("No subtitle tracks have been uploaded.")}</p> : <div className="mt-3 space-y-3">
+            {loading ? <p className="mt-3 text-xs text-[var(--muted)]">{translateAdminText("Loading tracks…")}</p> : tracks.length === 0 ? <p className="mt-3 rounded-xl border border-dashed border-[var(--line)] p-4 text-xs text-[var(--muted)]">{translateAdminText("No subtitle tracks have been uploaded.")}</p> : <div className="mt-3 space-y-3">
               {tracks.map((track) => {
                 const item = titles.find((candidate) => candidate.id === track.title_id)
                 const permissions = permissionEdits[track.id] ?? { allowAi: track.allow_ai, allowDownload: track.allow_download }
