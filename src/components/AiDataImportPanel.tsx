@@ -1,3 +1,4 @@
+import { translateAdminText } from '../lib/adminI18n'
 import { useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fetchAllPages } from '../lib/paginatedQuery'
@@ -275,25 +276,25 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
     <section className="mt-6 rounded-2xl border border-[var(--line)] bg-[var(--page)]/60 p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="font-serif text-xl text-[var(--text)]">External data gathering</h3>
-          <p className="mt-1 max-w-3xl text-xs leading-5 text-[var(--muted)]">Bring in bilingual datasets, JSON feeds, and public title pages. Every imported document is saved as a draft and must be checked before approval.</p>
+          <h3 className="font-serif text-xl text-[var(--text)]">{translateAdminText("External data gathering")}</h3>
+          <p className="mt-1 max-w-3xl text-xs leading-5 text-[var(--muted)]">{translateAdminText("Bring in bilingual datasets, JSON feeds, and public title pages. Every imported document is saved as a draft and must be checked before approval.")}</p>
         </div>
-        <span className="rounded-full border border-[var(--line)] px-3 py-1 text-[10px] text-[var(--muted)]">CSV · Excel · JSON · URL</span>
+        <span className="rounded-full border border-[var(--line)] px-3 py-1 text-[10px] text-[var(--muted)]">{translateAdminText("CSV · Excel · JSON · URL")}</span>
       </div>
 
       <div className="mt-4 grid gap-3 md:grid-cols-2">
         <label className="admin-label">Source name
-          <input value={sourceName} onChange={(event) => setSourceName(event.target.value)} className="admin-field mt-2" placeholder="e.g. IMVBox dataset" />
+          <input value={sourceName} onChange={(event) => setSourceName(event.target.value)} className="admin-field mt-2" placeholder={translateAdminText("e.g. IMVBox dataset")} />
         </label>
         <label className="admin-label">Reuse licence / permission basis
-          <input value={sourceLicense} onChange={(event) => setSourceLicense(event.target.value)} className="admin-field mt-2" placeholder="Unverified — review before approval" />
+          <input value={sourceLicense} onChange={(event) => setSourceLicense(event.target.value)} className="admin-field mt-2" placeholder={translateAdminText("Unverified — review before approval")} />
         </label>
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-[var(--line)] p-4">
-          <h4 className="text-sm font-semibold text-[var(--text)]">Upload a dataset</h4>
-          <p className="mt-1 text-xs leading-5 text-[var(--muted)]">CSV, TSV, JSON, XLSX and XLS are supported. The first worksheet is used for Excel files. The Wikipedia movie-plots dataset includes long plots and shorter summaries; the CMU corpus can be joined from its extracted metadata, plot, and optional character files.</p>
+          <h4 className="text-sm font-semibold text-[var(--text)]">{translateAdminText("Upload a dataset")}</h4>
+          <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{translateAdminText("CSV, TSV, JSON, XLSX and XLS are supported. The first worksheet is used for Excel files. The Wikipedia movie-plots dataset includes long plots and shorter summaries; the CMU corpus can be joined from its extracted metadata, plot, and optional character files.")}</p>
           <label className="admin-secondary mt-3 inline-flex cursor-pointer items-center justify-center">
             {reading ? 'Reading source…' : 'Choose CSV / Excel / JSON'}
             <input type="file" accept=".csv,.tsv,.txt,.json,.xlsx,.xls" disabled={reading || importing} onChange={(event) => void handleFile(event.target.files?.[0])} className="sr-only" />
@@ -303,90 +304,90 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
               Select extracted CMU files
               <input type="file" accept=".tsv,.txt" multiple disabled={reading || importing} onChange={(event) => void handleCmuFiles(Array.from(event.target.files ?? []))} className="sr-only" />
             </label>
-            <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent(importTemplate)} download="glacier-ai-import-template.csv" className="text-xs text-[var(--accent)] underline">Download CSV template</a>
-            <button type="button" className="text-xs text-[var(--accent)] underline" onClick={() => { setSourceName('IMVBox Persian movie dataset'); setSourceLicense('Dataset repository is MIT-licensed; underlying IMVBox content reuse rights are not verified.') }}>Prepare for IMVBox dataset</button>
-            <button type="button" className="text-xs text-[var(--accent)] underline" onClick={() => { setSourceName('Wikipedia Movie Plots with AI Plot Summaries'); setSourceLicense('CC BY-SA 4.0 — preserve attribution and share-alike terms; verify source record provenance.') }}>Prepare for Wikipedia plots dataset</button>
-            <a href="https://huggingface.co/datasets/vishnupriyavr/wiki-movie-plots-with-summaries/resolve/main/wiki_movie_plots_deduped_with_summaries.csv" target="_blank" rel="noreferrer" className="text-xs text-[var(--accent)] underline">Download Wikipedia plots CSV (94.6 MB)</a>
-            <a href="https://www.cs.cmu.edu/~ark/personas/data/MovieSummaries.tar.gz" target="_blank" rel="noreferrer" className="text-xs text-[var(--accent)] underline">Download CMU corpus archive (46 MB)</a>
-            <a href="https://github.com/mohammad26845/persian_movie_dataset" target="_blank" rel="noreferrer" className="text-xs text-[var(--accent)] underline">Dataset repository</a>
+            <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent(importTemplate)} download="glacier-ai-import-template.csv" className="text-xs text-[var(--accent)] underline">{translateAdminText("Download CSV template")}</a>
+            <button type="button" className="text-xs text-[var(--accent)] underline" onClick={() => { setSourceName('IMVBox Persian movie dataset'); setSourceLicense('Dataset repository is MIT-licensed; underlying IMVBox content reuse rights are not verified.') }}>{translateAdminText("Prepare for IMVBox dataset")}</button>
+            <button type="button" className="text-xs text-[var(--accent)] underline" onClick={() => { setSourceName('Wikipedia Movie Plots with AI Plot Summaries'); setSourceLicense('CC BY-SA 4.0 — preserve attribution and share-alike terms; verify source record provenance.') }}>{translateAdminText("Prepare for Wikipedia plots dataset")}</button>
+            <a href="https://huggingface.co/datasets/vishnupriyavr/wiki-movie-plots-with-summaries/resolve/main/wiki_movie_plots_deduped_with_summaries.csv" target="_blank" rel="noreferrer" className="text-xs text-[var(--accent)] underline">{translateAdminText("Download Wikipedia plots CSV (94.6 MB)")}</a>
+            <a href="https://www.cs.cmu.edu/~ark/personas/data/MovieSummaries.tar.gz" target="_blank" rel="noreferrer" className="text-xs text-[var(--accent)] underline">{translateAdminText("Download CMU corpus archive (46 MB)")}</a>
+            <a href="https://github.com/mohammad26845/persian_movie_dataset" target="_blank" rel="noreferrer" className="text-xs text-[var(--accent)] underline">{translateAdminText("Dataset repository")}</a>
           </div>
         </div>
 
         <div className="rounded-xl border border-[var(--line)] p-4">
-          <h4 className="text-sm font-semibold text-[var(--text)]">Fetch a public URL</h4>
-          <p className="mt-1 text-xs leading-5 text-[var(--muted)]">Fetches JSON/CSV feeds or structured metadata from a public title page. The current importer supports the listed Iranian sources and GitHub-hosted datasets; it does not bypass login or anti-bot controls.</p>
+          <h4 className="text-sm font-semibold text-[var(--text)]">{translateAdminText("Fetch a public URL")}</h4>
+          <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{translateAdminText("Fetches JSON/CSV feeds or structured metadata from a public title page. The current importer supports the listed Iranian sources and GitHub-hosted datasets; it does not bypass login or anti-bot controls.")}</p>
           <label className="admin-label mt-3">Public HTTPS URL
-            <input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} className="admin-field mt-2" placeholder="https://…" />
+            <input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} className="admin-field mt-2" placeholder={translateAdminText("https://…")} />
           </label>
           <button type="button" disabled={reading || importing || !sourceUrl.trim()} onClick={() => void fetchUrl()} className="admin-secondary mt-3">{reading ? 'Fetching…' : 'Fetch URL and prepare import'}</button>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className="text-xs text-[var(--accent)] underline" onClick={() => void fetchUrl(imvboxCsv, 'IMVBox Persian movie dataset', 'Dataset repository is MIT-licensed; underlying IMVBox content reuse rights are not verified.')}>Load IMVBox CSV</button>
-            <button type="button" className="text-xs text-[var(--accent)] underline" onClick={() => void fetchUrl(persianCinemaJson, 'Persian Cinema JSON', 'Repository states non-commercial use; upstream content permissions are not verified.')}>Load Persian Cinema JSON</button>
+            <button type="button" className="text-xs text-[var(--accent)] underline" onClick={() => void fetchUrl(imvboxCsv, 'IMVBox Persian movie dataset', 'Dataset repository is MIT-licensed; underlying IMVBox content reuse rights are not verified.')}>{translateAdminText("Load IMVBox CSV")}</button>
+            <button type="button" className="text-xs text-[var(--accent)] underline" onClick={() => void fetchUrl(persianCinemaJson, 'Persian Cinema JSON', 'Repository states non-commercial use; upstream content permissions are not verified.')}>{translateAdminText("Load Persian Cinema JSON")}</button>
           </div>
         </div>
       </div>
 
       <div className="mt-4 rounded-xl border border-[var(--line)] p-4">
-        <h4 className="text-sm font-semibold text-[var(--text)]">Persian and bilingual source directory</h4>
+        <h4 className="text-sm font-semibold text-[var(--text)]">{translateAdminText("Persian and bilingual source directory")}</h4>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <div className="text-xs leading-5">
-            <p className="font-semibold text-[var(--text)]">IMVBox dataset</p>
-            <p className="text-[var(--muted)]">CSV/XLSX, 1,400+ records reported in 2021, with Persian/English titles and storylines. Older data; verify current title matches and rights.</p>
-            <a href="https://github.com/mohammad26845/persian_movie_dataset" target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">Open dataset</a>
+            <p className="font-semibold text-[var(--text)]">{translateAdminText("IMVBox dataset")}</p>
+            <p className="text-[var(--muted)]">{translateAdminText("CSV/XLSX, 1,400+ records reported in 2021, with Persian/English titles and storylines. Older data; verify current title matches and rights.")}</p>
+            <a href="https://github.com/mohammad26845/persian_movie_dataset" target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">{translateAdminText("Open dataset")}</a>
           </div>
           <div className="text-xs leading-5">
-            <p className="font-semibold text-[var(--text)]">Wikidata</p>
-            <p className="text-[var(--muted)]">Already connected in Find free source material. Best for multilingual identifiers, labels, dates, cast and crew facts.</p>
-            <a href="https://www.wikidata.org/" target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">Open Wikidata</a>
+            <p className="font-semibold text-[var(--text)]">{translateAdminText("Wikidata")}</p>
+            <p className="text-[var(--muted)]">{translateAdminText("Already connected in Find free source material. Best for multilingual identifiers, labels, dates, cast and crew facts.")}</p>
+            <a href="https://www.wikidata.org/" target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">{translateAdminText("Open Wikidata")}</a>
           </div>
           <div className="text-xs leading-5">
-            <p className="font-semibold text-[var(--text)]">Filimo / Namava</p>
-            <p className="text-xs text-[var(--muted)]">Persian CSV/Excel/JSON files with title and synopsis columns are supported. Filimo's movie_ids.csv is only an ID/title list; its 36.7 GB subtitle corpus needs a separate preprocessing pipeline and cannot be uploaded here directly.</p>
-            <p className="text-[var(--muted)]">Use a public movie or episode page URL. Site layout and access may change; only metadata exposed by the page is extracted.</p>
-            <span className="flex gap-2"><a href="https://www.filimo.com/" target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">Filimo</a><a href="https://www.namava.ir/" target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">Namava</a></span>
+            <p className="font-semibold text-[var(--text)]">{translateAdminText("Filimo / Namava")}</p>
+            <p className="text-xs text-[var(--muted)]">{translateAdminText("Persian CSV/Excel/JSON files with title and synopsis columns are supported. Filimo's movie_ids.csv is only an ID/title list; its 36.7 GB subtitle corpus needs a separate preprocessing pipeline and cannot be uploaded here directly.")}</p>
+            <p className="text-[var(--muted)]">{translateAdminText("Use a public movie or episode page URL. Site layout and access may change; only metadata exposed by the page is extracted.")}</p>
+            <span className="flex gap-2"><a href="https://www.filimo.com/" target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">{translateAdminText("Filimo")}</a><a href="https://www.namava.ir/" target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">{translateAdminText("Namava")}</a></span>
           </div>
           <div className="text-xs leading-5">
-            <p className="font-semibold text-[var(--text)]">Owrang Ganjineh Films</p>
-            <p className="text-[var(--muted)]">Bilingual film metadata index. Open a detail page in Persian or English and paste its URL above. Check translation accuracy and source terms.</p>
-            <a href="https://owrang.org/films/" target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">Open Owrang Films</a>
+            <p className="font-semibold text-[var(--text)]">{translateAdminText("Owrang Ganjineh Films")}</p>
+            <p className="text-[var(--muted)]">{translateAdminText("Bilingual film metadata index. Open a detail page in Persian or English and paste its URL above. Check translation accuracy and source terms.")}</p>
+            <a href="https://owrang.org/films/" target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">{translateAdminText("Open Owrang Films")}</a>
           </div>
           <div className="text-xs leading-5">
-            <p className="font-semibold text-[var(--text)]">Persian Cinema JSON</p>
-            <p className="text-[var(--muted)]">Bilingual Top IMDb movie records and Persian actor/actress profiles. Archived project; its README states non-commercial use, but upstream data rights need review.</p>
-            <a href="https://github.com/modos/persian-cinema-json" target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">Open JSON project</a>
+            <p className="font-semibold text-[var(--text)]">{translateAdminText("Persian Cinema JSON")}</p>
+            <p className="text-[var(--muted)]">{translateAdminText("Bilingual Top IMDb movie records and Persian actor/actress profiles. Archived project; its README states non-commercial use, but upstream data rights need review.")}</p>
+            <a href="https://github.com/modos/persian-cinema-json" target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">{translateAdminText("Open JSON project")}</a>
           </div>
         </div>
       </div>
 
-      {error && <p role="alert" className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">{error}</p>}
-      {status && <p role="status" className="mt-4 rounded-lg border border-[var(--line)] p-3 text-xs leading-5 text-[var(--muted)]">{status}</p>}
-      {progress && <p className="mt-2 text-xs font-medium text-[var(--accent)]">{progress}</p>}
+      {error && <p role="alert" className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">{translateAdminText(error)}</p>}
+      {status && <p role="status" className="mt-4 rounded-lg border border-[var(--line)] p-3 text-xs leading-5 text-[var(--muted)]">{translateAdminText(status)}</p>}
+      {progress && <p className="mt-2 text-xs font-medium text-[var(--accent)]">{translateAdminText(progress)}</p>}
 
       {queue.length > 0 && (
         <div className="mt-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="text-xs text-[var(--muted)]">{queue.length} records · {matchedCount} exact title matches · {queue.length - matchedCount} unmatched / ambiguous · {remainingCount} waiting for import</div>
+            <div className="text-xs text-[var(--muted)]">{queue.length} {translateAdminText('records')} · {matchedCount} {translateAdminText('exact title matches')} · {queue.length - matchedCount} {translateAdminText('unmatched / ambiguous')} · {remainingCount} {translateAdminText('waiting for import')}</div>
             <button type="button" disabled={importing || reading || remainingCount === 0} onClick={() => void importMatchedDrafts()} className="admin-primary">{importing ? 'Importing drafts…' : 'Import next 100 matched records as drafts'}</button>
           </div>
           <div className="mt-3 overflow-x-auto rounded-xl border border-[var(--line)]">
             <table className="w-full min-w-[620px] text-left text-xs">
-              <thead className="bg-[var(--surface)] text-[var(--muted)]"><tr><th className="p-3">External title</th><th className="p-3">Year</th><th className="p-3">Language data</th><th className="p-3">Glacier match</th><th className="p-3">Import status</th></tr></thead>
+              <thead className="bg-[var(--surface)] text-[var(--muted)]"><tr><th className="p-3">{translateAdminText("External title")}</th><th className="p-3">{translateAdminText("Year")}</th><th className="p-3">{translateAdminText("Language data")}</th><th className="p-3">{translateAdminText("Glacier match")}</th><th className="p-3">{translateAdminText("Import status")}</th></tr></thead>
               <tbody>
                 {preview.map((item) => <tr key={item.key} className="border-t border-[var(--line)]">
                   <td className="p-3"><span className="font-medium text-[var(--text)]">{item.record.titleEnglish || item.record.titlePersian}</span>{item.record.titlePersian && item.record.titleEnglish && <span className="block text-[var(--muted)]">{item.record.titlePersian}</span>}</td>
                   <td className="p-3 text-[var(--muted)]">{item.record.year ?? '—'}</td>
                   <td className="p-3 text-[var(--muted)]">{[item.record.synopsisEnglish ? 'EN' : '', item.record.synopsisPersian ? 'FA' : ''].filter(Boolean).join(' + ') || item.record.language.toUpperCase()}</td>
-                  <td className="p-3 text-[var(--muted)]">{item.matchedTitle || 'No exact match'}</td>
-                  <td className="p-3">{importedKeys.has(item.key) ? 'Draft saved' : item.titleId ? 'Ready' : 'Review needed'}</td>
+                  <td className="p-3 text-[var(--muted)]">{translateAdminText(item.matchedTitle || 'No exact match')}</td>
+                  <td className="p-3">{importedKeys.has(item.key) ? translateAdminText('Draft saved') : item.titleId ? translateAdminText('Ready') : translateAdminText('Review needed')}</td>
                 </tr>)}
               </tbody>
             </table>
           </div>
-          {queue.length > preview.length && <p className="mt-2 text-[10px] text-[var(--muted)]">Showing the first {preview.length} records. Batch import processes exact matches throughout the full file.</p>}
+          {queue.length > {translateAdminText("preview.length &&")} <p className="mt-2 text-[10px] text-[var(--muted)]">Showing the first {preview.length} records. Batch import processes exact matches throughout the full file.</p>}
         </div>
       )}
 
-      <p className="mt-4 text-[10px] leading-5 text-[var(--muted)]">Imports are draft-only and do not change the movie catalogue. A missing copyright notice does not itself establish permission to republish text. Keep the original URL, verify reuse terms, and write an original synopsis when the source text cannot be reused. File imports are capped at 50,000 records and 150 MB; URL imports are capped at 2 MB. Large files may require a desktop browser with sufficient memory. For CMU, extract the archive first and select movie.metadata.tsv, plot_summaries.txt, and optionally character.metadata.tsv together. Excel reading loads the official SheetJS 0.20.3 browser module from its CDN.</p>
+      <p className="mt-4 text-[10px] leading-5 text-[var(--muted)]">{translateAdminText("Imports are draft-only and do not change the movie catalogue. A missing copyright notice does not itself establish permission to republish text. Keep the original URL, verify reuse terms, and write an original synopsis when the source text cannot be reused. File imports are capped at 50,000 records and 150 MB; URL imports are capped at 2 MB. Large files may require a desktop browser with sufficient memory. For CMU, extract the archive first and select movie.metadata.tsv, plot_summaries.txt, and optionally character.metadata.tsv together. Excel reading loads the official SheetJS 0.20.3 browser module from its CDN.")}</p>
     </section>
   )
 }
