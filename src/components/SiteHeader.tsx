@@ -31,7 +31,7 @@ export default function SiteHeader({ mode, onToggleMode }: Props) {
       </a>
       <nav className="page-header-center" aria-label={translate('Primary navigation')}>
         <a href={localizePath('/')} aria-label={translate('Home')} className="home-header-link"><span aria-hidden="true">⌂</span><span className="home-header-label">{translate("Home")}</span></a>
-        <a href={localizePath('/ai-discovery')} aria-label={translate('AI Discovery')} className="home-header-link page-ai-header-link">
+        <a href={localizePath('/ai-discovery')} aria-label={translate('Detective')} className="home-header-link page-ai-header-link">
           <svg viewBox="0 0 32 32" width="17" height="17" fill="none" stroke="currentColor" aria-hidden="true">
             <path d="M8 3c16 5 0 21 16 26M24 3C8 8 24 24 8 29" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
                   <path d="M10 7h12M9 14h14M9 21h14M10 27h12" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" opacity=".55" />
