@@ -2159,20 +2159,30 @@ html[lang] body .title-people-heading {
 
 }
 
-/* Reduce banner zoom progressively on narrow phones to avoid over-cropping. */
+/* Below 560px, remove the desktop image overscan and size the image to the banner itself. */
 @media (max-width: 560px) {
   .title-page-main .title-page-banner-image {
-    transform: scale(1.06);
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: scale(1.09);
   }
 }
-@media (max-width: 480px) {
-  .title-page-main .title-page-banner-image {
-    transform: scale(1.04);
+
+/* Support very narrow viewports without inheriting the site's 320px body minimum. */
+@media (max-width: 319px) {
+  .title-page-main {
+    width: 100vw;
+    min-width: 0;
   }
-}
-@media (max-width: 400px) {
+  .title-page-main .title-page-banner {
+    width: 100vw;
+  }
   .title-page-main .title-page-banner-image {
-    transform: scale(1.02);
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: scale(1);
   }
 }
 
