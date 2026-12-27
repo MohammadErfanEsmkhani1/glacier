@@ -2159,6 +2159,23 @@ html[lang] body .title-people-heading {
 
 }
 
+/* Reduce banner zoom progressively on narrow phones to avoid over-cropping. */
+@media (max-width: 560px) {
+  .title-page-main .title-page-banner-image {
+    transform: scale(1.06);
+  }
+}
+@media (max-width: 480px) {
+  .title-page-main .title-page-banner-image {
+    transform: scale(1.04);
+  }
+}
+@media (max-width: 400px) {
+  .title-page-main .title-page-banner-image {
+    transform: scale(1.02);
+  }
+}
+
 @keyframes taste-water-ripple {
   0% {
     transform: scale(.88);
