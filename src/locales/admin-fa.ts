@@ -594,7 +594,17 @@ const adminFa: Record<string, string> = {
   "Font storage is not set up yet. Apply the language-font migration in Supabase before uploading files.": "فضای ذخیره فونت هنوز راه‌اندازی نشده است. پیش از بارگذاری فایل‌ها، مهاجرت فونت زبان را در Supabase اجرا کنید.",
   "Download URL": "نشانی دانلود",
   "track label": "برچسب زیرنویس",
-  "Some sources could not be searched: ": "جست‌وجو در برخی منابع ممکن نشد: "
+  "Some sources could not be searched: ": "جست‌وجو در برخی منابع ممکن نشد: ",
+  "Recently watched eyebrow": "متن بالای بخش تماشاهای اخیر",
+  "Favorites eyebrow": "متن بالای بخش علاقه‌مندی‌ها",
+  "Recently watched heading": "عنوان بخش تماشاهای اخیر",
+  "Favorites heading": "عنوان بخش علاقه‌مندی‌ها",
+  "Empty recently watched message": "پیام خالی بودن تماشاهای اخیر",
+  "Empty favorites message": "پیام خالی بودن علاقه‌مندی‌ها",
+  "Card 1": "کارت ۱",
+  "Card 2": "کارت ۲",
+  "Card 3": "کارت ۳",
+  "Account": "حساب"
 }
 
 export default adminFa
