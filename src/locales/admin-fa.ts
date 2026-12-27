@@ -587,7 +587,13 @@ const adminFa: Record<string, string> = {
   "Unverified — review before approval": "تأییدنشده — پیش از تأیید بررسی شود",
   "e.g. Persian release subtitles": "مثلاً زیرنویس نسخه فارسی",
   "Required credit or source notice…": "ذکر منبع یا اعتباردهی الزامی…",
-  "Adding cast members": "در حال افزودن بازیگران"
+  "Adding cast members": "در حال افزودن بازیگران",
+  "Database response: ": "پاسخ پایگاه داده: ",
+  "Persian section translations are not available yet. Apply the localization migration before saving Persian content.": "ترجمه‌های فارسی بخش‌ها هنوز در دسترس نیستند. پیش از ذخیره محتوای فارسی، مهاجرت بومی‌سازی را اجرا کنید.",
+  "Persian SEO storage is not available yet. Apply the localization migration before saving.": "فضای ذخیره‌سازی سئوی فارسی هنوز در دسترس نیست. پیش از ذخیره، مهاجرت بومی‌سازی را اجرا کنید.",
+  "Font storage is not set up yet. Apply the language-font migration in Supabase before uploading files.": "فضای ذخیره فونت هنوز راه‌اندازی نشده است. پیش از بارگذاری فایل‌ها، مهاجرت فونت زبان را در Supabase اجرا کنید.",
+  "Download URL": "نشانی دانلود",
+  "track label": "برچسب زیرنویس"
 }
 
 export default adminFa
