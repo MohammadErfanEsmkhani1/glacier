@@ -111,6 +111,7 @@ export default function AdminPage() {
   const [wikipediaError, setWikipediaError] = useState('')
   const [wikipediaInfo, setWikipediaInfo] = useState('')
   const [wikipediaSelectedUrl, setWikipediaSelectedUrl] = useState('')
+  const isWikipediaBusy = wikipediaSearching || wikipediaLoading
   const [downloadSearch, setDownloadSearch] = useState('')
   const [downloadSearchOpen, setDownloadSearchOpen] = useState(false)
   const downloadPickerRef = useRef<HTMLDivElement>(null)
@@ -554,7 +555,7 @@ export default function AdminPage() {
     event.preventDefault()
     const formDraft = mode === 'edit' ? draft : addDraft
     const targetId = mode === 'edit' ? editTitleId : null
-    if (!supabase || (mode === 'edit' && !targetId) || (mode === 'add' && (quickAddOperations > 0 || wikipediaLoading))) return
+    if (!supabase || (mode === 'edit' && !targetId) || (mode === 'add' && (quickAddOperations > 0 || isWikipediaBusy))) return
     setBusy(true)
     setNotice('')
 
@@ -1185,13 +1186,13 @@ export default function AdminPage() {
               </>}
           </section>
 
-          {addModalOpen && <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/70 p-3 sm:p-6" role="presentation" onMouseDown={(event) => { if (!wikipediaLoading && event.target === event.currentTarget) setAddModalOpen(false) }}>
-            <div role="dialog" aria-modal="true" aria-busy={wikipediaLoading} aria-labelledby="add-title-modal-heading" className="wikipedia-title-modal admin-panel relative my-0 min-h-0 w-full max-w-3xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto shadow-2xl">
+          {addModalOpen && <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/70 p-3 sm:p-6" role="presentation" onMouseDown={(event) => { if (!isWikipediaBusy && event.target === event.currentTarget) setAddModalOpen(false) }}>
+            <div role="dialog" aria-modal="true" aria-busy={isWikipediaBusy} aria-labelledby="add-title-modal-heading" className="wikipedia-title-modal admin-panel relative my-0 min-h-0 w-full max-w-3xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto shadow-2xl">
               <div className="flex items-start justify-between gap-4">
                 <div><h2 id="add-title-modal-heading" className="font-serif text-2xl text-[var(--text)]">{addFromWikipediaMode ? translateAdminText('Add a title from Wikipedia') : translateAdminText('Add title')}</h2><p className="mt-2 text-sm text-[var(--muted)]">{addFromWikipediaMode ? translateAdminText('Find a Wikipedia article to prefill the catalogue form, then review and save it.') : translateAdminText('Add a new entry to the shared Glacier catalogue.')}</p></div>
                 <button
                   type="button"
-                  disabled={wikipediaLoading}
+                  disabled={isWikipediaBusy}
                   onClick={() => setAddModalOpen(false)}
                   className="wikipedia-title-modal-close inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--line)] text-[var(--muted)] transition hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 hover:text-[var(--text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50"
                   aria-label={translateAdminText("Close add title form")}
@@ -1205,20 +1206,20 @@ export default function AdminPage() {
               {notice && <p role="status" className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{translateAdminText(notice)}</p>}
               {addFromWikipediaMode && <section className="wikipedia-search-panel mt-6 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-4 space-y-3">
                 <div><h3 className="text-sm font-semibold text-[var(--text)]">{translateAdminText("Find a Wikipedia article")}</h3><p className="mt-1 text-xs leading-5 text-[var(--muted)]">{translateAdminText("Search English and Persian Wikipedia. Select the correct article to fill the title details, descriptions, poster, and available credits.")}</p></div>
-                <div className="flex flex-col gap-2 sm:flex-row"><input value={wikipediaQuery} onChange={(event) => setWikipediaQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void searchWikipediaCatalog() } }} className="wikipedia-search-input admin-field min-w-0 flex-1" placeholder={translateAdminText("Search a movie or series title…")} /><button type="button" disabled={wikipediaSearching || !wikipediaQuery.trim()} onClick={() => void searchWikipediaCatalog()} className="wikipedia-search-button admin-secondary shrink-0">{wikipediaSearching ? translateAdminText('Searching…') : translateAdminText('Search Wikipedia')}</button></div>
+                <div className="flex flex-col gap-2 sm:flex-row"><input value={wikipediaQuery} onChange={(event) => setWikipediaQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void searchWikipediaCatalog() } }} className="wikipedia-search-input admin-field min-w-0 flex-1" placeholder={translateAdminText("Search a movie or series title…")} /><button type="button" disabled={isWikipediaBusy || !wikipediaQuery.trim()} onClick={() => void searchWikipediaCatalog()} className="wikipedia-search-button admin-secondary shrink-0">{wikipediaSearching ? translateAdminText('Searching…') : translateAdminText('Search Wikipedia')}</button></div>
                 {wikipediaError && <p role="alert" className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs text-[var(--muted)]">{translateAdminText(wikipediaError)}</p>}
                 {wikipediaInfo && <p role="status" className="text-xs leading-5 text-[var(--muted)]">{translateAdminText(wikipediaInfo)}</p>}
                 {wikipediaSelectedUrl && <p className="text-xs leading-5 text-[var(--muted)]">{translateAdminText("Source:")} <a href={wikipediaSelectedUrl} target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">{translateAdminText("Open selected Wikipedia article")}</a>{translateAdminText(". Wikipedia text is licensed under CC BY-SA 4.0; retain attribution when publishing it.")}</p>}
                 {wikipediaLoading && <p className="text-xs text-[var(--muted)]">{translateAdminText("Loading the selected article and its linked metadata…")}</p>}
-                {wikipediaResults.length > 0 && <div className="wikipedia-search-results max-h-64 space-y-2 overflow-y-auto rounded-lg border border-[var(--line)] p-2">{wikipediaResults.map((item) => <button key={item.language + ':' + item.pageId} type="button" disabled={wikipediaLoading} onClick={() => void selectWikipediaCatalogTitle(item)} className="wikipedia-search-result flex w-full items-start justify-between gap-3 rounded-lg border border-transparent p-3 text-left transition hover:border-[var(--line)] hover:bg-[var(--surface)]"><span className="min-w-0"><span className="block text-sm font-medium text-[var(--text)]">{item.title}</span>{item.description && <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">{item.description}</span>}</span><span className="wikipedia-search-language shrink-0 rounded-full border border-[var(--line)] px-2 py-1 text-[10px] font-semibold uppercase text-[var(--accent)]">{item.language}</span></button>)}</div>}
+                {wikipediaResults.length > 0 && <div className="wikipedia-search-results max-h-64 space-y-2 overflow-y-auto rounded-lg border border-[var(--line)] p-2">{wikipediaResults.map((item) => <button key={item.language + ':' + item.pageId} type="button" disabled={isWikipediaBusy} onClick={() => void selectWikipediaCatalogTitle(item)} className="wikipedia-search-result flex w-full items-start justify-between gap-3 rounded-lg border border-transparent p-3 text-left transition hover:border-[var(--line)] hover:bg-[var(--surface)]"><span className="min-w-0"><span className="block text-sm font-medium text-[var(--text)]">{item.title}</span>{item.description && <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">{item.description}</span>}</span><span className="wikipedia-search-language shrink-0 rounded-full border border-[var(--line)] px-2 py-1 text-[10px] font-semibold uppercase text-[var(--accent)]">{item.language}</span></button>)}</div>}
               </section>}
               <form onSubmit={(event) => void saveTitle(event, 'add')} className="mt-6 space-y-4">
                 <TitleFormFields value={addDraft} onChange={updateAddDraft} people={people} peopleDirectoryReady={peopleDirectoryReady} titleTranslationsReady={titleTranslationsReady} titleTranslationsError={titleTranslationsError} onQuickAddPerson={quickAddPerson} />
-                <div className="flex flex-wrap gap-2"><button disabled={busy || quickAddOperations > 0 || wikipediaLoading} type="submit" className="admin-primary">{busy ? translateAdminText('Saving…') : quickAddOperations > 0 ? translateAdminText('Adding cast…') : wikipediaLoading ? translateAdminText('Loading…') : translateAdminText('Add to catalogue')}</button><button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary">{translateAdminText("Cancel")}</button></div>
+                <div className="flex flex-wrap gap-2"><button disabled={busy || quickAddOperations > 0 || isWikipediaBusy} type="submit" className="admin-primary">{busy ? translateAdminText('Saving…') : quickAddOperations > 0 ? translateAdminText('Adding cast…') : wikipediaLoading ? translateAdminText('Loading…') : translateAdminText('Add to catalogue')}</button><button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary">{translateAdminText("Cancel")}</button></div>
               </form>
-              {wikipediaLoading && <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[var(--surface)]/90 p-6 text-center backdrop-blur-sm" role="status" aria-live="polite">
+              {isWikipediaBusy && <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[var(--surface)]/90 p-6 text-center backdrop-blur-sm" role="status" aria-live="polite">
                 <span aria-hidden="true" className="h-12 w-12 animate-spin rounded-full border-4 border-[var(--line)] border-t-[var(--accent)]" />
-                <div><p className="text-base font-semibold text-[var(--text)]">{translateAdminText("Loading Wikipedia data…")}</p><p className="mt-2 max-w-sm text-sm leading-6 text-[var(--muted)]">{translateAdminText("Fetching title details, descriptions, poster, cast, and directors. Please wait.")}</p></div>
+                <div><p className="text-base font-semibold text-[var(--text)]">{translateAdminText(wikipediaSearching ? "Searching Wikipedia…" : "Loading Wikipedia data…")}</p><p className="mt-2 max-w-sm text-sm leading-6 text-[var(--muted)]">{translateAdminText(wikipediaSearching ? "Searching English and Persian Wikipedia for matching titles. Please wait." : "Fetching title details, descriptions, poster, cast, and directors. Please wait.")}</p></div>
               </div>}
             </div>
           </div>}
