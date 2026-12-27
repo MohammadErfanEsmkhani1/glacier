@@ -3628,23 +3628,79 @@ html[lang] body .title-people-heading {
   box-shadow:0 7px 18px rgba(21,38,56,.2),inset 0 1px 0 rgba(255,255,255,.98);
 }
 
-/* Persian Admin navigation: keep the AI Library tab clear of the outer card edge. */
+/* Admin navigation: wrap each group cleanly instead of letting long labels collide. */
 @media (min-width:901px) {
-  :lang(fa) .admin-desktop-navigation {
-    grid-template-columns:minmax(0,1.5fr) minmax(0,1.35fr) minmax(12rem,.7fr);
+  .admin-desktop-navigation {
+    grid-template-columns:minmax(0,1.45fr) minmax(0,1.25fr) minmax(10.5rem,.7fr);
+    align-items:start;
+    gap:.55rem;
   }
 
-  :lang(fa) .admin-desktop-navigation .admin-nav-group:last-child {
-    padding-inline:.5rem;
+  .admin-desktop-navigation .admin-nav-group {
+    min-width:0;
+    padding:.3rem;
   }
 
-  :lang(fa) .admin-desktop-navigation .admin-nav-group:last-child .admin-nav-item {
-    margin-inline:.25rem;
+  .admin-desktop-navigation .admin-nav-group-items {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:stretch;
+    gap:.42rem;
+    min-width:0;
+  }
+
+  .admin-desktop-navigation .admin-nav-group-items > span {
+    display:flex;
+    flex:0 1 auto;
+    min-width:0;
+    max-width:100%;
+  }
+
+  .admin-desktop-navigation .admin-nav-item {
+    display:inline-flex;
+    width:auto;
+    min-width:0;
+    max-width:100%;
+    min-height:2.7rem;
+    height:auto;
+    align-items:center;
+    gap:.5rem;
+    padding:.42rem .62rem;
+    white-space:normal;
+    text-align:start;
+    overflow-wrap:anywhere;
+  }
+
+  .admin-desktop-navigation .admin-nav-item > span:nth-child(2) {
+    min-width:0;
+    overflow-wrap:anywhere;
+    line-height:1.35;
+  }
+
+  .admin-desktop-navigation .admin-nav-item-icon {
+    flex:none;
+  }
+
+  .admin-desktop-navigation .admin-nav-item-indicator {
+    flex:none;
+    margin-inline-start:.12rem;
   }
 }
 
 @media (min-width:901px) and (max-width:1199px) {
-  :lang(fa) .admin-desktop-navigation {
-    grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(12rem,.75fr);
+  .admin-desktop-navigation {
+    grid-template-columns:minmax(0,1.25fr) minmax(0,1.1fr) minmax(9.5rem,.72fr);
+    gap:.45rem;
+    padding:.6rem;
+  }
+
+  .admin-desktop-navigation .admin-nav-group-items {
+    column-gap:.35rem;
+    row-gap:.38rem;
+  }
+
+  .admin-desktop-navigation .admin-nav-item {
+    padding:.4rem .52rem;
+    font-size:.72rem;
   }
 }
