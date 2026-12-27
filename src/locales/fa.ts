@@ -412,6 +412,10 @@ const fa: Record<string, string> = {
   "Always evolving": "همیشه در حال تکامل",
   "A project that grows with discovery": "پروژه‌ای که همراه با کشف رشد می‌کند",
   "Glacier is an evolving project. The catalogue and discovery tools may change as features improve; recommendations and search results depend on the information available to the system.": "گلیشر پروژه‌ای در حال توسعه است. با بهبود قابلیت‌ها، مجموعه و ابزارهای کشف نیز ممکن است تغییر کنند. پیشنهادها و نتایج جست‌وجو به اطلاعاتی بستگی دارند که در دسترس سامانه قرار گرفته‌اند."
-
+,
+  "Log out": "خروج از حساب",
+  "Signing out…": "در حال خروج…",
+  "We could not sign you out just now. Please try again.": "فعلاً امکان خروج از حساب وجود ندارد. لطفاً دوباره تلاش کنید.",
+  "Opening your Glacier account…": "در حال باز کردن حساب گلیشر…",
 }
 export default fa
