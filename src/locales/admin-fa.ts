@@ -581,7 +581,13 @@ const adminFa: Record<string, string> = {
   "English": "انگلیسی",
   "Persian": "فارسی",
   "Active file: ": "فایل فعال: ",
-  "Clear people search": "پاک کردن جست‌وجوی افراد"
+  "Clear people search": "پاک کردن جست‌وجوی افراد",
+  "Adding cast…": "در حال افزودن بازیگران…",
+  "e.g. IMVBox dataset": "مثلاً مجموعه‌داده IMVBox",
+  "Unverified — review before approval": "تأییدنشده — پیش از تأیید بررسی شود",
+  "e.g. Persian release subtitles": "مثلاً زیرنویس نسخه فارسی",
+  "Required credit or source notice…": "ذکر منبع یا اعتباردهی الزامی…",
+  "Adding cast members": "در حال افزودن بازیگران"
 }
 
 export default adminFa
