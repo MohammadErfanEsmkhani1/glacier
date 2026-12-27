@@ -173,7 +173,7 @@ function CatalogueTitlePicker({ titles, selectedTitleId, label, resultsId, onSel
                   : <span aria-hidden="true" className="flex h-12 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--page)] text-[var(--muted)]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4m8 0h4M4 16h4m8 0h4" /></svg></span>}
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium text-[var(--text)]">{item.title} <span className="text-xs text-[var(--muted)]">({item.release_year ?? '—'})</span></span>
-                  <span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? translateAdminText('Movie') : translateAdminText('Series')} · {item.genre || 'No genre set'}</span>
+                  <span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? translateAdminText('Movie') : translateAdminText('Series')} · {translateAdminText(item.genre || 'No genre set')}</span>
                 </span>
               </span>
               <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{item.id === selectedTitleId ? translateAdminText('Selected') : translateAdminText('Select')}</span>
@@ -623,7 +623,7 @@ export default function AiLibraryAdmin() {
               <p className="mt-2 max-w-3xl text-xs leading-5 text-[var(--muted)]">{translateAdminText("This creates an initial AI knowledge profile for every catalogue title from the information Glacier already stores: title, format, year, genres, descriptions, cast, and director. Available Persian title translations are indexed too. The browser model turns these profiles into embeddings, giving semantic search and recommendations a useful starting point before richer plot or scene information is added. Unchanged entries are skipped on later runs, so rebuilding the baseline does not duplicate them.")}</p>
               {indexProgress && <p className="mt-2 text-xs font-medium text-[var(--accent)]">{translateAdminText(indexProgress)}</p>}
             </div>
-            <button type="button" disabled={indexingMetadata || saving || !titles.length} onClick={() => void indexCatalogueMetadata()} className="admin-primary shrink-0">{indexingMetadata ? 'Indexing catalogue…' : 'Build baseline index'}</button>
+            <button type="button" disabled={indexingMetadata || saving || !titles.length} onClick={() => void indexCatalogueMetadata()} className="admin-primary shrink-0">{indexingMetadata ? translateAdminText('Indexing catalogue…') : translateAdminText('Build baseline index')}</button>
           </div>
         </div>
 
@@ -648,7 +648,7 @@ export default function AiLibraryAdmin() {
                   resultsId="ai-library-source-title-results"
                   onSelect={chooseTitle}
                 />
-                <button type="button" disabled={!selectedTitle || searchingSources} onClick={() => void findSources()} className="admin-secondary md:mt-6 md:self-start">{searchingSources ? 'Searching English and Persian sources…' : 'Find free source material'}</button>
+                <button type="button" disabled={!selectedTitle || searchingSources} onClick={() => void findSources()} className="admin-secondary md:mt-6 md:self-start">{searchingSources ? translateAdminText('Searching English and Persian sources…') : translateAdminText('Find free source material')}</button>
               </div>
               {!selectedTitle && <p className="text-xs text-[var(--muted)]">{translateAdminText("Select an existing catalogue title to search public knowledge sources. Clearing the selection also clears any source results.")}</p>}
               {sourceWarnings.length > 0 && <p role="status" className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">Some sources could not be searched: {sourceWarnings.map(translateAdminText).join(' · ')}</p>}
@@ -731,9 +731,9 @@ export default function AiLibraryAdmin() {
                 <label className="admin-label">{translateAdminText("Attribution")}<textarea rows={2} value={draft.source_attribution} onChange={(event) => updateDraft('source_attribution', event.target.value)} className="admin-field" placeholder={translateAdminText("Attribution shown with public search results")} /></label>
                 <p className="text-[11px] leading-5 text-[var(--muted)]">{translateAdminText("Wikidata structured data is CC0. Wikipedia and TVmaze content has attribution and share-alike requirements. External datasets and scraped page metadata must retain their source URL and be checked for reuse rights before approval.")}</p>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" disabled={saving || !draft.content.trim()} onClick={() => void saveDocument('draft')} className="admin-secondary">{saving ? 'Saving…' : 'Save as draft'}</button>
+                  <button type="button" disabled={saving || !draft.content.trim()} onClick={() => void saveDocument('draft')} className="admin-secondary">{saving ? translateAdminText('Saving…') : translateAdminText('Save as draft')}</button>
                   <button type="button" onClick={startNewDocument} className="admin-secondary">{translateAdminText("New knowledge document")}</button>
-                  <button type="button" disabled={saving || !draft.content.trim()} onClick={() => void saveDocument('approved')} className="admin-primary">{saving ? 'Indexing…' : 'Approve & index'}</button>
+                  <button type="button" disabled={saving || !draft.content.trim()} onClick={() => void saveDocument('approved')} className="admin-primary">{saving ? translateAdminText('Indexing…') : translateAdminText('Approve & index')}</button>
                 </div>
               </div>
             </div>
