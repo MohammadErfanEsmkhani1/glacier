@@ -242,7 +242,7 @@ export default function AiDiscoveryPage() {
                   ? <p role="status" className="rounded-xl border border-[var(--line)] p-4 text-sm text-[var(--muted)]">{recommendationError}</p>
                   : recommendations.length > 0
                     ? <TasteNetwork items={recommendations} catalog={titles} />
-                    : <p className="max-w-3xl rounded-xl border border-dashed border-[var(--line)] p-4 text-sm leading-6 text-[var(--muted)]">{translate('DNA uses your saved and recently viewed titles as its taste seed, plus approved and indexed AI Library documents. Draft documents are excluded. For new catalogue data, run Index catalogue metadata; for new knowledge, choose Approve & index. Then refresh DNA.')}</p>}
+                    : <p className="max-w-3xl rounded-xl border border-dashed border-[var(--line)] p-4 text-sm leading-6 text-[var(--muted)]">{translate('DNA uses your saved and recently viewed titles as its taste seed, plus approved and indexed AI Library documents. Draft documents are excluded. For new catalogue data, use Build baseline index in AI Library; for individual knowledge entries, choose Approve & index. Then return here and refresh DNA.')}</p>}
         </section>
 
         <p className="mt-16 border-t border-[var(--line)] pt-5 text-center text-[11px] leading-5 text-[var(--muted)]">{translate('AI Discovery uses a free browser model and Glacier-approved knowledge sources. Search snippets show their original sources.')}</p>
