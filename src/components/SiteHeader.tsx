@@ -36,7 +36,7 @@ export default function SiteHeader({ mode, onToggleMode }: Props) {
             <path d="M8 3c16 5 0 21 16 26M24 3C8 8 24 24 8 29" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
                   <path d="M10 7h12M9 14h14M9 21h14M10 27h12" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" opacity=".55" />
           </svg>
-          <span>{translate('AI Discovery')}</span>
+          <span>{translate('Detective')}</span>
         </a>
       </nav>
       <div className="glacier-homebar-utilities">
