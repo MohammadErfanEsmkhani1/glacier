@@ -1961,6 +1961,13 @@ html[lang] body .title-people-heading {
   margin-top: .85rem;
 }
 
+/* The global 320px minimum is useful elsewhere, but makes title banners wider than tiny viewports. */
+@media (max-width: 319px) {
+  body:has(.title-page-main) {
+    min-width: 0;
+  }
+}
+
 @media (max-width: 767px) {
   :root:has(.title-page-main) {
     --title-page-banner-height:43rem;
