@@ -385,9 +385,9 @@ export default function AiSubtitleAdmin({ titles }: Props) {
                 <p className="px-3 py-2 text-xs text-[var(--muted)]">
                   {titleSearch.trim()
                     ? filteredTitles.length === 0
-                      ? 'No matching titles'
-                      : ` ${filteredTitles.length} matching ${filteredTitles.length === 1 ? 'title' : 'titles'}`
-                    : `Browse all ${titles.length} titles`}
+                      ? translateAdminText('No matching titles')
+                      : ` ${filteredTitles.length} ${translateAdminText('matching')} ${translateAdminText(filteredTitles.length === 1 ? 'title' : 'titles')}`
+                    : `${translateAdminText('Browse all')} ${titles.length} ${translateAdminText('titles')}`}
                 </p>
                 {filteredTitles.map((item) => (
                   <button
@@ -406,7 +406,7 @@ export default function AiSubtitleAdmin({ titles }: Props) {
                         : <span aria-hidden="true" className="flex h-12 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--page)] text-[var(--muted)]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4m8 0h4M4 16h4m8 0h4" /></svg></span>}
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium text-[var(--text)]">{item.title} <span className="text-xs text-[var(--muted)]">({item.year})</span></span>
-                        <span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? translateAdminText('Movie') : translateAdminText('Series')} · {item.genre || 'No genre set'}</span>
+                        <span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? translateAdminText('Movie') : translateAdminText('Series')} · {translateAdminText(item.genre || 'No genre set')}</span>
                       </span>
                     </span>
                     <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{item.id === titleId ? translateAdminText('Selected') : translateAdminText('Select')}</span>
@@ -442,7 +442,7 @@ export default function AiSubtitleAdmin({ titles }: Props) {
             <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={allowDownload} onChange={(event) => setAllowDownload(event.target.checked)} className="mt-0.5" /><span><strong>{translateAdminText("Permit visitor downloads")}</strong><br /><span className="text-[var(--muted)]">{translateAdminText("Makes the original file eligible for download only after this track is approved.")}</span></span></label>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <button type="button" disabled={!titleId || !file || saving} onClick={() => void uploadSubtitle()} className="admin-primary disabled:opacity-50">{saving ? 'Processing…' : 'Upload subtitle track'}</button>
+            <button type="button" disabled={!titleId || !file || saving} onClick={() => void uploadSubtitle()} className="admin-primary disabled:opacity-50">{saving ? translateAdminText('Processing…') : translateAdminText('Upload subtitle track')}</button>
             <span className="text-xs text-[var(--muted)]">{translateAdminText("Maximum 25 MB per track · UTF-8 text · multilingual-e5-small embeddings")}</span>
           </div>
           {message && <p role="status" className="mt-3 text-xs text-emerald-500">{translateAdminText(message)}</p>}
@@ -458,7 +458,7 @@ export default function AiSubtitleAdmin({ titles }: Props) {
                 const busy = updatingTrackId === track.id
                 return <article key={track.id} className="rounded-xl border border-[var(--line)] p-3">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0"><p className="text-sm font-medium text-[var(--text)]">{item?.title ?? translateAdminText('Unknown title')} · {track.language_code.toUpperCase()} · {track.track_label || track.file_name}</p><p className="mt-1 text-[10px] text-[var(--muted)]">{track.season_number ? translateAdminText('Season') + ' ' + track.season_number + ' · ' + translateAdminText('Episode') + ' ' + track.episode_number + ' · ' : ''}{track.cue_count} cues · {track.source_name}</p><span className="mt-2 inline-flex rounded-full border border-[var(--line)] px-2 py-1 text-[10px] text-[var(--muted)]">{translateAdminText(track.status)}</span></div>
+                    <div className="min-w-0"><p className="text-sm font-medium text-[var(--text)]">{item?.title ?? translateAdminText('Unknown title')} · {track.language_code.toUpperCase()} · {track.track_label || track.file_name}</p><p className="mt-1 text-[10px] text-[var(--muted)]">{track.season_number ? translateAdminText('Season') + ' ' + track.season_number + ' · ' + translateAdminText('Episode') + ' ' + track.episode_number + ' · ' : ''}{track.cue_count} {translateAdminText('cues')} · {track.source_name}</p><span className="mt-2 inline-flex rounded-full border border-[var(--line)] px-2 py-1 text-[10px] text-[var(--muted)]">{translateAdminText(track.status)}</span></div>
                     <div className="flex flex-wrap gap-2">
                       {track.status !== 'approved' && <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void setTrackStatus(track, 'approved')} className="admin-secondary disabled:opacity-50">{translateAdminText('Approve track')}{track.allow_ai ? translateAdminText(' + all AI chunks') : ''}</button>}
                       {track.status !== 'rejected' && <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void setTrackStatus(track, 'rejected')} className="admin-secondary disabled:opacity-50">{translateAdminText("Reject")}</button>}
