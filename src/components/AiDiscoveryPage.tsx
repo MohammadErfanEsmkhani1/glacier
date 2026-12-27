@@ -16,9 +16,7 @@ export default function AiDiscoveryPage() {
   const [recommendations, setRecommendations] = useState<AiRecommendation[]>([])
   const [recommendationError, setRecommendationError] = useState('')
   const [loadingRecommendations, setLoadingRecommendations] = useState(false)
-  const [refreshingDNA, setRefreshingDNA] = useState(false)
-  const [recommendationRefreshVersion, setRecommendationRefreshVersion] = useState(0)
-  const { userId, favoriteIds, recentIds, loading, recentLoading, toggleFavorite, refresh: refreshPersonalLists } = useFavorites()
+  const { userId, favoriteIds, recentIds, loading, recentLoading, toggleFavorite } = useFavorites()
 
   const seedIds = useMemo(
     () => [...new Set([...favoriteIds, ...recentIds])].slice(0, 30),
@@ -72,7 +70,6 @@ export default function AiDiscoveryPage() {
     if (!userId || seedIds.length === 0) {
       setRecommendations([])
       setRecommendationError('')
-      setRefreshingDNA(false)
       return
     }
 
@@ -84,29 +81,10 @@ export default function AiDiscoveryPage() {
     }).catch((error: unknown) => {
       if (active) setRecommendationError(error instanceof Error ? error.message : 'Recommendations could not be loaded.')
     }).finally(() => {
-      if (active) {
-        setLoadingRecommendations(false)
-        setRefreshingDNA(false)
-      }
+      if (active) setLoadingRecommendations(false)
     })
     return () => { active = false }
-  }, [userId, loading, recentLoading, seedIds, recommendationRefreshVersion])
-
-  async function refreshDNA() {
-    if (!userId || refreshingDNA || loading || recentLoading) return
-    setRefreshingDNA(true)
-    setRecommendationError('')
-    try {
-      // Pull the latest saved/recent IDs from Supabase first. Updating the
-      // refresh version then reruns the recommendation RPC even when the IDs
-      // did not change but the approved AI Library documents did.
-      await refreshPersonalLists()
-      setRecommendationRefreshVersion((current) => current + 1)
-    } catch (error) {
-      setRecommendationError(error instanceof Error ? error.message : 'The DNA map could not be refreshed.')
-      setRefreshingDNA(false)
-    }
-  }
+  }, [userId, loading, recentLoading, seedIds])
 
   async function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -212,25 +190,13 @@ export default function AiDiscoveryPage() {
         )}
 
         <section className="mt-20">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-            {recommendations.length === 0 ? (
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">{translate('DNA MAPPED')}</p>
-                <h2 className="mt-2 font-serif text-3xl text-[var(--text)]">{translate('Your DNA taste')}</h2>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">{translate('A connected map shaped by the titles you save and explore.')}</p>
-              </div>
-            ) : <span />}
-            {userId && (
-              <button
-                type="button"
-                onClick={() => void refreshDNA()}
-                disabled={refreshingDNA || loading || recentLoading}
-                className="admin-secondary shrink-0"
-              >
-                {refreshingDNA ? translate('Refreshing DNA…') : translate('Refresh DNA')}
-              </button>
-            )}
-          </div>
+          {recommendations.length === 0 && (
+            <div className="mb-6">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">{translate('DNA MAPPED')}</p>
+              <h2 className="mt-2 font-serif text-3xl text-[var(--text)]">{translate('Your DNA taste')}</h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">{translate('A connected map shaped by the titles you save and explore.')}</p>
+            </div>
+          )}
 
           {!userId
             ? <div className="rounded-2xl border border-[var(--line)] p-6 text-sm text-[var(--muted)]">{translate('Sign in and save a few favourites to start building personal recommendations.')} <a href={localizePath('/login', getCurrentLocale())} className="text-[var(--accent)] underline">{translate('Sign in')}</a></div>
@@ -242,7 +208,7 @@ export default function AiDiscoveryPage() {
                   ? <p role="status" className="rounded-xl border border-[var(--line)] p-4 text-sm text-[var(--muted)]">{recommendationError}</p>
                   : recommendations.length > 0
                     ? <TasteNetwork items={recommendations} catalog={titles} />
-                    : <p className="max-w-3xl rounded-xl border border-dashed border-[var(--line)] p-4 text-sm leading-6 text-[var(--muted)]">{translate('DNA uses your saved and recently viewed titles as its taste seed, plus approved and indexed AI Library documents. Draft documents are excluded. For new catalogue data, use Build baseline index in AI Library; for individual knowledge entries, choose Approve & index. Then return here and refresh DNA.')}</p>}
+                    : <p className="text-sm text-[var(--muted)]">{translate('There are not enough approved AI descriptions to recommend titles yet.')}</p>}
         </section>
 
         <p className="mt-16 border-t border-[var(--line)] pt-5 text-center text-[11px] leading-5 text-[var(--muted)]">{translate('AI Discovery uses a free browser model and Glacier-approved knowledge sources. Search snippets show their original sources.')}</p>
