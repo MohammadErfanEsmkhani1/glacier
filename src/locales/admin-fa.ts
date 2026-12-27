@@ -593,7 +593,8 @@ const adminFa: Record<string, string> = {
   "Persian SEO storage is not available yet. Apply the localization migration before saving.": "فضای ذخیره‌سازی سئوی فارسی هنوز در دسترس نیست. پیش از ذخیره، مهاجرت بومی‌سازی را اجرا کنید.",
   "Font storage is not set up yet. Apply the language-font migration in Supabase before uploading files.": "فضای ذخیره فونت هنوز راه‌اندازی نشده است. پیش از بارگذاری فایل‌ها، مهاجرت فونت زبان را در Supabase اجرا کنید.",
   "Download URL": "نشانی دانلود",
-  "track label": "برچسب زیرنویس"
+  "track label": "برچسب زیرنویس",
+  "Some sources could not be searched: ": "جست‌وجو در برخی منابع ممکن نشد: "
 }
 
 export default adminFa
