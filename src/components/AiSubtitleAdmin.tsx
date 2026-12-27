@@ -386,8 +386,8 @@ export default function AiSubtitleAdmin({ titles }: Props) {
                   {titleSearch.trim()
                     ? filteredTitles.length === 0
                       ? translateAdminText('No matching titles')
-                      : ` ${filteredTitles.length} ${translateAdminText('matching')} ${translateAdminText(filteredTitles.length === 1 ? 'title' : 'titles')}`
-                    : `${translateAdminText('Browse all')} ${titles.length} ${translateAdminText('titles')}`}
+                      : translateAdminText('Matching titles count').replace('{count}', String(filteredTitles.length))
+                    : translateAdminText('Browse all titles count').replace('{count}', String(titles.length))`}
                 </p>
                 {filteredTitles.map((item) => (
                   <button
