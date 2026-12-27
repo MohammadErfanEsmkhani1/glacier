@@ -20,6 +20,7 @@ export default function Visit() {
   const {
     userId,
     favoriteIds,
+    toggleFavorite,
     loading: favoritesLoading,
     recentIds,
     recentTitles: personalRecentTitles,
@@ -51,6 +52,14 @@ export default function Visit() {
           </a>
           <p className="mt-1 text-[10px] text-[var(--muted)]">{item.year} · {item.genre}</p>
           {item.short_description && <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-[var(--muted)]">{(getCurrentLocale() === 'fa' ? item.persianShortDescription : item.short_description) || item.short_description}</p>}
+          <button
+            type="button"
+            aria-pressed={favoriteIds.includes(item.id)}
+            onClick={() => void toggleFavorite(item.id)}
+            className="favorite-action mt-3 rounded-full border border-[var(--line)] px-3 py-2 text-xs font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:bg-[var(--surface)]"
+          >
+            {translate(favoriteIds.includes(item.id) ? '♥ Saved' : '♡ Add to favorites')}
+          </button>
         </article>
       ))}
     </div>
