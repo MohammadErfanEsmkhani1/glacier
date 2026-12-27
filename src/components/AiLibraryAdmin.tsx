@@ -721,7 +721,7 @@ export default function AiLibraryAdmin() {
                   </select>
                 </label>
                 <label className="admin-label">Language
-                  <select value={draft.language_code} onChange={(event) => updateDraft('language_code', event.target.value as 'en' | 'fa')} className="admin-field"><option value="en">English</option><option value="fa">Persian</option></select>
+                  <select value={draft.language_code} onChange={(event) => updateDraft('language_code', event.target.value as 'en' | 'fa')} className="admin-field"><option value="en">{translateAdminText("English")}</option><option value="fa">{translateAdminText("Persian")}</option></select>
                 </label>
                 <label className="admin-label">{translateAdminText("Document heading")}<input value={draft.document_title} onChange={(event) => updateDraft('document_title', event.target.value)} className="admin-field" placeholder={translateAdminText("e.g. The first contact scene")} /></label>
                 <label className="admin-label">{translateAdminText("Content")}<textarea rows={8} value={draft.content} onChange={(event) => updateDraft('content', event.target.value)} className="admin-field" placeholder={translateAdminText("Describe the plot, scene, character, or other useful detail…")} /></label>
