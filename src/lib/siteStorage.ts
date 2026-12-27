@@ -93,6 +93,51 @@ export const brandIconGlyphs: Record<BrandIcon, string> = {
   star: '✦',
 }
 
+function applyBrandIconToFavicon(icon: BrandIcon) {
+  if (typeof document === 'undefined') return
+
+  const gradient = `
+    <defs>
+      <linearGradient id="glacier-favicon-gradient" x1="7" y1="8" x2="57" y2="56" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#A98BFF"/>
+        <stop offset=".52" stop-color="#9B8CFF"/>
+        <stop offset="1" stop-color="#6EAFFF"/>
+      </linearGradient>
+    </defs>`
+
+  const marks: Record<BrandIcon, string> = {
+    diamond: `
+      <path d="M32 5.5 58.5 32 32 58.5 5.5 32 32 5.5Z"
+        fill="none" stroke="url(#glacier-favicon-gradient)" stroke-width="4" stroke-linejoin="round"/>`,
+    snowflake: `
+      <g fill="none" stroke="url(#glacier-favicon-gradient)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M32 7v50M10.35 19.5l43.3 25M10.35 44.5l43.3-25"/>
+        <path d="m25.5 13 6.5 6.5 6.5-6.5M25.5 51 32 44.5l6.5 6.5"/>
+        <path d="m12 26 9-.5-.5-9M52 47l-9 .5.5 9"/>
+        <path d="m12 38 9 .5-.5 9M52 17l-9-.5.5-9"/>
+      </g>`,
+    sparkle: `
+      <path d="M32 4 37.5 23.5 53 11 40.5 26.5 60 32 40.5 37.5 53 53 37.5 40.5 32 60 26.5 40.5 11 53 23.5 37.5 4 32 23.5 26.5 11 11 26.5 23.5 32 4Z"
+        fill="none" stroke="url(#glacier-favicon-gradient)" stroke-width="3.2" stroke-linejoin="round"/>`,
+    star: `
+      <path d="m32 5 7.7 16 17.6 2.6-12.7 12.4 3 17.5L32 45.2 16.4 53.5l3-17.5L6.7 23.6 24.3 21 32 5Z"
+        fill="url(#glacier-favicon-gradient)" stroke="url(#glacier-favicon-gradient)" stroke-width="1.8" stroke-linejoin="round"/>`,
+  }
+
+  let link = document.querySelector<HTMLLinkElement>('link[rel~="icon"]')
+  if (!link) {
+    link = document.createElement('link')
+    link.rel = 'icon'
+    document.head.appendChild(link)
+  }
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">${gradient}${marks[icon]}</svg>`
+  link.type = 'image/svg+xml'
+  link.sizes = 'any'
+  link.href = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+  link.dataset.glacierBrandIcon = icon
+}
+
 const readySectionCopies = new Set<string>()
 let brandingPromise: Promise<SiteBranding> | null = null
 
@@ -272,6 +317,7 @@ export function applySiteBranding(value: SiteBranding) {
   localStorage.setItem('glacier-site-name-fa', next.nameFa)
   localStorage.setItem('glacier-brand-icon', next.icon)
   localStorage.setItem('glacier-brand-tagline', next.tagline)
+  applyBrandIconToFavicon(next.icon)
   brandingPromise = Promise.resolve(next)
   window.dispatchEvent(new Event('glacier:branding-updated'))
 }
@@ -279,11 +325,13 @@ async function loadSiteBranding(): Promise<SiteBranding> {
   if (brandingPromise) return brandingPromise
   brandingPromise = (async () => {
     const fallback = getSiteBranding()
+    applyBrandIconToFavicon(fallback.icon)
     if (!isSupabaseConfigured || !supabase) return fallback
     try {
       const { data, error } = await supabase.from('site_settings').select('site_name,site_name_fa,brand_icon,brand_tagline').eq('id', true).maybeSingle()
       if (error || !data) return fallback
       const next = normalizeBranding({ name: data.site_name, nameFa: data.site_name_fa, icon: data.brand_icon as BrandIcon, tagline: data.brand_tagline })
+      applyBrandIconToFavicon(next.icon)
       try {
         localStorage.setItem('glacier-site-name', next.name)
         localStorage.setItem('glacier-site-name-fa', next.nameFa)
@@ -303,10 +351,18 @@ export function useSiteBranding() {
   const [branding, setBranding] = useState<SiteBranding>(() => getSiteBranding())
   useEffect(() => {
     let active = true
-    const refresh = () => setBranding(getSiteBranding())
+    const refresh = () => {
+      const next = getSiteBranding()
+      applyBrandIconToFavicon(next.icon)
+      setBranding(next)
+    }
     window.addEventListener('glacier:branding-updated', refresh)
     window.addEventListener('storage', refresh)
-    void loadSiteBranding().then((next) => { if (active) setBranding(next) })
+    void loadSiteBranding().then((next) => {
+      if (!active) return
+      applyBrandIconToFavicon(next.icon)
+      setBranding(next)
+    })
     return () => {
       active = false
       window.removeEventListener('glacier:branding-updated', refresh)
