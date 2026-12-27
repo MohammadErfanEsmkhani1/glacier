@@ -606,7 +606,9 @@ const adminFa: Record<string, string> = {
   "Card 3": "کارت ۳",
   "Account": "حساب",
   "Matching titles count": "{count} عنوان منطبق",
-  "Browse all titles count": "نمایش همه {count} عنوان"
+  "Browse all titles count": "نمایش همه {count} عنوان",
+  "Searching Wikipedia…": "در حال جست‌وجو در ویکی‌پدیا…",
+  "Searching English and Persian Wikipedia for matching titles. Please wait.": "در حال جست‌وجوی عنوان‌های منطبق در ویکی‌پدیای انگلیسی و فارسی هستیم. لطفاً صبر کنید."
 }
 
 export default adminFa
