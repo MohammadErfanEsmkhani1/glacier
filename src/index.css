@@ -3596,3 +3596,31 @@ html[lang] body .title-people-heading {
   color:var(--text) !important;
   box-shadow:0 7px 17px rgba(21,38,56,.16),inset 0 1px 0 rgba(255,255,255,.98);
 }
+
+/* Keep the title-page Back action readable over the photographic banner in both themes. */
+.title-page-main .back-navigation-button {
+  border-color:color-mix(in srgb,var(--text) 32%,var(--line));
+  background:color-mix(in srgb,var(--surface) 92%,var(--page));
+  color:var(--text);
+  box-shadow:0 6px 18px rgba(0,0,0,.24),inset 0 1px 0 color-mix(in srgb,var(--surface) 86%,white);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+}
+.title-page-main .back-navigation-button:hover {
+  border-color:color-mix(in srgb,var(--accent) 58%,var(--text));
+  background:color-mix(in srgb,var(--surface) 97%,var(--page));
+  color:var(--text);
+  box-shadow:0 8px 20px rgba(0,0,0,.28),inset 0 1px 0 color-mix(in srgb,var(--surface) 90%,white);
+}
+:root[data-mode="light"] .title-page-main .back-navigation-button {
+  border-color:color-mix(in srgb,var(--text) 25%,var(--line));
+  background:color-mix(in srgb,var(--surface) 97%,var(--page));
+  color:var(--text);
+  box-shadow:0 5px 16px rgba(21,38,56,.16),inset 0 1px 0 rgba(255,255,255,.98);
+}
+:root[data-mode="light"] .title-page-main .back-navigation-button:hover {
+  border-color:color-mix(in srgb,var(--accent) 62%,var(--text));
+  background:color-mix(in srgb,var(--accent) 5%,var(--surface));
+  color:var(--text);
+  box-shadow:0 7px 18px rgba(21,38,56,.2),inset 0 1px 0 rgba(255,255,255,.98);
+}
