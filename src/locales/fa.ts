@@ -417,5 +417,6 @@ const fa: Record<string, string> = {
   "Signing out…": "در حال خروج…",
   "We could not sign you out just now. Please try again.": "فعلاً امکان خروج از حساب وجود ندارد. لطفاً دوباره تلاش کنید.",
   "Opening your Glacier account…": "در حال باز کردن حساب گلیشر…",
+  "No close DNA matches yet. Add more approved AI knowledge or save a few more titles.": "هنوز پیشنهاد نزدیکی برای سلیقه شما پیدا نشده است. اطلاعات هوشمند تأییدشده بیشتری اضافه کنید یا چند عنوان دیگر را ذخیره کنید.",
 }
 export default fa
