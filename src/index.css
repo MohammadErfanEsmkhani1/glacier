@@ -16,7 +16,7 @@
 @layer base {
   *,*::before,*::after { box-sizing:border-box; }
   html { scroll-behavior:smooth; scroll-padding-top:5rem; background:var(--page); }
-  body { margin:0; min-width:320px; overflow-x:hidden; background:var(--page); color:var(--text); font-family:'Inter',ui-sans-serif,system-ui,sans-serif; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; }
+  body { margin:0; min-width:0; overflow-x:hidden; background:var(--page); color:var(--text); font-family:'Inter',ui-sans-serif,system-ui,sans-serif; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; }
   button,input,textarea,select { font:inherit; } button,a { -webkit-tap-highlight-color:transparent; }
   ::selection { color:#fff; background:rgba(120,216,206,.38); } #root { width:100%; min-height:100svh; }
 }
