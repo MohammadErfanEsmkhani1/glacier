@@ -111,7 +111,7 @@ export default function AiDiscoveryPage() {
     <main className="min-h-screen px-5 pb-24 pt-36 sm:px-8">
       <div className="mx-auto max-w-6xl">
         <header className="mx-auto max-w-3xl text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{translate('AI-powered discovery')}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{translate('Detective')}</p>
           <h1 className="mt-4 font-serif text-5xl leading-tight text-[var(--text)] sm:text-6xl">{translate('Find your next story.')}</h1>
           <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-[var(--muted)]">{translate('Describe a scene, a character, a plot detail, or simply the kind of story you want. Search works by meaning, not only exact words.')}</p>
         </header>
@@ -130,7 +130,7 @@ export default function AiDiscoveryPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-3">
             <p className="max-w-xl text-xs leading-5 text-[var(--muted)]">{translate("If the AI model isn't available on this device, downloading it may take around 5 minutes.")}</p>
             <button type="submit" disabled={searching || !query.trim()} className="admin-primary min-w-36">
-              {searching ? translate('Searching…') : translate('Detective')}
+              {searching ? translate('Searching…') : translate('Search')}
             </button>
           </div>
         </form>
