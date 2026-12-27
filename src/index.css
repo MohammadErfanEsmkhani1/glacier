@@ -1546,7 +1546,7 @@ html[lang] body .title-people-heading {
   object-position: center 26%;
   /* A restrained blur keeps the banner cinematic without obscuring the artwork. */
   filter: blur(8px) saturate(.96);
-  transform: scale(1.04);
+  transform: scale(1.09);
   /* Fade the image itself out before the clipped banner ends. This avoids
      exposing a one-pixel rasterization edge beneath the gradient overlay. */
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 38%, transparent 88%);
@@ -1973,7 +1973,7 @@ html[lang] body .title-people-heading {
     object-position: center 22%;
     /* Keep the mobile backdrop a little less blurred than desktop. */
     filter: blur(5px) saturate(.98);
-    transform: scale(1.03);
+    transform: scale(1.09);
   }
   .title-page-main .title-page-layout {
     grid-template-columns: minmax(0, 1fr);
