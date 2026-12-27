@@ -420,7 +420,7 @@ export default function AiSubtitleAdmin({ titles }: Props) {
 
           <div className="mt-6 grid gap-3 md:grid-cols-2">
             <label className="admin-label">Language
-              <select value={language} onChange={(event) => setLanguage(event.target.value as 'en' | 'fa')} className="admin-field mt-2"><option value="fa">Persian</option><option value="en">English</option></select>
+              <select value={language} onChange={(event) => setLanguage(event.target.value as 'en' | 'fa')} className="admin-field mt-2"><option value="fa">{translateAdminText("Persian")}</option><option value="en">{translateAdminText("English")}</option></select>
             </label>
             <label className="admin-label">Track label
               <input value={label} onChange={(event) => setLabel(event.target.value)} className="admin-field mt-2" placeholder={translateAdminText("e.g. Persian release subtitles")} />
