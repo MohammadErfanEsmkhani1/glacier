@@ -350,16 +350,6 @@ export default function TasteNetwork({ items, catalog }: Props) {
         </div>
       </div>
 
-      <div className="relative z-10 flex flex-wrap gap-x-6 gap-y-3 border-t border-[var(--line)] px-5 py-4 text-[9px] leading-5 text-[var(--muted)] sm:px-7 sm:text-[10px]">
-        <div className="flex items-center gap-2">
-          <span aria-hidden="true" className="h-px w-7 bg-gradient-to-r from-[var(--accent)] to-[var(--accent)]" />
-          <span>{translate('Profile similarity')}</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span aria-hidden="true" className="h-0 w-7 border-t-2 border-dashed border-[var(--accent)]" />
-          <span>{translate('Titles sharing a genre')}</span>
-        </div>
-      </div>
     </div>
   )
 }
