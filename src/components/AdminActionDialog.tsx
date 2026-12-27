@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { translateAdminText } from '../lib/adminI18n'
 
 export type AdminDialogVariant = 'success' | 'error' | 'confirm-delete'
 
@@ -63,8 +64,8 @@ export default function AdminFeedbackLayer({ busy, dialog, onConfirm, onClose }:
       {isSaving ? (
         <div key="saving" className="admin-saving-card">
           <span className="admin-saving-spinner" aria-hidden="true" />
-          <p className="admin-saving-title">Saving changes</p>
-          <p className="admin-saving-caption">Please wait</p>
+          <p className="admin-saving-title">{translateAdminText("Saving changes")}</p>
+          <p className="admin-saving-caption">{translateAdminText("Please wait")}</p>
         </div>
       ) : dialog ? (
         <section
@@ -79,8 +80,8 @@ export default function AdminFeedbackLayer({ busy, dialog, onConfirm, onClose }:
             type="button"
             onClick={onClose}
             className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--line)] text-[var(--muted)] transition hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 hover:text-[var(--text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-            aria-label="Close dialog"
-            title="Close"
+            aria-label={translateAdminText("Close dialog")}
+            title={translateAdminText("Close")}
           >
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5">
               <path d="M18 6 6 18M6 6l12 12" />
@@ -105,16 +106,16 @@ export default function AdminFeedbackLayer({ busy, dialog, onConfirm, onClose }:
               </svg>
             )}
           </div>
-          <h2 id="admin-action-dialog-title" className="admin-dialog-title">{dialog.title}</h2>
-          <p id="admin-action-dialog-message" className="admin-dialog-message">{dialog.message}</p>
+          <h2 id="admin-action-dialog-title" className="admin-dialog-title">{translateAdminText(dialog.title)}</h2>
+          <p id="admin-action-dialog-message" className="admin-dialog-message">{translateAdminText(dialog.message)}</p>
           {isDeleteConfirmation ? (
             <div className="admin-dialog-actions">
-              <button ref={primaryActionRef} type="button" className="admin-dialog-button admin-dialog-button--danger" onClick={onConfirm}>Yes</button>
-              <button type="button" className="admin-dialog-button admin-dialog-button--secondary" onClick={onClose}>Cancel</button>
+              <button ref={primaryActionRef} type="button" className="admin-dialog-button admin-dialog-button--danger" onClick={onConfirm}>{translateAdminText("Yes")}</button>
+              <button type="button" className="admin-dialog-button admin-dialog-button--secondary" onClick={onClose}>{translateAdminText("Cancel")}</button>
             </div>
           ) : (
             <div className="admin-dialog-actions admin-dialog-actions--single">
-              <button ref={primaryActionRef} type="button" className="admin-dialog-button admin-dialog-button--primary" onClick={onClose}>OK</button>
+              <button ref={primaryActionRef} type="button" className="admin-dialog-button admin-dialog-button--primary" onClick={onClose}>{translateAdminText("OK")}</button>
             </div>
           )}
         </section>
