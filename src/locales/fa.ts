@@ -391,8 +391,7 @@ const fa: Record<string, string> = {
   "Save favourites or visit a few title pages, and recommendations will appear here.": "چند عنوان را ذخیره کنید یا صفحه آن‌ها را ببینید تا پیشنهادها اینجا نمایش داده شوند.",
   "Finding titles that match your taste…": "در حال یافتن عنوان‌های متناسب با سلیقه شما…",
   "There are not enough approved AI descriptions to recommend titles yet.": "هنوز توضیحات هوشمند تأییدشده کافی برای پیشنهاد عنوان‌ها وجود ندارد.",
-  "AI Discovery uses a free browser model and Glacier-approved knowledge sources. Search snippets show their original sources.": "کشف هوشمند از مدل رایگان مرورگر و منابع دانشی تأییدشده گلیشر استفاده می‌کند. منابع اصلی در نتایج جست‌وجو نمایش داده می‌شوند."
-
+  "AI Discovery uses a free browser model and Glacier-approved knowledge sources. Search snippets show their original sources.": "کشف هوشمند از مدل رایگان مرورگر و منابع دانشی تأییدشده گلیشر استفاده می‌کند. منابع اصلی در نتایج جست‌وجو نمایش داده می‌شوند.",
 
   "About": "درباره ما",
   "ABOUT GLACIER": "درباره گلیشر",
