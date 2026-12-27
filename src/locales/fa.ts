@@ -369,7 +369,7 @@ const fa: Record<string, string> = {
   "Story": "داستان",
   "Profile similarity": "شباهت با سلیقه شما",
   "Titles sharing a genre": "عنوان‌های دارای ژانر مشترک",
-  "AI Discovery": "کارآگاه",
+  "AI Discovery": "کشف هوشمند",
   "AI-powered discovery": "کشف با کمک هوش مصنوعی",
   "Find your next story.": "داستان بعدی‌تان را پیدا کنید.",
   "Describe a scene, a character, a plot detail, or simply the kind of story you want. Search works by meaning, not only exact words.": "یک صحنه، شخصیت یا جزئیات داستان را توصیف کنید؛ یا فقط از داستانی که می‌خواهید بگویید. جست‌وجو بر اساس معناست، نه فقط واژه‌های دقیق.",
