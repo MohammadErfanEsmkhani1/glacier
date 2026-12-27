@@ -1,3 +1,4 @@
+import { translateAdminText } from '../lib/adminI18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { getCurrentLocale } from '../lib/i18n'
@@ -131,13 +132,13 @@ function CatalogueTitlePicker({ titles, selectedTitleId, label, resultsId, onSel
               }
             }}
             className={selectedTitle && !isOpen ? "admin-field admin-search-field is-selected pr-14" : "admin-field admin-search-field pr-14"}
-            placeholder="Type to search, or open to browse all titles"
+            placeholder={translateAdminText("Type to search, or open to browse all titles")}
           />
           {isOpen && search.length > 0 && (
             <button
               type="button"
-              aria-label="Clear title search"
-              title="Clear search"
+              aria-label={translateAdminText("Clear title search")}
+              title={translateAdminText("Clear search")}
               onClick={() => setSearch('')}
               className="absolute right-2 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 active:scale-95"
             >
@@ -147,7 +148,7 @@ function CatalogueTitlePicker({ titles, selectedTitleId, label, resultsId, onSel
         </div>
       </label>
       {isOpen && (
-        <div id={resultsId} role="listbox" aria-label="Matching titles" className="absolute left-0 right-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-2xl">
+        <div id={resultsId} role="listbox" aria-label={translateAdminText("Matching titles")} className="absolute left-0 right-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-2xl">
           <p className="px-3 py-2 text-xs text-[var(--muted)]">
             {search.trim()
               ? filteredTitles.length === 0
@@ -172,18 +173,18 @@ function CatalogueTitlePicker({ titles, selectedTitleId, label, resultsId, onSel
                   : <span aria-hidden="true" className="flex h-12 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--page)] text-[var(--muted)]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4m8 0h4M4 16h4m8 0h4" /></svg></span>}
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium text-[var(--text)]">{item.title} <span className="text-xs text-[var(--muted)]">({item.release_year ?? '—'})</span></span>
-                  <span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? 'Movie' : 'Series'} · {item.genre || 'No genre set'}</span>
+                  <span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? translateAdminText('Movie') : translateAdminText('Series')} · {item.genre || 'No genre set'}</span>
                 </span>
               </span>
-              <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{item.id === selectedTitleId ? 'Selected' : 'Select'}</span>
+              <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{item.id === selectedTitleId ? translateAdminText('Selected') : translateAdminText('Select')}</span>
             </button>
           ))}
-          {filteredTitles.length === 0 && <p className="px-3 pb-3 text-sm text-[var(--muted)]">Try another title, release year, or genre.</p>}
+          {filteredTitles.length === 0 && <p className="px-3 pb-3 text-sm text-[var(--muted)]">{translateAdminText("Try another title, release year, or genre.")}</p>}
         </div>
       )}
       {selectedTitle && <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
-        <span>Selected title: <span className="font-medium text-[var(--text)]">{selectedTitle.title} ({selectedTitle.release_year ?? '—'})</span></span>
-        <button type="button" onClick={() => selectTitle('')} className="ai-library-clear-selection font-medium text-[var(--accent)] underline underline-offset-2">Clear selection</button>
+        <span>{translateAdminText("Selected title:")} <span className="font-medium text-[var(--text)]">{selectedTitle.title} ({selectedTitle.release_year ?? '—'})</span></span>
+        <button type="button" onClick={() => selectTitle('')} className="ai-library-clear-selection font-medium text-[var(--accent)] underline underline-offset-2">{translateAdminText("Clear selection")}</button>
       </div>}
     </div>
   )
@@ -598,36 +599,36 @@ export default function AiLibraryAdmin() {
     }
   }
 
-  if (loadingTitles) return <section className="ai-library-admin admin-panel mt-7"><p className="text-sm text-[var(--muted)]">Loading catalogue titles…</p></section>
+  if (loadingTitles) return <section className="ai-library-admin admin-panel mt-7"><p className="text-sm text-[var(--muted)]">{translateAdminText("Loading catalogue titles…")}</p></section>
 
   return (
     <section className="ai-library-admin mt-7 space-y-6">
-      <h2 className="font-serif text-2xl text-[var(--text)]">AI Library</h2>
+      <h2 className="font-serif text-2xl text-[var(--text)]">{translateAdminText("AI Library")}</h2>
 
       {(error || notice) && <div className="space-y-3">
-        {error && <p role="alert" className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">{error}</p>}
-        {notice && <p role="status" className="rounded-lg border border-[var(--line)] bg-[var(--page)] p-3 text-xs leading-5 text-[var(--muted)]">{notice}</p>}
+        {error && <p role="alert" className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">{translateAdminText(error)}</p>}
+        {notice && <p role="status" className="rounded-lg border border-[var(--line)] bg-[var(--page)] p-3 text-xs leading-5 text-[var(--muted)]">{translateAdminText(notice)}</p>}
       </div>}
 
       <section className="admin-panel space-y-5">
         <div>
-          <h3 className="font-serif text-xl text-[var(--text)]">Data gathering</h3>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted)]">Prepare Glacier’s starting knowledge, then bring in additional information from external datasets and public sources.</p>
+          <h3 className="font-serif text-xl text-[var(--text)]">{translateAdminText("Data gathering")}</h3>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted)]">{translateAdminText("Prepare Glacier’s starting knowledge, then bring in additional information from external datasets and public sources.")}</p>
         </div>
 
         <div className="rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <h4 className="text-sm font-semibold text-[var(--text)]">Build baseline catalogue index</h4>
-              <p className="mt-2 max-w-3xl text-xs leading-5 text-[var(--muted)]">This creates an initial AI knowledge profile for every catalogue title from the information Glacier already stores: title, format, year, genres, descriptions, cast, and director. Available Persian title translations are indexed too. The browser model turns these profiles into embeddings, giving semantic search and recommendations a useful starting point before richer plot or scene information is added. Unchanged entries are skipped on later runs, so rebuilding the baseline does not duplicate them.</p>
-              {indexProgress && <p className="mt-2 text-xs font-medium text-[var(--accent)]">{indexProgress}</p>}
+              <h4 className="text-sm font-semibold text-[var(--text)]">{translateAdminText("Build baseline catalogue index")}</h4>
+              <p className="mt-2 max-w-3xl text-xs leading-5 text-[var(--muted)]">{translateAdminText("This creates an initial AI knowledge profile for every catalogue title from the information Glacier already stores: title, format, year, genres, descriptions, cast, and director. Available Persian title translations are indexed too. The browser model turns these profiles into embeddings, giving semantic search and recommendations a useful starting point before richer plot or scene information is added. Unchanged entries are skipped on later runs, so rebuilding the baseline does not duplicate them.")}</p>
+              {indexProgress && <p className="mt-2 text-xs font-medium text-[var(--accent)]">{translateAdminText(indexProgress)}</p>}
             </div>
             <button type="button" disabled={indexingMetadata || saving || !titles.length} onClick={() => void indexCatalogueMetadata()} className="admin-primary shrink-0">{indexingMetadata ? 'Indexing catalogue…' : 'Build baseline index'}</button>
           </div>
         </div>
 
         {titles.length === 0
-          ? <p className="text-sm text-[var(--muted)]">No catalogue titles are available yet.</p>
+          ? <p className="text-sm text-[var(--muted)]">{translateAdminText("No catalogue titles are available yet.")}</p>
           : <>
             <AiDataImportPanel
               titles={titles}
@@ -636,23 +637,23 @@ export default function AiLibraryAdmin() {
 
             <div className="border-t border-[var(--line)] pt-5">
               <div>
-                <h4 className="font-serif text-xl text-[var(--text)]">Search public knowledge sources</h4>
-                <p className="mt-1 text-xs leading-5 text-[var(--muted)]">Search the enabled free sources in English and Persian for a selected catalogue title. Source results are loaded into the knowledge editor as drafts for review.</p>
+                <h4 className="font-serif text-xl text-[var(--text)]">{translateAdminText("Search public knowledge sources")}</h4>
+                <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{translateAdminText("Search the enabled free sources in English and Persian for a selected catalogue title. Source results are loaded into the knowledge editor as drafts for review.")}</p>
               </div>
               <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start">
                 <CatalogueTitlePicker
                   titles={titles}
                   selectedTitleId={selectedTitleId}
-                  label="Select a catalogue title"
+                  label={translateAdminText("Select a catalogue title")}
                   resultsId="ai-library-source-title-results"
                   onSelect={chooseTitle}
                 />
                 <button type="button" disabled={!selectedTitle || searchingSources} onClick={() => void findSources()} className="admin-secondary md:mt-6 md:self-start">{searchingSources ? 'Searching English and Persian sources…' : 'Find free source material'}</button>
               </div>
-              {!selectedTitle && <p className="text-xs text-[var(--muted)]">Select an existing catalogue title to search public knowledge sources. Clearing the selection also clears any source results.</p>}
-              {sourceWarnings.length > 0 && <p role="status" className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">Some sources could not be searched: {sourceWarnings.join(' · ')}</p>}
+              {!selectedTitle && <p className="text-xs text-[var(--muted)]">{translateAdminText("Select an existing catalogue title to search public knowledge sources. Clearing the selection also clears any source results.")}</p>}
+              {sourceWarnings.length > 0 && <p role="status" className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">Some sources could not be searched: {sourceWarnings.map(translateAdminText).join(' · ')}</p>}
               {selectedTitle && sourceHits.length > 0 && <div className="mt-5 space-y-2">
-                <h5 className="text-sm font-semibold text-[var(--text)]">Public source matches</h5>
+                <h5 className="text-sm font-semibold text-[var(--text)]">{translateAdminText("Public source matches")}</h5>
                 {sourceHits.map((hit) => <div key={hit.provider + ':' + hit.id} className="ai-source-match-card flex flex-col justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-3 sm:flex-row sm:items-center">
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-[var(--text)]">{hit.title} <span className="text-[10px] uppercase text-[var(--accent)]">{hit.provider}</span></p>
@@ -660,7 +661,7 @@ export default function AiLibraryAdmin() {
                     <p className="mt-1 text-[10px] uppercase tracking-wide text-[var(--muted)]">{hit.language.toUpperCase()} language</p>
                     <a href={hit.url} target="_blank" rel="noreferrer" className="mt-1 inline-block break-all text-[10px] text-[var(--accent)] underline">{hit.url}</a>
                   </div>
-                  <button type="button" onClick={() => void useSource(hit)} className="admin-secondary shrink-0">Load as draft</button>
+                  <button type="button" onClick={() => void useSource(hit)} className="admin-secondary shrink-0">{translateAdminText("Load as draft")}</button>
                 </div>)}
               </div>}
             </div>
@@ -669,17 +670,17 @@ export default function AiLibraryAdmin() {
 
       <section className="admin-panel space-y-5">
         <div>
-          <h3 className="font-serif text-xl text-[var(--text)]">Data management</h3>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted)]">Choose a catalogue title to review its AI knowledge documents, edit their contents, or approve them for search and recommendations.</p>
+          <h3 className="font-serif text-xl text-[var(--text)]">{translateAdminText("Data management")}</h3>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted)]">{translateAdminText("Choose a catalogue title to review its AI knowledge documents, edit their contents, or approve them for search and recommendations.")}</p>
         </div>
 
         {titles.length === 0
-          ? <p className="text-sm text-[var(--muted)]">Add a title to the catalogue first. Its knowledge documents will appear here after data is imported or added.</p>
+          ? <p className="text-sm text-[var(--muted)]">{translateAdminText("Add a title to the catalogue first. Its knowledge documents will appear here after data is imported or added.")}</p>
           : <>
             <CatalogueTitlePicker
               titles={titles}
               selectedTitleId={selectedTitleId}
-              label="Search or choose a title"
+              label={translateAdminText("Search or choose a title")}
               resultsId="ai-library-management-title-results"
               onSelect={chooseTitle}
             />
@@ -688,50 +689,50 @@ export default function AiLibraryAdmin() {
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h4 className="font-serif text-xl text-[var(--text)]">Knowledge documents</h4>
-                    <p className="mt-1 text-xs text-[var(--muted)]">{documents.length} saved document(s) · {documents.filter((document) => document.status === 'approved').length} approved</p>
+                    <h4 className="font-serif text-xl text-[var(--text)]">{translateAdminText("Knowledge documents")}</h4>
+                    <p className="mt-1 text-xs text-[var(--muted)]">{documents.length} {translateAdminText('saved document(s)')} · {documents.filter((document) => document.status === 'approved').length} {translateAdminText('approved')}</p>
                   </div>
                 </div>
                 {loadingDocuments
-                  ? <p className="text-sm text-[var(--muted)]">Loading saved documents…</p>
+                  ? <p className="text-sm text-[var(--muted)]">{translateAdminText("Loading saved documents…")}</p>
                   : documents.length === 0
-                    ? <p className="rounded-xl border border-dashed border-[var(--line)] p-5 text-sm text-[var(--muted)]">No AI documents for this title yet.</p>
+                    ? <p className="rounded-xl border border-dashed border-[var(--line)] p-5 text-sm text-[var(--muted)]">{translateAdminText("No AI documents for this title yet.")}</p>
                     : documents.map((document) => <article key={document.id} className="ai-knowledge-card rounded-xl border border-[var(--line)] p-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="font-medium text-[var(--text)]">{document.document_title || document.document_type}</p>
-                          <p className="mt-1 text-xs text-[var(--muted)]">{document.document_type} · {document.language_code.toUpperCase()} · {document.source_name}</p>
+                          <p className="font-medium text-[var(--text)]">{document.document_title || translateAdminText(document.document_type)}</p>
+                          <p className="mt-1 text-xs text-[var(--muted)]">{translateAdminText(document.document_type)} · {document.language_code.toUpperCase()} · {document.source_name}</p>
                           <p className="mt-2 line-clamp-3 text-xs leading-5 text-[var(--muted)]">{document.content}</p>
-                          <span className={document.status === 'approved' ? 'mt-3 inline-flex rounded-full border border-emerald-500/30 px-2.5 py-1 text-[10px] text-emerald-500' : 'mt-3 inline-flex rounded-full border border-amber-500/30 px-2.5 py-1 text-[10px] text-amber-500'}>{document.status}</span>
+                          <span className={document.status === 'approved' ? 'mt-3 inline-flex rounded-full border border-emerald-500/30 px-2.5 py-1 text-[10px] text-emerald-500' : 'mt-3 inline-flex rounded-full border border-amber-500/30 px-2.5 py-1 text-[10px] text-amber-500'}>{translateAdminText(document.status)}</span>
                         </div>
                         <div className="flex shrink-0 flex-col gap-2">
-                          <button type="button" onClick={() => editDocument(document)} className="admin-secondary">Edit</button>
-                          <button type="button" onClick={() => void deleteDocument(document.id)} className="admin-secondary">Delete</button>
+                          <button type="button" onClick={() => editDocument(document)} className="admin-secondary">{translateAdminText("Edit")}</button>
+                          <button type="button" onClick={() => void deleteDocument(document.id)} className="admin-secondary">{translateAdminText("Delete")}</button>
                         </div>
                       </div>
                     </article>)}
               </div>
 
               <div ref={draftCardRef} id="ai-library-draft-card" tabIndex={-1} className="ai-library-draft-card admin-panel h-fit space-y-4">
-                <div><h4 className="font-serif text-xl text-[var(--text)]">{draft.id ? 'Edit knowledge' : 'Add knowledge'}</h4><p className="mt-1 text-xs leading-5 text-[var(--muted)]">Each saved document receives a browser-generated embedding. Use the same model for all indexed material.</p></div>
+                <div><h4 className="font-serif text-xl text-[var(--text)]">{draft.id ? translateAdminText('Edit knowledge') : translateAdminText('Add knowledge')}</h4><p className="mt-1 text-xs leading-5 text-[var(--muted)]">{translateAdminText("Each saved document receives a browser-generated embedding. Use the same model for all indexed material.")}</p></div>
                 <label className="admin-label">Document type
                   <select value={draft.document_type} onChange={(event) => updateDraft('document_type', event.target.value as AiDocumentType)} className="admin-field">
-                    <option value="overview">Overview</option><option value="plot">Plot detail</option><option value="scene">Scene description</option><option value="character">Character</option><option value="theme">Theme</option><option value="setting">Setting</option><option value="cast">Cast detail</option><option value="other">Other facts</option>
+                    <option value="overview">{translateAdminText("Overview")}</option><option value="plot">{translateAdminText("Plot detail")}</option><option value="scene">{translateAdminText("Scene description")}</option><option value="character">{translateAdminText("Character")}</option><option value="theme">{translateAdminText("Theme")}</option><option value="setting">{translateAdminText("Setting")}</option><option value="cast">{translateAdminText("Cast detail")}</option><option value="other">{translateAdminText("Other facts")}</option>
                   </select>
                 </label>
                 <label className="admin-label">Language
                   <select value={draft.language_code} onChange={(event) => updateDraft('language_code', event.target.value as 'en' | 'fa')} className="admin-field"><option value="en">English</option><option value="fa">Persian</option></select>
                 </label>
-                <label className="admin-label">Document heading<input value={draft.document_title} onChange={(event) => updateDraft('document_title', event.target.value)} className="admin-field" placeholder="e.g. The first contact scene" /></label>
-                <label className="admin-label">Content<textarea rows={8} value={draft.content} onChange={(event) => updateDraft('content', event.target.value)} className="admin-field" placeholder="Describe the plot, scene, character, or other useful detail…" /></label>
-                <label className="admin-label">Source name<input value={draft.source_name} onChange={(event) => updateDraft('source_name', event.target.value)} className="admin-field" /></label>
-                <label className="admin-label">Source URL<input type="url" value={draft.source_url ?? ''} onChange={(event) => updateDraft('source_url', event.target.value || null)} className="admin-field" placeholder="https://…" /></label>
-                <label className="admin-label">Source licence<input value={draft.source_license} onChange={(event) => updateDraft('source_license', event.target.value)} className="admin-field" placeholder="CC0, CC BY-SA 4.0, Original…" /></label>
-                <label className="admin-label">Attribution<textarea rows={2} value={draft.source_attribution} onChange={(event) => updateDraft('source_attribution', event.target.value)} className="admin-field" placeholder="Attribution shown with public search results" /></label>
-                <p className="text-[11px] leading-5 text-[var(--muted)]">Wikidata structured data is CC0. Wikipedia and TVmaze content has attribution and share-alike requirements. External datasets and scraped page metadata must retain their source URL and be checked for reuse rights before approval.</p>
+                <label className="admin-label">{translateAdminText("Document heading")}<input value={draft.document_title} onChange={(event) => updateDraft('document_title', event.target.value)} className="admin-field" placeholder={translateAdminText("e.g. The first contact scene")} /></label>
+                <label className="admin-label">{translateAdminText("Content")}<textarea rows={8} value={draft.content} onChange={(event) => updateDraft('content', event.target.value)} className="admin-field" placeholder={translateAdminText("Describe the plot, scene, character, or other useful detail…")} /></label>
+                <label className="admin-label">{translateAdminText("Source name")}<input value={draft.source_name} onChange={(event) => updateDraft('source_name', event.target.value)} className="admin-field" /></label>
+                <label className="admin-label">{translateAdminText("Source URL")}<input type="url" value={draft.source_url ?? ''} onChange={(event) => updateDraft('source_url', event.target.value || null)} className="admin-field" placeholder={translateAdminText("https://…")} /></label>
+                <label className="admin-label">{translateAdminText("Source licence")}<input value={draft.source_license} onChange={(event) => updateDraft('source_license', event.target.value)} className="admin-field" placeholder={translateAdminText("CC0, CC BY-SA 4.0, Original…")} /></label>
+                <label className="admin-label">{translateAdminText("Attribution")}<textarea rows={2} value={draft.source_attribution} onChange={(event) => updateDraft('source_attribution', event.target.value)} className="admin-field" placeholder={translateAdminText("Attribution shown with public search results")} /></label>
+                <p className="text-[11px] leading-5 text-[var(--muted)]">{translateAdminText("Wikidata structured data is CC0. Wikipedia and TVmaze content has attribution and share-alike requirements. External datasets and scraped page metadata must retain their source URL and be checked for reuse rights before approval.")}</p>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" disabled={saving || !draft.content.trim()} onClick={() => void saveDocument('draft')} className="admin-secondary">{saving ? 'Saving…' : 'Save as draft'}</button>
-                  <button type="button" onClick={startNewDocument} className="admin-secondary">New knowledge document</button>
+                  <button type="button" onClick={startNewDocument} className="admin-secondary">{translateAdminText("New knowledge document")}</button>
                   <button type="button" disabled={saving || !draft.content.trim()} onClick={() => void saveDocument('approved')} className="admin-primary">{saving ? 'Indexing…' : 'Approve & index'}</button>
                 </div>
               </div>
