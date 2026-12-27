@@ -401,7 +401,7 @@ const fa: Record<string, string> = {
   "Learn about Glacier’s movie and series catalogue, personal collections, and discovery tools.": "با مجموعه فیلم‌ها و سریال‌ها، فهرست شخصی و ابزارهای کشف گلیشر آشنا شوید.",
   "Glacier is a movie and series discovery space built to help you move beyond endless scrolling. Browse the catalogue, search by what you remember, and keep the stories you want to return to close.": "گلیشر فضایی برای کشف فیلم‌ها و سریال‌هاست؛ جایی برای فراتر رفتن از گشت‌وگذار بی‌پایان. مجموعه را مرور کنید، بر اساس چیزهایی که به یاد دارید جست‌وجو کنید و داستان‌هایی را که می‌خواهید دوباره به آن‌ها سر بزنید، در دسترس نگه دارید.",
   "Browse the catalogue": "مرور مجموعه",
-  "Explore Detective": "رفتن به کارآگاه",
+  "Explore Detective": "کاوش با کارآگاه",
   "A little more personal": "کمی شخصی‌تر",
   "More than a list of titles": "فراتر از یک فهرست عنوان",
   "A catalogue is a starting point. Glacier brings together browsing, title details, and discovery tools so you can move from a small clue to your next film or series.": "فهرست عناوین تنها نقطهٔ شروع است. گلیشر مرور مجموعه، اطلاعات هر عنوان و ابزارهای کشف را کنار هم قرار می‌دهد تا از یک سرنخ کوچک به فیلم یا سریال بعدی‌تان برسید.",
