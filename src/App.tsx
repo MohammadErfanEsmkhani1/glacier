@@ -21,13 +21,14 @@ const AdminPage = lazy(() => import('./components/AdminPage'))
 const TitlePage = lazy(() => import('./components/TitlePage'))
 const PrivacyPolicyPage = lazy(() => import('./components/PrivacyPolicyPage'))
 const TermsOfServicePage = lazy(() => import('./components/TermsOfServicePage'))
+const AboutPage = lazy(() => import('./components/AboutPage'))
 
 function RouteLoadingFallback() {
   return <main data-preloader-pending="true" className="min-h-screen bg-[var(--page)]" aria-hidden="true" />
 }
 
 type Mode = 'dark' | 'light'
-const specialPaths = ['/categories', '/ai-discovery', '/login', '/register', '/admin', '/account', '/auth/confirm', '/privacy-policy', '/terms-of-service']
+const specialPaths = ['/categories', '/ai-discovery', '/login', '/register', '/admin', '/account', '/auth/confirm', '/privacy-policy', '/terms-of-service', '/about']
 
 function AdminRoute() {
   const [status, setStatus] = useState<'checking' | 'allowed' | 'denied' | 'unconfigured'>('checking')
@@ -233,7 +234,7 @@ function App() {
 
       if (routePath.startsWith('/title/')) return
       const pageKey = routePath === '/' ? 'home' : routePath.replace('/', '')
-      const isHardCodedPage = pageKey === 'privacy-policy' || pageKey === 'terms-of-service' || pageKey === 'admin'
+      const isHardCodedPage = pageKey === 'privacy-policy' || pageKey === 'terms-of-service' || pageKey === 'admin' || pageKey === 'about'
       let seo = isHardCodedPage ? defaultSeo[pageKey] : (readAllSeo()[pageKey] ?? defaultSeo.home)
       if (!isHardCodedPage && isSupabaseConfigured && supabase) {
         const { data } = await supabase.from('site_pages').select('seo_title,seo_description').eq('slug', pageKey).maybeSingle()
@@ -292,6 +293,7 @@ function App() {
       {routePath === '/admin' && <Suspense fallback={<RouteLoadingFallback />}><AdminRoute /></Suspense>}
       {routePath === '/privacy-policy' && <Suspense fallback={<RouteLoadingFallback />}><PrivacyPolicyPage /></Suspense>}
       {routePath === '/terms-of-service' && <Suspense fallback={<RouteLoadingFallback />}><TermsOfServicePage /></Suspense>}
+      {routePath === '/about' && <Suspense fallback={<RouteLoadingFallback />}><AboutPage /></Suspense>}
       {isTitlePage && (titleId || titleSlug) && <Suspense fallback={<RouteLoadingFallback />}><TitlePage titleId={titleId ?? undefined} titleSlug={titleSlug} /></Suspense>}
       {isTitlePage && !titleId && !titleSlug && <main className="flex min-h-screen items-center justify-center px-6 pt-32 text-center"><div><h1 className="font-serif text-4xl text-[var(--text)]">Title link unavailable</h1><p className="mt-4 text-sm text-[var(--muted)]">This link does not contain a valid title slug.</p><a href={localizePath("/categories", locale)} className="mt-6 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">Browse the catalogue</a></div></main>}
       {!isSpecialPage && <Suspense fallback={<RouteLoadingFallback />}><HomePage visitReloadKey={visitReloadKey} /></Suspense>}
