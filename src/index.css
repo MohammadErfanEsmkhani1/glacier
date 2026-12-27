@@ -2169,6 +2169,13 @@ html[lang] body .title-people-heading {
   }
 }
 
+/* Below 320px the site content remains 320px wide; match the banner to that layout width. */
+@media (max-width: 319px) {
+  .title-page-main .title-page-banner {
+    width: 100%;
+  }
+}
+
 
 
 @keyframes taste-water-ripple {
