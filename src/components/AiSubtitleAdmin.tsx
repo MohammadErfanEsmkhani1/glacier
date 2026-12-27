@@ -343,7 +343,7 @@ export default function AiSubtitleAdmin({ titles }: Props) {
       ) : (
         <div className="admin-panel">
           <div ref={titlePickerRef} className="relative w-full">
-            <label className="admin-label">Search or choose a title
+            <label className="admin-label">{translateAdminText("Search or choose a title")}
               <div className="admin-search-wrap mt-2">
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-search-icon"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
                 <input
@@ -419,17 +419,17 @@ export default function AiSubtitleAdmin({ titles }: Props) {
           </div>
 
           <div className="mt-6 grid gap-3 md:grid-cols-2">
-            <label className="admin-label">Language
+            <label className="admin-label">{translateAdminText("Language")}
               <select value={language} onChange={(event) => setLanguage(event.target.value as 'en' | 'fa')} className="admin-field mt-2"><option value="fa">{translateAdminText("Persian")}</option><option value="en">{translateAdminText("English")}</option></select>
             </label>
-            <label className="admin-label">Track label
+            <label className="admin-label">{translateAdminText("Track label")}
               <input value={label} onChange={(event) => setLabel(event.target.value)} className="admin-field mt-2" placeholder={translateAdminText("e.g. Persian release subtitles")} />
             </label>
             {selectedTitle?.kind === 'series' && <>
               <label className="admin-label">{translateAdminText("Season number")}<input type="number" min="1" value={season} onChange={(event) => setSeason(event.target.value)} className="admin-field mt-2" /></label>
               <label className="admin-label">{translateAdminText("Episode number")}<input type="number" min="1" value={episode} onChange={(event) => setEpisode(event.target.value)} className="admin-field mt-2" /></label>
             </>}
-            <label className="admin-label">Subtitle file
+            <label className="admin-label">{translateAdminText("Subtitle file")}
               <input type="file" accept=".srt,.vtt,.ass,.ssa" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="admin-field mt-2" />
             </label>
             <label className="admin-label">{translateAdminText("Source name")}<input value={sourceName} onChange={(event) => setSourceName(event.target.value)} className="admin-field mt-2" /></label>
