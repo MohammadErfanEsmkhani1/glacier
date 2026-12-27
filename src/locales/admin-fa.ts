@@ -556,7 +556,28 @@ const adminFa: Record<string, string> = {
   "Search catalogue title": "جست‌وجوی عنوان در مجموعه",
   "Add a new knowledge document": "افزودن سند دانشی جدید",
   "AI chunks": "بخش‌های هوشمند",
-  "source matches": "نتایج منطبق منابع"
+  "source matches": "نتایج منطبق منابع",
+  "Prepared ": "آماده شد: ",
+  "Read ": "خوانده شد: ",
+  " of ": " از ",
+  " records": " رکورد",
+  "records": "رکورد",
+  "exact title matches": "تطبیق دقیق عنوان",
+  "unmatched / ambiguous": "نامنطبق / مبهم",
+  "waiting for import": "در انتظار ورود",
+  "Download": "دانلود",
+  "Episode": "قسمت",
+  "language": "زبان",
+  "overview": "نمای کلی",
+  "plot": "پیرنگ",
+  "scene": "صحنه",
+  "character": "شخصیت",
+  "theme": "درون‌مایه",
+  "setting": "فضای داستان",
+  "cast": "بازیگران",
+  "other": "سایر",
+  "exact match": "تطبیق دقیق",
+  "records.": "رکورد."
 }
 
 export default adminFa
