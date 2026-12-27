@@ -577,7 +577,9 @@ const adminFa: Record<string, string> = {
   "cast": "بازیگران",
   "other": "سایر",
   "exact match": "تطبیق دقیق",
-  "records.": "رکورد."
+  "records.": "رکورد.",
+  "English": "انگلیسی",
+  "Persian": "فارسی"
 }
 
 export default adminFa
