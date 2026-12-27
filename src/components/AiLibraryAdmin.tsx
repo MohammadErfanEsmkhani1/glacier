@@ -651,14 +651,14 @@ export default function AiLibraryAdmin() {
                 <button type="button" disabled={!selectedTitle || searchingSources} onClick={() => void findSources()} className="admin-secondary md:mt-6 md:self-start">{searchingSources ? translateAdminText('Searching English and Persian sources…') : translateAdminText('Find free source material')}</button>
               </div>
               {!selectedTitle && <p className="text-xs text-[var(--muted)]">{translateAdminText("Select an existing catalogue title to search public knowledge sources. Clearing the selection also clears any source results.")}</p>}
-              {sourceWarnings.length > 0 && <p role="status" className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">Some sources could not be searched: {sourceWarnings.map(translateAdminText).join(' · ')}</p>}
+              {sourceWarnings.length > 0 && <p role="status" className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">{translateAdminText("Some sources could not be searched: ")}{sourceWarnings.map(translateAdminText).join(' · ')}</p>}
               {selectedTitle && sourceHits.length > 0 && <div className="mt-5 space-y-2">
                 <h5 className="text-sm font-semibold text-[var(--text)]">{translateAdminText("Public source matches")}</h5>
                 {sourceHits.map((hit) => <div key={hit.provider + ':' + hit.id} className="ai-source-match-card flex flex-col justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-3 sm:flex-row sm:items-center">
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-[var(--text)]">{hit.title} <span className="text-[10px] uppercase text-[var(--accent)]">{hit.provider}</span></p>
                     {hit.description && <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{hit.description}</p>}
-                    <p className="mt-1 text-[10px] uppercase tracking-wide text-[var(--muted)]">{hit.language.toUpperCase()} language</p>
+                    <p className="mt-1 text-[10px] uppercase tracking-wide text-[var(--muted)]">{hit.language.toUpperCase()} {translateAdminText("language")}</p>
                     <a href={hit.url} target="_blank" rel="noreferrer" className="mt-1 inline-block break-all text-[10px] text-[var(--accent)] underline">{hit.url}</a>
                   </div>
                   <button type="button" onClick={() => void useSource(hit)} className="admin-secondary shrink-0">{translateAdminText("Load as draft")}</button>
@@ -715,12 +715,12 @@ export default function AiLibraryAdmin() {
 
               <div ref={draftCardRef} id="ai-library-draft-card" tabIndex={-1} className="ai-library-draft-card admin-panel h-fit space-y-4">
                 <div><h4 className="font-serif text-xl text-[var(--text)]">{draft.id ? translateAdminText('Edit knowledge') : translateAdminText('Add knowledge')}</h4><p className="mt-1 text-xs leading-5 text-[var(--muted)]">{translateAdminText("Each saved document receives a browser-generated embedding. Use the same model for all indexed material.")}</p></div>
-                <label className="admin-label">Document type
+                <label className="admin-label">{translateAdminText("Document type")}
                   <select value={draft.document_type} onChange={(event) => updateDraft('document_type', event.target.value as AiDocumentType)} className="admin-field">
                     <option value="overview">{translateAdminText("Overview")}</option><option value="plot">{translateAdminText("Plot detail")}</option><option value="scene">{translateAdminText("Scene description")}</option><option value="character">{translateAdminText("Character")}</option><option value="theme">{translateAdminText("Theme")}</option><option value="setting">{translateAdminText("Setting")}</option><option value="cast">{translateAdminText("Cast detail")}</option><option value="other">{translateAdminText("Other facts")}</option>
                   </select>
                 </label>
-                <label className="admin-label">Language
+                <label className="admin-label">{translateAdminText("Language")}
                   <select value={draft.language_code} onChange={(event) => updateDraft('language_code', event.target.value as 'en' | 'fa')} className="admin-field"><option value="en">{translateAdminText("English")}</option><option value="fa">{translateAdminText("Persian")}</option></select>
                 </label>
                 <label className="admin-label">{translateAdminText("Document heading")}<input value={draft.document_title} onChange={(event) => updateDraft('document_title', event.target.value)} className="admin-field" placeholder={translateAdminText("e.g. The first contact scene")} /></label>
