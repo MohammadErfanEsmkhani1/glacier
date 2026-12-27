@@ -92,7 +92,7 @@ export async function getAiRecommendations(seedTitleIds: string[], excludedTitle
   const { data, error } = await supabase.rpc('recommend_ai_titles', {
     p_seed_title_ids: seedTitleIds,
     p_excluded_title_ids: excludedTitleIds,
-    p_match_count: 12,
+    p_match_count: 6,
   })
 
   if (error) {
