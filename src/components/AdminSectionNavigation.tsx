@@ -68,7 +68,7 @@ export default function AdminSectionNavigation({ activeTab, onSelect, className 
     <nav className={className} role="tablist" aria-label={translateAdminText("Admin sections")}>
       {adminTabGroups.map((group) => (
         <div key={group.label} className="admin-nav-group">
-          <p className="admin-nav-group-label">{group.label}</p>
+          <p className="admin-nav-group-label">{translateAdminText(group.label)}</p>
           <div className="admin-nav-group-items">
             {group.items.map(([key, label]) => (
               <span key={key}>
