@@ -142,7 +142,7 @@ export default function PeoplePicker({ label, people, selectedIds, onChange, rol
         </div>
       )}
       {open && (
-        <div id={`${pickerId}-people-options`} role="listbox" aria-label={translateAdminText(label + ' choices')} aria-multiselectable="true" className="absolute left-0 right-0 top-[4.5rem] z-40 max-h-64 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-2xl">
+        <div id={`${pickerId}-people-options`} role="listbox" aria-label={translateAdminText(role === 'actor' ? 'Cast choices' : role === 'director' ? 'Directors choices' : 'people choices')} aria-multiselectable="true" className="absolute left-0 right-0 top-[4.5rem] z-40 max-h-64 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-2xl">
           {filteredPeople.length === 0
             ? <p className="px-3 py-3 text-sm text-[var(--muted)]">{translateAdminText(onQuickAdd ? 'No matching people yet. Use Quick add above to create one.' : 'No matching people. Add this person in the Cast section first.')}</p>
             : filteredPeople.map((person) => {
