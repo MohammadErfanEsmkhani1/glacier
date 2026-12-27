@@ -391,6 +391,9 @@ const fa: Record<string, string> = {
   "Save favourites or visit a few title pages, and recommendations will appear here.": "چند عنوان را ذخیره کنید یا صفحه آن‌ها را ببینید تا پیشنهادها اینجا نمایش داده شوند.",
   "Finding titles that match your taste…": "در حال یافتن عنوان‌های متناسب با سلیقه شما…",
   "There are not enough approved AI descriptions to recommend titles yet.": "هنوز توضیحات هوشمند تأییدشده کافی برای پیشنهاد عنوان‌ها وجود ندارد.",
+  "Refresh DNA": "به‌روزرسانی DNA",
+  "Refreshing DNA…": "در حال به‌روزرسانی DNA…",
+  "DNA uses your saved and recently viewed titles as its taste seed, plus approved and indexed AI Library documents. Draft documents are excluded. For new catalogue data, run Index catalogue metadata; for new knowledge, choose Approve & index. Then refresh DNA.": "DNA از عنوان‌های ذخیره‌شده و بازدیدشده اخیر شما به‌عنوان پایه سلیقه، همراه با اسناد تأیید و نمایه‌شده کتابخانه هوشمند استفاده می‌کند. پیش‌نویس‌ها در نظر گرفته نمی‌شوند. برای داده‌های تازه مجموعه، گزینه نمایه‌سازی اطلاعات مجموعه را اجرا کنید؛ برای دانش تازه، تأیید و نمایه‌سازی را انتخاب کنید. سپس DNA را به‌روزرسانی کنید.",
   "AI Discovery uses a free browser model and Glacier-approved knowledge sources. Search snippets show their original sources.": "کشف هوشمند از مدل رایگان مرورگر و منابع دانشی تأییدشده گلیشر استفاده می‌کند. منابع اصلی در نتایج جست‌وجو نمایش داده می‌شوند."
 
 }
