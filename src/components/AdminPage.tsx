@@ -1152,7 +1152,7 @@ export default function AdminPage() {
               ? <div className="admin-panel"><p className="text-sm text-[var(--muted)]">{translateAdminText("Your catalogue is empty. Use Add title to create your first entry.")}</p></div>
               : <>
                 <div ref={editPickerRef} className="admin-panel relative w-full">
-                  <label className="admin-label">Search or choose a title
+                  <label className="admin-label">{translateAdminText('Search or choose a title')}
                     <div className="admin-search-wrap mt-2">
                       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-search-icon"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
                       <input type="text" role="combobox" aria-autocomplete="list" aria-expanded={editSearchOpen} aria-controls="edit-title-results" value={editSearchOpen ? editSearch : (selectedEditTitle?.title ?? '')} onFocus={() => { setEditSearch(selectedEditTitle?.title ?? ''); setEditSearchOpen(true) }} onChange={(e) => { setEditSearch(e.target.value); setEditSearchOpen(true) }} onKeyDown={(e) => { if (e.key === 'Escape') { setEditSearchOpen(false); e.preventDefault() } else if (e.key === 'Enter' && editSearchOpen && filteredEditTitles.length > 0) { e.preventDefault(); selectEditTitle(filteredEditTitles[0].id) } }} className={selectedEditTitle && !editSearchOpen ? "admin-field admin-search-field is-selected pr-14" : "admin-field admin-search-field pr-14"} placeholder={translateAdminText("Type to search, or open to browse all titles")} />
@@ -1241,7 +1241,7 @@ export default function AdminPage() {
             </div>}
             {selectedDownloadTitle && <p className="mt-3 text-xs text-[var(--muted)]">{translateAdminText("Selected title:")} <span className="font-medium text-[var(--text)]">{selectedDownloadTitle.title} ({selectedDownloadTitle.year})</span> {translateAdminText("· Click the field to change it.")}</p>}
           </div>
-          {selectedDownloadTitle && <><div className="mt-6 grid gap-6 md:grid-cols-2">{downloadVersions.map((version) => <div key={version} className="rounded-xl border border-[var(--line)] p-4"><h3 className="font-serif text-xl text-[var(--text)]">{version === 'subbed' ? translateAdminText('Subtitled') : translateAdminText('Dubbed')}</h3><p className="mt-2 text-sm text-[var(--muted)]">{version === 'subbed' ? translateAdminText('Movie with Persian subtitles') : translateAdminText('Movie dubbed in Persian')}</p><div className="mt-4 space-y-3">{downloadQualities.map((quality) => <label key={quality} className="admin-label">{quality} {translateAdminText('download URL')}<input type="url" value={downloadDraft[version][quality]} onChange={(e) => setDownloadDraft((current) => ({ ...current, [version]: { ...current[version], [quality]: e.target.value } }))} className="admin-field" placeholder={translateAdminText("https://...")} /></label>)}</div></div>)}</div><div className="mt-6 flex flex-wrap items-center gap-3"><button disabled={savingDownloadLinks || !downloadTitleId} type="button" onClick={() => void saveDownloadLinks()} className="admin-primary">{savingDownloadLinks ? 'Saving…' : 'Save download links'}</button><span className="text-xs text-[var(--muted)]">{translateAdminText("Only non-empty links appear to visitors.")}</span></div></>}
+          {selectedDownloadTitle && <><div className="mt-6 grid gap-6 md:grid-cols-2">{downloadVersions.map((version) => <div key={version} className="rounded-xl border border-[var(--line)] p-4"><h3 className="font-serif text-xl text-[var(--text)]">{version === 'subbed' ? translateAdminText('Subtitled') : translateAdminText('Dubbed')}</h3><p className="mt-2 text-sm text-[var(--muted)]">{version === 'subbed' ? translateAdminText('Movie with Persian subtitles') : translateAdminText('Movie dubbed in Persian')}</p><div className="mt-4 space-y-3">{downloadQualities.map((quality) => <label key={quality} className="admin-label">{quality} {translateAdminText('download URL')}<input type="url" value={downloadDraft[version][quality]} onChange={(e) => setDownloadDraft((current) => ({ ...current, [version]: { ...current[version], [quality]: e.target.value } }))} className="admin-field" placeholder={translateAdminText("https://...")} /></label>)}</div></div>)}</div><div className="mt-6 flex flex-wrap items-center gap-3"><button disabled={savingDownloadLinks || !downloadTitleId} type="button" onClick={() => void saveDownloadLinks()} className="admin-primary">{savingDownloadLinks ? translateAdminText('Saving…') : translateAdminText('Save download links')}</button><span className="text-xs text-[var(--muted)]">{translateAdminText("Only non-empty links appear to visitors.")}</span></div></>}
         </div>}</section>}
         {tab === 'subtitles' && <AiSubtitleAdmin titles={sortedTitles} />}
         {tab === 'people' && <section className="mt-7 space-y-6">
@@ -1255,7 +1255,7 @@ export default function AdminPage() {
             <div className="admin-panel">
               <h3 className="font-serif text-xl text-[var(--text)]">{translateAdminText("Database setup required")}</h3>
               <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{translateAdminText("Cast management needs its Supabase migration before it can be used. The existing title credits are still available in their original text fields until setup is complete.")}</p>
-              {peopleSetupError && <p className="mt-3 break-words rounded-lg border border-[var(--line)] bg-[var(--page)] p-3 text-xs text-[var(--muted)]">Database response: {peopleSetupError}</p>}
+              {peopleSetupError && <p className="mt-3 break-words rounded-lg border border-[var(--line)] bg-[var(--page)] p-3 text-xs text-[var(--muted)]">{translateAdminText('Database response: ')}{translateAdminText(peopleSetupError)}</p>}
               <a className="mt-4 inline-flex text-sm font-semibold text-[var(--accent)] underline underline-offset-4" href="https://github.com/MohammadErfanEsmkhani1/glacier/blob/feature/glacier-pages-admin-foundation/supabase/migrations/202612150001_people_directory.sql" target="_blank" rel="noreferrer">{translateAdminText("Open the cast setup migration")}</a>
               <p className="mt-3 text-xs text-[var(--muted)]">{translateAdminText("Apply this SQL once in Supabase Dashboard → SQL Editor. The migration imports the current actor and director names.")}</p>
             </div>
@@ -1279,7 +1279,7 @@ export default function AdminPage() {
                           ? 'inline-flex items-center gap-2 rounded-full border border-[var(--accent)] bg-[var(--accent)]/10 px-3 py-1.5 text-sm font-medium text-[var(--text)]'
                           : 'inline-flex items-center gap-2 rounded-full border border-[var(--line)] px-3 py-1.5 text-sm text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]'}
                       >
-                        <span>{filter.label}</span>
+                        <span>{translateAdminText(filter.label)}</span>
                         <span className="text-xs tabular-nums text-[var(--muted)]">{filter.count}</span>
                       </button>
                     ))}
@@ -1308,7 +1308,7 @@ export default function AdminPage() {
                       disabled={savingPerson}
                       onClick={() => requestDeletePerson(person)}
                       className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-transparent text-rose-500 transition hover:border-rose-500/30 hover:bg-rose-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 disabled:cursor-not-allowed disabled:opacity-50"
-                      aria-label={'Permanently delete ' + getPersonDisplayName(person)}
+                      aria-label={translateAdminText('Permanently delete') + ' ' + getPersonDisplayName(person)}
                       title={translateAdminText("Permanently delete from database")}
                     >
                       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
@@ -1352,7 +1352,7 @@ export default function AdminPage() {
           </div>}
         </section>}
         {tab === 'content' && <section dir={isPersianAdmin ? "rtl" : "ltr"} className="mt-7 space-y-7">
-          {isPersianAdmin && !siteTranslationsReady && <p className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm leading-6 text-[var(--muted)]">Persian section translations are not available yet. Apply the localization migration before saving Persian content.{siteTranslationsError ? ' Database: ' + siteTranslationsError : ''}</p>}
+          {isPersianAdmin && !siteTranslationsReady && <p className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm leading-6 text-[var(--muted)]">{translateAdminText('Persian section translations are not available yet. Apply the localization migration before saving Persian content.')}{siteTranslationsError ? ' ' + translateAdminText('Database response: ') + translateAdminText(siteTranslationsError) : ''}</p>}
           <div className="admin-panel">
             <h2 className="font-serif text-2xl text-[var(--text)]">{translateAdminText("Home hero")}</h2>
             <p className="mt-2 text-sm text-[var(--muted)]">{translateAdminText("Edit the hero headline, description, button and closing line.")}</p>
@@ -1386,7 +1386,7 @@ export default function AdminPage() {
                 ['favoritesHeading', 'Favorites heading'],
                 ['emptyRecentMessage', 'Empty recently watched message'],
                 ['emptyFavoritesMessage', 'Empty favorites message'],
-              ] as const).map(([field, label]) => <label key={field} className="admin-label">{label}<textarea rows={field.includes('Message') ? 2 : 1} value={activeCopy.myMovies?.extras?.[field] ?? ''} onChange={(e) => updateCopyExtra('myMovies', field, e.target.value)} className="admin-field" /></label>)}
+              ] as const).map(([field, label]) => <label key={field} className="admin-label">{translateAdminText(label)}<textarea rows={field.includes('Message') ? 2 : 1} value={activeCopy.myMovies?.extras?.[field] ?? ''} onChange={(e) => updateCopyExtra('myMovies', field, e.target.value)} className="admin-field" /></label>)}
             </div>
           </div>
           <div className="admin-panel">
@@ -1407,7 +1407,7 @@ export default function AdminPage() {
                 ['aboutCard2', 'Card 2'],
                 ['aboutCard3', 'Card 3'],
               ] as const).map(([key, label]) => <details key={key} className="rounded-xl border border-[var(--line)] p-4">
-                <summary className="cursor-pointer font-medium text-[var(--text)]">{label} — {activeCopy[key]?.title ?? ''}<span className="ml-2 text-xs text-[var(--muted)]">{translateAdminText("Edit card")}</span></summary>
+                <summary className="cursor-pointer font-medium text-[var(--text)]">{translateAdminText(label)} — {activeCopy[key]?.title ?? ''}<span className="ml-2 text-xs text-[var(--muted)]">{translateAdminText("Edit card")}</span></summary>
                 <div className="mt-4 grid gap-4 md:grid-cols-2">
                   <label className="admin-label">{translateAdminText("Card title")}<input value={activeCopy[key]?.title ?? ''} onChange={(e) => updateCopyField(key, 'title', e.target.value)} className="admin-field" /></label>
                   <label className="admin-label">{translateAdminText("Short description")}<input value={activeCopy[key]?.description ?? ''} onChange={(e) => updateCopyField(key, 'description', e.target.value)} className="admin-field" /></label>
@@ -1435,12 +1435,12 @@ export default function AdminPage() {
               <label className="admin-label">{translateAdminText("Description")}<textarea rows={2} value={activeCopy.account?.description ?? ''} onChange={(e) => updateCopyField('account', 'description', e.target.value)} className="admin-field" /></label>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3"><button disabled={busy} type="button" onClick={() => void saveCopy()} className="admin-primary">{busy ? "Saving…" : isPersianAdmin ? "ذخیره همه محتوای صفحه" : "Save all page content"}</button><span className="text-xs text-[var(--muted)]">{isPersianAdmin ? "محتوای فارسی برای بازدیدکنندگان فارسی‌زبان ذخیره می‌شود." : "Saved copy is shared with every visitor."}</span></div>
+          <div className="flex flex-wrap items-center gap-3"><button disabled={busy} type="button" onClick={() => void saveCopy()} className="admin-primary">{busy ? translateAdminText('Saving…') : isPersianAdmin ? "ذخیره همه محتوای صفحه" : translateAdminText('Save all page content')}</button><span className="text-xs text-[var(--muted)]">{isPersianAdmin ? "محتوای فارسی برای بازدیدکنندگان فارسی‌زبان ذخیره می‌شود." : "Saved copy is shared with every visitor."}</span></div>
         </section>}
         {tab === 'seo' && <section className="admin-panel mt-7">
           <h2 className="font-serif text-2xl text-[var(--text)]">{translateAdminText("Search engine settings")}</h2>
-          <p className="mt-2 text-sm text-[var(--muted)]">{isPersianAdmin ? "Manage Persian browser titles and search descriptions." : "Set the browser title and search description for every page."}</p>
-          {isPersianAdmin && !siteTranslationsReady && <p className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">Persian SEO storage is not available yet. Apply the localization migration before saving.{siteTranslationsError ? ' Database: ' + siteTranslationsError : ''}</p>}
+          <p className="mt-2 text-sm text-[var(--muted)]">{isPersianAdmin ? translateAdminText('Manage Persian browser titles and search descriptions.') : translateAdminText('Set the browser title and search description for every page.')}</p>
+          {isPersianAdmin && !siteTranslationsReady && <p className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">{translateAdminText('Persian SEO storage is not available yet. Apply the localization migration before saving.')}{siteTranslationsError ? ' ' + translateAdminText('Database response: ') + translateAdminText(siteTranslationsError) : ''}</p>}
           <div className="mt-6 space-y-4">{Object.entries(pageLabels).map(([key,label]) => <div key={key} className="grid gap-3 rounded-xl border border-[var(--line)] p-4 md:grid-cols-[140px_1fr]">
             <p className="pt-2 text-sm font-medium text-[var(--text)]">{translateAdminText(label)}</p>
             <div dir={isPersianAdmin ? "rtl" : "ltr"} className="space-y-3">
@@ -1476,7 +1476,7 @@ export default function AdminPage() {
           <section className="admin-panel">
             <h2 className="font-serif text-2xl text-[var(--text)]">{translateAdminText("Language fonts")}</h2>
             <p className="mt-2 text-sm text-[var(--muted)]">{translateAdminText("Upload a separate font for each language. The English font never changes Persian typography, and the Persian font never changes English typography. Uploaded fonts use swap loading and are requested only when their language is active.")}</p>
-            {!fontSettingsReady && <p className="mt-4 rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">Font storage is not set up yet. Apply the language-font migration in Supabase before uploading files.{fontSettingsError ? ' Database: ' + fontSettingsError : ''}</p>}
+            {!fontSettingsReady && <p className="mt-4 rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">{translateAdminText('Font storage is not set up yet. Apply the language-font migration in Supabase before uploading files.')}{fontSettingsError ? ' ' + translateAdminText('Database response: ') + translateAdminText(fontSettingsError) : ''}</p>}
             <div className="mt-5 grid gap-4 md:grid-cols-2">
               {(['en', 'fa'] as const).map((language) => {
                 const currentFont = languageFonts[language]
@@ -1485,11 +1485,11 @@ export default function AdminPage() {
                 return (
                   <div key={language} dir={language === 'fa' ? 'rtl' : 'ltr'} className="rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-base font-semibold text-[var(--text)]">{label}</h3>
+                      <h3 className="text-base font-semibold text-[var(--text)]">{translateAdminText(label)}</h3>
                       <span className="rounded-full border border-[var(--line)] px-2.5 py-1 text-[10px] font-semibold text-[var(--muted)]">{language === 'en' ? 'EN · LTR' : 'FA · RTL'}</span>
                     </div>
                     <p className="mt-2 text-xs leading-5 text-[var(--muted)]">{currentFont ? translateAdminText('Active file: ') + currentFont.font_name : translateAdminText('Using the built-in font set.')}</p>
-                    <label className="admin-label mt-4">Choose font file
+                    <label className="admin-label mt-4">{translateAdminText('Choose font file')}
                       <input
                         type="file"
                         accept=".woff2,.woff,.ttf,.otf"
