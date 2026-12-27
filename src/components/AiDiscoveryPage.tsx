@@ -211,7 +211,7 @@ export default function AiDiscoveryPage() {
                   ? <p role="status" className="rounded-xl border border-[var(--line)] p-4 text-sm text-[var(--muted)]">{recommendationError}</p>
                   : recommendations.length > 0
                     ? <TasteNetwork items={recommendations} catalog={titles} />
-                    : <p className="text-sm text-[var(--muted)]">{translate('There are not enough approved AI descriptions to recommend titles yet.')}</p>}
+                    : <p className="text-sm text-[var(--muted)]">{translate('No close DNA matches yet. Add more approved AI knowledge or save a few more titles.')}</p>}
         </section>
 
         <p className="mt-16 border-t border-[var(--line)] pt-5 text-center text-[11px] leading-5 text-[var(--muted)]">{translate('AI Discovery uses a free browser model and Glacier-approved knowledge sources. Search snippets show their original sources.')}</p>
