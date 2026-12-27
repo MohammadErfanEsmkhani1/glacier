@@ -130,7 +130,7 @@ export default function AiDiscoveryPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-3">
             <p className="max-w-xl text-xs leading-5 text-[var(--muted)]">{translate("If the AI model isn't available on this device, downloading it may take around 5 minutes.")}</p>
             <button type="submit" disabled={searching || !query.trim()} className="admin-primary min-w-36">
-              {searching ? translate('Searching…') : translate('Search with AI')}
+              {searching ? translate('Searching…') : translate('Detective')}
             </button>
           </div>
         </form>
@@ -192,8 +192,8 @@ export default function AiDiscoveryPage() {
         <section className="mt-20">
           {recommendations.length === 0 && (
             <div className="mb-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">{translate('TASTE DNA')}</p>
-              <h2 className="mt-2 font-serif text-3xl text-[var(--text)]">{translate('Your taste, mapped.')}</h2>
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">{translate('DNA MAPPED')}</p>
+              <h2 className="mt-2 font-serif text-3xl text-[var(--text)]">{translate('Your DNA taste')}</h2>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">{translate('A connected map shaped by the titles you save and explore.')}</p>
             </div>
           )}
