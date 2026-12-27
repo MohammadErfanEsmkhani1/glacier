@@ -65,7 +65,7 @@ type Props = {
 
 export default function AdminSectionNavigation({ activeTab, onSelect, className }: Props) {
   return (
-    <nav className={className} role="tablist" aria-label="Admin sections">
+    <nav className={className} role="tablist" aria-label={translateAdminText("Admin sections")}>
       {adminTabGroups.map((group) => (
         <div key={group.label} className="admin-nav-group">
           <p className="admin-nav-group-label">{group.label}</p>
