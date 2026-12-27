@@ -383,7 +383,7 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
               </tbody>
             </table>
           </div>
-          {queue.length > {translateAdminText("preview.length &&")} <p className="mt-2 text-[10px] text-[var(--muted)]">Showing the first {preview.length} records. Batch import processes exact matches throughout the full file.</p>}
+          {queue.length > preview.length && <p className="mt-2 text-[10px] text-[var(--muted)]">{translateAdminText("Showing the first ")}{preview.length}{translateAdminText(" records. Batch import processes exact matches throughout the full file.")}</p>}
         </div>
       )}
 
