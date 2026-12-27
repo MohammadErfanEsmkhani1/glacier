@@ -110,18 +110,20 @@ function applyBrandIconToFavicon(icon: BrandIcon) {
       <path d="M32 5.5 58.5 32 32 58.5 5.5 32 32 5.5Z"
         fill="none" stroke="url(#glacier-favicon-gradient)" stroke-width="4" stroke-linejoin="round"/>`,
     snowflake: `
-      <g fill="none" stroke="url(#glacier-favicon-gradient)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M32 7v50M10.35 19.5l43.3 25M10.35 44.5l43.3-25"/>
-        <path d="m25.5 13 6.5 6.5 6.5-6.5M25.5 51 32 44.5l6.5 6.5"/>
-        <path d="m12 26 9-.5-.5-9M52 47l-9 .5.5 9"/>
-        <path d="m12 38 9 .5-.5 9M52 17l-9-.5.5-9"/>
+      <g fill="none" stroke="url(#glacier-favicon-gradient)" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M32 6V32 M32 16 25 9 M32 16 39 9 M32 23 27 18 M32 23 37 18"/>
+        <path d="M32 6V32 M32 16 25 9 M32 16 39 9 M32 23 27 18 M32 23 37 18" transform="rotate(60 32 32)"/>
+        <path d="M32 6V32 M32 16 25 9 M32 16 39 9 M32 23 27 18 M32 23 37 18" transform="rotate(120 32 32)"/>
+        <path d="M32 6V32 M32 16 25 9 M32 16 39 9 M32 23 27 18 M32 23 37 18" transform="rotate(180 32 32)"/>
+        <path d="M32 6V32 M32 16 25 9 M32 16 39 9 M32 23 27 18 M32 23 37 18" transform="rotate(240 32 32)"/>
+        <path d="M32 6V32 M32 16 25 9 M32 16 39 9 M32 23 27 18 M32 23 37 18" transform="rotate(300 32 32)"/>
       </g>`,
     sparkle: `
-      <path d="M32 4 37.5 23.5 53 11 40.5 26.5 60 32 40.5 37.5 53 53 37.5 40.5 32 60 26.5 40.5 11 53 23.5 37.5 4 32 23.5 26.5 11 11 26.5 23.5 32 4Z"
-        fill="none" stroke="url(#glacier-favicon-gradient)" stroke-width="3.2" stroke-linejoin="round"/>`,
+      <path d="M32 6V58 M6 32H58 M13.6 13.6 50.4 50.4 M50.4 13.6 13.6 50.4"
+        fill="none" stroke="url(#glacier-favicon-gradient)" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>`,
     star: `
-      <path d="m32 5 7.7 16 17.6 2.6-12.7 12.4 3 17.5L32 45.2 16.4 53.5l3-17.5L6.7 23.6 24.3 21 32 5Z"
-        fill="url(#glacier-favicon-gradient)" stroke="url(#glacier-favicon-gradient)" stroke-width="1.8" stroke-linejoin="round"/>`,
+      <path d="M32 5 C36.8 20.8 43.2 27.2 59 32 C43.2 36.8 36.8 43.2 32 59 C27.2 43.2 20.8 36.8 5 32 C20.8 27.2 27.2 20.8 32 5Z"
+        fill="url(#glacier-favicon-gradient)" stroke="none"/>`,
   }
 
   let link = document.querySelector<HTMLLinkElement>('link[rel~="icon"]')
