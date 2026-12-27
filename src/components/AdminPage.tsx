@@ -44,7 +44,7 @@ function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleT
       {!titleTranslationsReady && <p className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">The Persian translation table has not been detected. Apply the localization migration before saving Persian fields.{titleTranslationsError ? ' Database: ' + translateAdminText(titleTranslationsError) : ''}</p>}
       <label className="admin-label">{translateAdminText("Persian title")}<input dir="rtl" value={value.persianTitle ?? ''} onChange={(e) => onChange('persianTitle', e.target.value)} className="admin-field" placeholder={translateAdminText("عنوان فارسی")} /></label>
       <label className="admin-label">{translateAdminText("Persian display style")}<select value={value.persianDisplayMode ?? 'persian_only'} onChange={(e) => onChange('persianDisplayMode', e.target.value as 'persian_only' | 'original_and_persian')} className="admin-field"><option value="persian_only">{translateAdminText("Persian title only")}</option><option value="original_and_persian">{translateAdminText("English title - Persian title")}</option></select></label>
-      {value.persianTitle?.trim() && <div className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">{translateAdminText("Persian website preview")}</p><p dir="rtl" className="mt-2 text-base font-semibold text-[var(--text)]">{value.persianDisplayMode === 'original_and_persian' ? <><bdi dir="ltr">{value.title || 'English title'}</bdi><span> - </span><bdi dir="rtl">{value.persianTitle}</bdi></> : value.persianTitle}</p></div>}
+      {value.persianTitle?.trim() && <div className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">{translateAdminText("Persian website preview")}</p><p dir="rtl" className="mt-2 text-base font-semibold text-[var(--text)]">{value.persianDisplayMode === 'original_and_persian' ? <><bdi dir="ltr">{value.title || translateAdminText('English title')}</bdi><span> - </span><bdi dir="rtl">{value.persianTitle}</bdi></> : value.persianTitle}</p></div>}
       <label className="admin-label">{translateAdminText("Persian short description")} <textarea dir="rtl" rows={3} value={value.persianShortDescription ?? ''} onChange={(e) => onChange('persianShortDescription', e.target.value)} className="admin-field" placeholder={translateAdminText("توضیح کوتاه فارسی برای کارت‌ها")} /></label>
       <label className="admin-label">{translateAdminText("Persian full description")} <textarea dir="rtl" rows={5} value={value.persianFullDescription ?? ''} onChange={(e) => onChange('persianFullDescription', e.target.value)} className="admin-field" placeholder={translateAdminText("توضیحات کامل فارسی برای صفحه عنوان")} /></label>
     </section>
@@ -1166,7 +1166,7 @@ export default function AdminPage() {
                         {item.poster_url
                           ? <img src={item.poster_url} alt="" loading="lazy" className="h-12 w-8 shrink-0 rounded-md border border-[var(--line)] object-cover shadow-sm" />
                           : <span aria-hidden="true" className="flex h-12 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--page)] text-[var(--muted)]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4m8 0h4M4 16h4m8 0h4" /></svg></span>}
-                        <span className="min-w-0"><span className="block truncate text-sm font-medium text-[var(--text)]">{item.title} <span className="text-xs text-[var(--muted)]">({item.year})</span></span><span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? translateAdminText('Movie') : translateAdminText('Series')} · {item.genre || 'No genre set'}</span></span>
+                        <span className="min-w-0"><span className="block truncate text-sm font-medium text-[var(--text)]">{item.title} <span className="text-xs text-[var(--muted)]">({item.year})</span></span><span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? translateAdminText('Movie') : translateAdminText('Series')} · {translateAdminText(item.genre || 'No genre set')}</span></span>
                       </span>
                       <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{item.id === editTitleId ? translateAdminText('Selected') : translateAdminText('Select')}</span>
                     </button>)}
@@ -1179,7 +1179,7 @@ export default function AdminPage() {
                   ? <form onSubmit={(event) => void saveTitle(event, 'edit')} className="admin-panel h-fit space-y-4">
                       <div><h3 className="font-serif text-2xl text-[var(--text)]">Edit {selectedEditTitle.title}</h3><p className="mt-2 text-sm text-[var(--muted)]">{translateAdminText("Changes are shared with every Glacier visitor.")}</p></div>
                       <TitleFormFields value={draft} onChange={updateDraft} people={people} peopleDirectoryReady={peopleDirectoryReady} titleTranslationsReady={titleTranslationsReady} titleTranslationsError={titleTranslationsError} />
-                      <div className="flex flex-wrap gap-2"><button disabled={busy} type="submit" className="admin-primary">{busy ? 'Saving…' : 'Save changes'}</button><button type="button" onClick={() => requestDeleteTitle(selectedEditTitle.id)} className="admin-danger">{translateAdminText("Delete title")}</button></div>
+                      <div className="flex flex-wrap gap-2"><button disabled={busy} type="submit" className="admin-primary">{busy ? translateAdminText('Saving…') : translateAdminText('Save changes')}</button><button type="button" onClick={() => requestDeleteTitle(selectedEditTitle.id)} className="admin-danger">{translateAdminText("Delete title")}</button></div>
                     </form>
                   : <div className="admin-panel"><p className="text-sm text-[var(--muted)]">{translateAdminText("Select a title above to show its editing form.")}</p></div>}
               </>}
@@ -1188,7 +1188,7 @@ export default function AdminPage() {
           {addModalOpen && <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/70 p-3 sm:p-6" role="presentation" onMouseDown={(event) => { if (!wikipediaLoading && event.target === event.currentTarget) setAddModalOpen(false) }}>
             <div role="dialog" aria-modal="true" aria-busy={wikipediaLoading} aria-labelledby="add-title-modal-heading" className="wikipedia-title-modal admin-panel relative my-0 min-h-0 w-full max-w-3xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto shadow-2xl">
               <div className="flex items-start justify-between gap-4">
-                <div><h2 id="add-title-modal-heading" className="font-serif text-2xl text-[var(--text)]">{addFromWikipediaMode ? 'Add a title from Wikipedia' : 'Add a title'}</h2><p className="mt-2 text-sm text-[var(--muted)]">{addFromWikipediaMode ? 'Find a Wikipedia article to prefill the catalogue form, then review and save it.' : 'Add a new entry to the shared Glacier catalogue.'}</p></div>
+                <div><h2 id="add-title-modal-heading" className="font-serif text-2xl text-[var(--text)]">{addFromWikipediaMode ? translateAdminText('Add a title from Wikipedia') : translateAdminText('Add title')}</h2><p className="mt-2 text-sm text-[var(--muted)]">{addFromWikipediaMode ? translateAdminText('Find a Wikipedia article to prefill the catalogue form, then review and save it.') : translateAdminText('Add a new entry to the shared Glacier catalogue.')}</p></div>
                 <button
                   type="button"
                   disabled={wikipediaLoading}
@@ -1205,7 +1205,7 @@ export default function AdminPage() {
               {notice && <p role="status" className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{translateAdminText(notice)}</p>}
               {addFromWikipediaMode && <section className="wikipedia-search-panel mt-6 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-4 space-y-3">
                 <div><h3 className="text-sm font-semibold text-[var(--text)]">{translateAdminText("Find a Wikipedia article")}</h3><p className="mt-1 text-xs leading-5 text-[var(--muted)]">{translateAdminText("Search English and Persian Wikipedia. Select the correct article to fill the title details, descriptions, poster, and available credits.")}</p></div>
-                <div className="flex flex-col gap-2 sm:flex-row"><input value={wikipediaQuery} onChange={(event) => setWikipediaQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void searchWikipediaCatalog() } }} className="wikipedia-search-input admin-field min-w-0 flex-1" placeholder={translateAdminText("Search a movie or series title…")} /><button type="button" disabled={wikipediaSearching || !wikipediaQuery.trim()} onClick={() => void searchWikipediaCatalog()} className="wikipedia-search-button admin-secondary shrink-0">{wikipediaSearching ? 'Searching…' : 'Search Wikipedia'}</button></div>
+                <div className="flex flex-col gap-2 sm:flex-row"><input value={wikipediaQuery} onChange={(event) => setWikipediaQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void searchWikipediaCatalog() } }} className="wikipedia-search-input admin-field min-w-0 flex-1" placeholder={translateAdminText("Search a movie or series title…")} /><button type="button" disabled={wikipediaSearching || !wikipediaQuery.trim()} onClick={() => void searchWikipediaCatalog()} className="wikipedia-search-button admin-secondary shrink-0">{wikipediaSearching ? translateAdminText('Searching…') : translateAdminText('Search Wikipedia')}</button></div>
                 {wikipediaError && <p role="alert" className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs text-[var(--muted)]">{translateAdminText(wikipediaError)}</p>}
                 {wikipediaInfo && <p role="status" className="text-xs leading-5 text-[var(--muted)]">{translateAdminText(wikipediaInfo)}</p>}
                 {wikipediaSelectedUrl && <p className="text-xs leading-5 text-[var(--muted)]">{translateAdminText("Source:")} <a href={wikipediaSelectedUrl} target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">{translateAdminText("Open selected Wikipedia article")}</a>{translateAdminText(". Wikipedia text is licensed under CC BY-SA 4.0; retain attribution when publishing it.")}</p>}
@@ -1214,7 +1214,7 @@ export default function AdminPage() {
               </section>}
               <form onSubmit={(event) => void saveTitle(event, 'add')} className="mt-6 space-y-4">
                 <TitleFormFields value={addDraft} onChange={updateAddDraft} people={people} peopleDirectoryReady={peopleDirectoryReady} titleTranslationsReady={titleTranslationsReady} titleTranslationsError={titleTranslationsError} onQuickAddPerson={quickAddPerson} />
-                <div className="flex flex-wrap gap-2"><button disabled={busy || quickAddOperations > 0 || wikipediaLoading} type="submit" className="admin-primary">{busy ? 'Saving…' : quickAddOperations > 0 ? 'Adding cast…' : wikipediaLoading ? 'Loading…' : 'Add to catalogue'}</button><button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary">{translateAdminText("Cancel")}</button></div>
+                <div className="flex flex-wrap gap-2"><button disabled={busy || quickAddOperations > 0 || wikipediaLoading} type="submit" className="admin-primary">{busy ? translateAdminText('Saving…') : quickAddOperations > 0 ? translateAdminText('Adding cast…') : wikipediaLoading ? translateAdminText('Loading…') : translateAdminText('Add to catalogue')}</button><button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary">{translateAdminText("Cancel")}</button></div>
               </form>
               {wikipediaLoading && <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[var(--surface)]/90 p-6 text-center backdrop-blur-sm" role="status" aria-live="polite">
                 <span aria-hidden="true" className="h-12 w-12 animate-spin rounded-full border-4 border-[var(--line)] border-t-[var(--accent)]" />
@@ -1233,7 +1233,7 @@ export default function AdminPage() {
                   {item.poster_url
                     ? <img src={item.poster_url} alt="" loading="lazy" className="h-12 w-8 shrink-0 rounded-md border border-[var(--line)] object-cover shadow-sm" />
                     : <span aria-hidden="true" className="flex h-12 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--page)] text-[var(--muted)]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4m8 0h4M4 16h4m8 0h4" /></svg></span>}
-                  <span className="min-w-0"><span className="block truncate text-sm font-medium text-[var(--text)]">{item.title} <span className="text-xs text-[var(--muted)]">({item.year})</span></span><span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? translateAdminText('Movie') : translateAdminText('Series')} · {item.genre || 'No genre set'}</span></span>
+                  <span className="min-w-0"><span className="block truncate text-sm font-medium text-[var(--text)]">{item.title} <span className="text-xs text-[var(--muted)]">({item.year})</span></span><span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? translateAdminText('Movie') : translateAdminText('Series')} · {translateAdminText(item.genre || 'No genre set')}</span></span>
                 </span>
                 <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{item.id === downloadTitleId ? translateAdminText('Selected') : translateAdminText('Select')}</span>
               </button>)}
@@ -1301,7 +1301,7 @@ export default function AdminPage() {
                         ? <img src={person.profile_poster_url} alt="" loading="lazy" className="h-14 w-10 shrink-0 rounded-md border border-[var(--line)] object-cover" />
                         : <span aria-hidden="true" className="grid h-14 w-10 shrink-0 place-items-center rounded-md border border-[var(--line)] bg-[var(--page)] text-[var(--muted)]">♙</span>}
                       <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-[var(--text)]">{getPersonDisplayName(person)}</span><span className="mt-1 block text-xs capitalize text-[var(--muted)]">{translateAdminText(person.role === 'actor' ? 'Actor' : 'Director')}</span></span>
-                      <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{personModalOpen && selectedPersonId === person.id ? 'Editing' : 'Edit'}</span>
+                      <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{personModalOpen && selectedPersonId === person.id ? translateAdminText('Editing') : translateAdminText('Edit')}</span>
                     </button>
                     <button
                       type="button"
@@ -1320,14 +1320,14 @@ export default function AdminPage() {
                     </button>
                   </div>
                 ))}
-                {filteredPeople.length === 0 && <p className="rounded-lg border border-dashed border-[var(--line)] p-4 text-sm text-[var(--muted)] sm:col-span-2">{people.length ? 'No people match this search.' : 'No people yet. Add your first actor or director.'}</p>}
+                {filteredPeople.length === 0 && <p className="rounded-lg border border-dashed border-[var(--line)] p-4 text-sm text-[var(--muted)] sm:col-span-2">{translateAdminText(people.length ? 'No people match this search.' : 'No people yet. Add your first actor or director.')}</p>}
               </div>
             </section>
           )}
           {peopleDirectoryReady && personModalOpen && <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/70 p-3 sm:items-center sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPersonModalOpen(false) }}>
             <div role="dialog" aria-modal="true" aria-labelledby="person-modal-heading" className="admin-panel my-3 w-full max-w-xl max-h-[calc(100vh-1.5rem)] overflow-y-auto shadow-2xl">
               <div className="flex items-start justify-between gap-4">
-                <div><h2 id="person-modal-heading" className="font-serif text-2xl text-[var(--text)]">{selectedPersonId ? 'Edit person' : 'Add a person'}</h2><p className="mt-2 text-sm text-[var(--muted)]">{translateAdminText("Names and profile posters are shared across every title using this person.")}</p></div>
+                <div><h2 id="person-modal-heading" className="font-serif text-2xl text-[var(--text)]">{selectedPersonId ? translateAdminText('Edit person') : translateAdminText('Add a person')}</h2><p className="mt-2 text-sm text-[var(--muted)]">{translateAdminText("Names and profile posters are shared across every title using this person.")}</p></div>
                 <button
                   type="button"
                   onClick={() => setPersonModalOpen(false)}
@@ -1346,7 +1346,7 @@ export default function AdminPage() {
                 <label className="admin-label">{translateAdminText("Profile poster URL")}<input type="url" value={personDraft.profile_poster_url} onChange={(event) => setPersonDraft((current) => ({ ...current, profile_poster_url: event.target.value }))} className="admin-field" placeholder={translateAdminText("https://...")} /></label>
                 <label className="admin-label">{translateAdminText("Person type")}<select value={personDraft.role} onChange={(event) => setPersonDraft((current) => ({ ...current, role: event.target.value as PersonRole }))} className="admin-field"><option value="actor">{translateAdminText("Actor")}</option><option value="director">{translateAdminText("Director")}</option></select></label>
                 {personDraft.profile_poster_url && <div className="flex items-center gap-3 rounded-xl border border-[var(--line)] p-3"><img src={personDraft.profile_poster_url} alt="" className="h-20 w-14 rounded-lg border border-[var(--line)] object-cover" /><span className="text-xs text-[var(--muted)]">{translateAdminText("Profile poster preview")}</span></div>}
-                <div className="flex flex-wrap gap-2"><button type="submit" disabled={savingPerson || !personDraft.first_name.trim()} className="admin-primary">{savingPerson ? 'Saving…' : selectedPersonId ? 'Save changes' : 'Add person'}</button><button type="button" onClick={() => setPersonModalOpen(false)} className="admin-secondary">{translateAdminText("Cancel")}</button></div>
+                <div className="flex flex-wrap gap-2"><button type="submit" disabled={savingPerson || !personDraft.first_name.trim()} className="admin-primary">{savingPerson ? translateAdminText('Saving…') : selectedPersonId ? translateAdminText('Save changes') : translateAdminText('Add person')}</button><button type="button" onClick={() => setPersonModalOpen(false)} className="admin-secondary">{translateAdminText("Cancel")}</button></div>
               </form>
             </div>
           </div>}
@@ -1448,7 +1448,7 @@ export default function AdminPage() {
               <label className="admin-label">{isPersianAdmin ? "توضیحات سئو" : "SEO description"}<textarea rows={3} dir={isPersianAdmin ? "rtl" : "ltr"} value={activeSeo[key]?.description ?? ''} onChange={(e) => updateSeoField(key, 'description', e.target.value)} className="admin-field" /></label>
             </div>
           </div>)}</div>
-          <button disabled={busy || (isPersianAdmin && !siteTranslationsReady)} type="button" onClick={() => void saveSeo()} className="admin-primary mt-6">{busy ? 'Saving…' : isPersianAdmin ? 'ذخیره تنظیمات سئو فارسی' : 'Save SEO settings'}</button>
+          <button disabled={busy || (isPersianAdmin && !siteTranslationsReady)} type="button" onClick={() => void saveSeo()} className="admin-primary mt-6">{busy ? translateAdminText('Saving…') : isPersianAdmin ? 'ذخیره تنظیمات سئو فارسی' : translateAdminText('Save SEO settings')}</button>
         </section>}
         {tab === 'ai-library' && <AiLibraryAdmin />}
         {tab === 'appearance' && <section className="mt-7 space-y-7">
@@ -1468,10 +1468,10 @@ export default function AdminPage() {
                 ['sparkle', '✳', 'Sparkle'],
                 ['star', '✦', 'Star'],
               ] as const).map(([value, glyph, label]) => <button key={value} type="button" onClick={() => setBranding((current) => ({ ...current, icon: value }))} aria-pressed={branding.icon === value} className={branding.icon === value ? 'palette-card is-selected' : 'palette-card'}>
-                <span className="block text-3xl text-[var(--accent)]">{glyph}</span><span className="mt-2 block text-sm font-medium text-[var(--text)]">{label}</span>
+                <span className="block text-3xl text-[var(--accent)]">{glyph}</span><span className="mt-2 block text-sm font-medium text-[var(--text)]">{translateAdminText(label)}</span>
               </button>)}
             </div>
-            <button disabled={busy || !branding.name.trim()} type="button" onClick={() => void saveBranding()} className="admin-primary mt-6">{busy ? 'Saving…' : 'Save website identity'}</button>
+            <button disabled={busy || !branding.name.trim()} type="button" onClick={() => void saveBranding()} className="admin-primary mt-6">{busy ? translateAdminText('Saving…') : translateAdminText('Save website identity')}</button>
           </section>
           <section className="admin-panel">
             <h2 className="font-serif text-2xl text-[var(--text)]">{translateAdminText("Language fonts")}</h2>
@@ -1488,7 +1488,7 @@ export default function AdminPage() {
                       <h3 className="text-base font-semibold text-[var(--text)]">{label}</h3>
                       <span className="rounded-full border border-[var(--line)] px-2.5 py-1 text-[10px] font-semibold text-[var(--muted)]">{language === 'en' ? 'EN · LTR' : 'FA · RTL'}</span>
                     </div>
-                    <p className="mt-2 text-xs leading-5 text-[var(--muted)]">{currentFont ? `Active file: ${currentFont.font_name}` : 'Using the built-in font set.'}</p>
+                    <p className="mt-2 text-xs leading-5 text-[var(--muted)]">{currentFont ? translateAdminText('Active file: ') + currentFont.font_name : translateAdminText('Using the built-in font set.')}</p>
                     <label className="admin-label mt-4">Choose font file
                       <input
                         type="file"
@@ -1503,7 +1503,7 @@ export default function AdminPage() {
                       />
                     </label>
                     <p className="mt-2 text-[11px] leading-5 text-[var(--muted)]">{translateAdminText("Supported: WOFF2, WOFF, TTF and OTF · Maximum 10 MB.")}</p>
-                    {currentFont && <button type="button" disabled={fontUploading !== null} onClick={() => void removeLanguageFont(language)} className="admin-secondary mt-4">{isUploading ? 'Updating…' : 'Remove custom font'}</button>}
+                    {currentFont && <button type="button" disabled={fontUploading !== null} onClick={() => void removeLanguageFont(language)} className="admin-secondary mt-4">{isUploading ? translateAdminText('Updating…') : translateAdminText('Remove custom font')}</button>}
                     {isUploading && <p role="status" className="mt-3 text-xs text-[var(--accent)]">{translateAdminText("Uploading font…")}</p>}
                   </div>
                 )
@@ -1511,7 +1511,7 @@ export default function AdminPage() {
             </div>
           </section>
           <section className="admin-panel">
-            <h2 className="font-serif text-2xl text-[var(--text)]">{translateAdminText("Website colour palette")}</h2><p className="mt-2 text-sm text-[var(--muted)]">{translateAdminText("Choose one of three palettes. The header switch separately controls light and dark appearance.")}</p><div className="mt-6 grid gap-4 md:grid-cols-3">{([{id:'glacier',name:'Glacier',base:'#0b1626',surface:'#142b3b',accent:'#a28dff',description:'Midnight navy and violet'},{id:'aurora',name:'Aurora',base:'#101d2a',surface:'#1b3b43',accent:'#78d8ce',description:'Deep teal and icy mint'},{id:'ember',name:'Ember',base:'#211923',surface:'#3b2936',accent:'#f1bf79',description:'Plum and warm gold'}] as const).map((item) => <button key={item.id} type="button" onClick={() => void selectPalette(item.id)} aria-pressed={palette === item.id} className={palette === item.id ? 'palette-card is-selected' : 'palette-card'}><div className="flex gap-2"><span className="palette-swatch h-9 flex-1 rounded-lg" style={{background:item.base}}/><span className="palette-swatch h-9 flex-1 rounded-lg" style={{background:item.surface}}/><span className="palette-swatch h-9 w-9 rounded-lg" style={{background:item.accent}}/></div><p className="mt-4 font-semibold text-[var(--text)]">{item.name}</p><p className="mt-1 text-xs text-[var(--muted)]">{item.description}</p>{palette === item.id && <p className="mt-3 text-xs font-semibold text-[var(--accent)]">{translateAdminText("Currently selected")}</p>}</button>)}</div>
+            <h2 className="font-serif text-2xl text-[var(--text)]">{translateAdminText("Website colour palette")}</h2><p className="mt-2 text-sm text-[var(--muted)]">{translateAdminText("Choose one of three palettes. The header switch separately controls light and dark appearance.")}</p><div className="mt-6 grid gap-4 md:grid-cols-3">{([{id:'glacier',name:'Glacier',base:'#0b1626',surface:'#142b3b',accent:'#a28dff',description:'Midnight navy and violet'},{id:'aurora',name:'Aurora',base:'#101d2a',surface:'#1b3b43',accent:'#78d8ce',description:'Deep teal and icy mint'},{id:'ember',name:'Ember',base:'#211923',surface:'#3b2936',accent:'#f1bf79',description:'Plum and warm gold'}] as const).map((item) => <button key={item.id} type="button" onClick={() => void selectPalette(item.id)} aria-pressed={palette === item.id} className={palette === item.id ? 'palette-card is-selected' : 'palette-card'}><div className="flex gap-2"><span className="palette-swatch h-9 flex-1 rounded-lg" style={{background:item.base}}/><span className="palette-swatch h-9 flex-1 rounded-lg" style={{background:item.surface}}/><span className="palette-swatch h-9 w-9 rounded-lg" style={{background:item.accent}}/></div><p className="mt-4 font-semibold text-[var(--text)]">{translateAdminText(item.name)}</p><p className="mt-1 text-xs text-[var(--muted)]">{translateAdminText(item.description)}</p>{palette === item.id && <p className="mt-3 text-xs font-semibold text-[var(--accent)]">{translateAdminText("Currently selected")}</p>}</button>)}</div>
           </section>
         </section>}
           </div>
