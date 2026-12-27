@@ -604,7 +604,9 @@ const adminFa: Record<string, string> = {
   "Card 1": "کارت ۱",
   "Card 2": "کارت ۲",
   "Card 3": "کارت ۳",
-  "Account": "حساب"
+  "Account": "حساب",
+  "Matching titles count": "{count} عنوان منطبق",
+  "Browse all titles count": "نمایش همه {count} عنوان"
 }
 
 export default adminFa
