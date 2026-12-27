@@ -393,13 +393,10 @@ const fa: Record<string, string> = {
   "There are not enough approved AI descriptions to recommend titles yet.": "هنوز توضیحات هوشمند تأییدشده کافی برای پیشنهاد عنوان‌ها وجود ندارد.",
   "AI Discovery uses a free browser model and Glacier-approved knowledge sources. Search snippets show their original sources.": "کشف هوشمند از مدل رایگان مرورگر و منابع دانشی تأییدشده گلیشر استفاده می‌کند. منابع اصلی در نتایج جست‌وجو نمایش داده می‌شوند.",
 
-  "About": "درباره ما",
   "ABOUT GLACIER": "درباره گلیشر",
-  "Glacier — Movies, Series & Discovery": "گلیشر — فیلم، سریال و کشف",
   "About Glacier — Movies, Series & Discovery": "درباره گلیشر — فیلم، سریال و کشف",
   "Learn about Glacier’s movie and series catalogue, personal collections, and discovery tools.": "با مجموعه فیلم‌ها و سریال‌ها، فهرست شخصی و ابزارهای کشف گلیشر آشنا شوید.",
   "Glacier is a movie and series discovery space built to help you move beyond endless scrolling. Browse the catalogue, search by what you remember, and keep the stories you want to return to close.": "گلیشر فضایی برای کشف فیلم‌ها و سریال‌هاست؛ جایی برای فراتر رفتن از گشت‌وگذار بی‌پایان. مجموعه را مرور کنید، بر اساس چیزهایی که به یاد دارید جست‌وجو کنید و داستان‌هایی را که می‌خواهید دوباره به آن‌ها سر بزنید، در دسترس نگه دارید.",
-  "Browse the catalogue": "مرور مجموعه",
   "Explore Detective": "کاوش با کارآگاه",
   "A little more personal": "کمی شخصی‌تر",
   "More than a list of titles": "فراتر از یک فهرست عنوان",
