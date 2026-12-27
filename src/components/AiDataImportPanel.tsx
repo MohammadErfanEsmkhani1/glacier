@@ -319,7 +319,7 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
           <label className="admin-label mt-3">Public HTTPS URL
             <input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} className="admin-field mt-2" placeholder={translateAdminText("https://…")} />
           </label>
-          <button type="button" disabled={reading || importing || !sourceUrl.trim()} onClick={() => void fetchUrl()} className="admin-secondary mt-3">{reading ? 'Fetching…' : 'Fetch URL and prepare import'}</button>
+          <button type="button" disabled={reading || importing || !sourceUrl.trim()} onClick={() => void fetchUrl()} className="admin-secondary mt-3">{reading ? translateAdminText('Fetching…') : translateAdminText('Fetch URL and prepare import')}</button>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className="text-xs text-[var(--accent)] underline" onClick={() => void fetchUrl(imvboxCsv, 'IMVBox Persian movie dataset', 'Dataset repository is MIT-licensed; underlying IMVBox content reuse rights are not verified.')}>{translateAdminText("Load IMVBox CSV")}</button>
             <button type="button" className="text-xs text-[var(--accent)] underline" onClick={() => void fetchUrl(persianCinemaJson, 'Persian Cinema JSON', 'Repository states non-commercial use; upstream content permissions are not verified.')}>{translateAdminText("Load Persian Cinema JSON")}</button>
@@ -367,7 +367,7 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
         <div className="mt-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-[var(--muted)]">{queue.length} {translateAdminText('records')} · {matchedCount} {translateAdminText('exact title matches')} · {queue.length - matchedCount} {translateAdminText('unmatched / ambiguous')} · {remainingCount} {translateAdminText('waiting for import')}</div>
-            <button type="button" disabled={importing || reading || remainingCount === 0} onClick={() => void importMatchedDrafts()} className="admin-primary">{importing ? 'Importing drafts…' : 'Import next 100 matched records as drafts'}</button>
+            <button type="button" disabled={importing || reading || remainingCount === 0} onClick={() => void importMatchedDrafts()} className="admin-primary">{importing ? translateAdminText('Importing drafts…') : translateAdminText('Import next 100 matched records as drafts')}</button>
           </div>
           <div className="mt-3 overflow-x-auto rounded-xl border border-[var(--line)]">
             <table className="w-full min-w-[620px] text-left text-xs">
