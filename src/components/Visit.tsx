@@ -5,7 +5,7 @@ import { getTitleUrl, useCatalog } from '../lib/catalog'
 import { useFavorites } from '../lib/favorites'
 import { useSectionCopy, useSiteBranding } from '../lib/siteStorage'
 import LocalizedTitle from './LocalizedTitle'
-import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
+import { getCurrentLocale, localizePath, translate, translateGenres } from '../lib/i18n'
 
 export default function Visit() {
   const [isPhoneViewport, setIsPhoneViewport] = useState(() => window.matchMedia('(max-width: 639px)').matches)
@@ -50,7 +50,7 @@ export default function Visit() {
             {item.poster_url ? <img src={item.poster_url} alt={translate('Poster for') + ' ' + item.title} className="aspect-[2/3] w-full rounded-xl border border-[var(--line)] object-cover shadow-lg transition group-hover:-translate-y-1" loading="lazy" /> : <div className={'catalogue-artwork home-artwork artwork-' + (index % 4)}><span className="rounded-full border border-white/25 bg-black/20 px-2 py-1 text-[8px] uppercase tracking-[0.16em] text-white" >{translate(item.kind === 'movie' ? 'Movie' : 'Series')}</span></div>}
             <h3 className="mt-3 font-serif text-lg leading-tight text-[var(--text)] group-hover:text-[var(--accent)]" ><LocalizedTitle title={item} /></h3>
           </a>
-          <p className="mt-1 text-[10px] text-[var(--muted)]">{item.year} · {item.genre}</p>
+          <p className="mt-1 text-[10px] text-[var(--muted)]">{item.year} · {translateGenres(item.genre)}</p>
           {item.short_description && <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-[var(--muted)]">{(getCurrentLocale() === 'fa' ? item.persianShortDescription : item.short_description) || item.short_description}</p>}
           <button
             type="button"

@@ -8,7 +8,7 @@ import { useSiteBranding } from '../lib/siteStorage'
 import { recordRecentlyWatched } from '../lib/personalLists'
 import { getPersonDisplayName, type Person } from '../lib/people'
 import LocalizedTitle from './LocalizedTitle'
-import { getCurrentLocale, getRoutePath, localizePath, translate } from '../lib/i18n'
+import { getCurrentLocale, getRoutePath, localizePath, translate, translateGenres } from '../lib/i18n'
 
 type TitlePageProps = { titleId?: string; titleSlug?: string }
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
@@ -497,7 +497,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                       </div>}
                       {title.genre?.trim() && <div className="title-brief-item">
                         <dt>{translate('Genre')}</dt>
-                        <dd>{title.genre}</dd>
+                        <dd>{translateGenres(title.genre)}</dd>
                       </div>}
                     </dl>
                   </aside>

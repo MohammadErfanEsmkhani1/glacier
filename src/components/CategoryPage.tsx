@@ -1,7 +1,7 @@
 import { useMemo, useState, type MouseEvent } from 'react'
 import { motion } from 'framer-motion'
 import { normalizeSearchText, useCatalog, useCatalogReady, type CatalogKind } from '../lib/catalog'
-import { getRoutePath, localizePath, translate } from '../lib/i18n'
+import { getRoutePath, localizePath, translate, translateGenres } from '../lib/i18n'
 import { useSectionCopy, useSectionCopyReady } from '../lib/siteStorage'
 import { useFavorites } from '../lib/favorites'
 import CatalogTitleCard from './CatalogTitleCard'
@@ -57,7 +57,7 @@ export default function CategoryPage() {
     .filter((item) => {
       const term = normalizeSearchText(query)
       return (kind === 'all' || item.kind === kind) &&
-        (!term || normalizeSearchText(item.title + ' ' + (item.persianTitle ?? '') + ' ' + item.genre + ' ' + item.year + ' ' + item.short_description + ' ' + (item.persianShortDescription ?? '')).includes(term))
+        (!term || normalizeSearchText(item.title + ' ' + (item.persianTitle ?? '') + ' ' + item.genre + ' ' + translateGenres(item.genre) + ' ' + item.year + ' ' + item.short_description + ' ' + (item.persianShortDescription ?? '')).includes(term))
     })
     .sort((a, b) => b.year - a.year || (Date.parse(b.createdAt ?? '') || 0) - (Date.parse(a.createdAt ?? '') || 0) || a.title.localeCompare(b.title)), [titles, kind, query])
   const heading = translate(kind === 'all' ? 'Everything' : kind === 'movie' ? 'Movies' : 'Series')

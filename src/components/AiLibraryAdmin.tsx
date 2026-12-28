@@ -1,7 +1,7 @@
 import { translateAdminText } from '../lib/adminI18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { getCurrentLocale } from '../lib/i18n'
+import { getCurrentLocale, translateGenres } from '../lib/i18n'
 import { fetchAllPages } from '../lib/paginatedQuery'
 import { AI_EMBEDDING_MODEL, embedDocument } from '../lib/aiEmbeddings'
 import { importKnowledgeSource, searchKnowledgeSources, type KnowledgeSourceHit } from '../lib/aiKnowledgeSources'
@@ -173,7 +173,7 @@ function CatalogueTitlePicker({ titles, selectedTitleId, label, resultsId, onSel
                   : <span aria-hidden="true" className="flex h-12 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--page)] text-[var(--muted)]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4m8 0h4M4 16h4m8 0h4" /></svg></span>}
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium text-[var(--text)]">{item.title} <span className="text-xs text-[var(--muted)]">({item.release_year ?? '—'})</span></span>
-                  <span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? translateAdminText('Movie') : translateAdminText('Series')} · {translateAdminText(item.genre || 'No genre set')}</span>
+                  <span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? translateAdminText('Movie') : translateAdminText('Series')} · {item.genre ? translateGenres(item.genre) : translateAdminText('No genre set')}</span>
                 </span>
               </span>
               <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{item.id === selectedTitleId ? translateAdminText('Selected') : translateAdminText('Select')}</span>

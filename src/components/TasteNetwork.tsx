@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { CatalogTitle } from '../lib/catalog'
 import type { AiRecommendation } from '../lib/aiDiscovery'
-import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
+import { getCurrentLocale, localizePath, translate, translateGenres } from '../lib/i18n'
 import LocalizedTitle from './LocalizedTitle'
 
 type Props = {
@@ -180,7 +180,7 @@ export default function TasteNetwork({ items, catalog }: Props) {
           <div className="grid w-full grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-3">
             {nodes.map((node) => {
               const active = activeNodeId === node.item.title_id
-              const firstGenre = node.genres[0] ?? translate('Story')
+              const firstGenre = translateGenres(node.genres[0] ?? translate('Story'))
               const title = node.catalogTitle
               return (
                 <a
@@ -265,7 +265,7 @@ export default function TasteNetwork({ items, catalog }: Props) {
                   strokeLinecap="round"
                   opacity={highlighted ? 0.62 : 0.08}
                 >
-                  <title>{translate('Shared genres') + ': ' + edge.sharedGenres.join(', ')}</title>
+                  <title>{translate('Shared genres') + ': ' + translateGenres(edge.sharedGenres.join(', '))}</title>
                 </path>
               )
             })}

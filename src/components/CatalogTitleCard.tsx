@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { motion } from 'framer-motion'
 import { getTitleUrl, type CatalogTitle } from '../lib/catalog'
-import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
+import { getCurrentLocale, localizePath, translate, translateGenres } from '../lib/i18n'
 import { getPosterImageSrcSet, getPosterImageUrl } from '../lib/imagekit'
 import LocalizedTitle from './LocalizedTitle'
 
@@ -48,7 +48,7 @@ const CatalogTitleCard = memo(function CatalogTitleCard({
           <LocalizedTitle title={item} />
         </h3>
       </a>
-      <p className="mt-1 text-[10px] text-[var(--muted)]">{item.year} · {item.genre}</p>
+      <p className="mt-1 text-[10px] text-[var(--muted)]">{item.year} · {translateGenres(item.genre)}</p>
       <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[var(--muted)]">
         {(getCurrentLocale() === 'fa' ? item.persianShortDescription : item.short_description) || item.short_description}
       </p>
