@@ -116,7 +116,7 @@ export default function AiDiscoveryPage() {
       <div className="relative mx-auto w-full max-w-5xl">
         <div className="relative">
           <div className="w-full min-w-0">
-        <header className="mx-auto max-w-3xl text-center">
+        <header id="detective-search" className="mx-auto max-w-3xl scroll-mt-28 text-center">
           <div className="flex items-center justify-center gap-2">
             <p className="text-sm font-bold uppercase tracking-[0.3em] text-[var(--accent)] sm:text-base">{translate('Detective')}</p>
             <span className="rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--accent)] sm:text-[11px]">Beta</span>
@@ -124,6 +124,24 @@ export default function AiDiscoveryPage() {
           <h1 className="mt-4 font-serif text-4xl leading-tight text-[var(--text)] sm:text-5xl">{translate('Find your next story.')}</h1>
           <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-[var(--muted)]">{translate('Describe a scene, a character, a plot detail, or simply the kind of story you want. Search works by meaning, not only exact words.')}</p>
         </header>
+
+        <nav
+          aria-label={translate('Discovery sections')}
+          className="mx-auto mt-7 flex w-fit items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] p-1"
+        >
+          <a
+            href="#detective-search"
+            className="rounded-full bg-[var(--accent)]/12 px-4 py-2 text-xs font-semibold text-[var(--text)] transition-colors hover:bg-[var(--accent)]/18 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+          >
+            {translate('Detective')}
+          </a>
+          <a
+            href="#dna-taste"
+            className="rounded-full px-4 py-2 text-xs font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--accent)]/10 hover:text-[var(--text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+          >
+            {translate('DNA Taste')}
+          </a>
+        </nav>
 
         <div className="relative mx-auto mt-10 w-full max-w-4xl">
         <form onSubmit={submitSearch} className="glacier-search-control w-full rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl sm:p-4">
