@@ -153,7 +153,7 @@ export default function AiDiscoveryPage() {
             }}
             className={`rounded-full px-5 py-2.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${activeTab === 'dna' ? 'border border-[var(--accent)]/35 bg-[var(--accent)]/15 text-[var(--text)]' : 'border border-transparent text-[var(--muted)] hover:bg-[var(--accent)]/10 hover:text-[var(--text)]'}`}
           >
-            {translate('DNA Taste')}
+            {isPersian ? <span className="whitespace-nowrap">سلیقه‌ی <bdi dir="ltr">DNA</bdi></span> : translate('DNA Taste')}
           </button>
         </nav>
 
@@ -258,7 +258,7 @@ export default function AiDiscoveryPage() {
           <div id="dna-taste-panel" role="tabpanel" aria-labelledby="dna-taste-tab-button">
         <header className="mx-auto mb-2 max-w-3xl text-center">
           <div className="flex items-center justify-center gap-2">
-            <p className="text-sm font-bold uppercase tracking-[0.3em] text-[var(--accent)] sm:text-base">{translate('DNA Taste')}</p>
+            <p dir={isPersian ? 'rtl' : 'ltr'} className="text-sm font-bold uppercase tracking-[0.3em] text-[var(--accent)] sm:text-base">{isPersian ? <span className="whitespace-nowrap">سلیقه‌ی <bdi dir="ltr">DNA</bdi></span> : translate('DNA Taste')}</p>
             <span className="rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--accent)] sm:text-[11px]">Beta</span>
           </div>
           <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-[var(--muted)]">{translate('A connected map shaped by the titles you save and explore.')}</p>

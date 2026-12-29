@@ -8,6 +8,7 @@ import LocalizedTitle from './LocalizedTitle'
 import { getCurrentLocale, localizePath, translate, translateGenres } from '../lib/i18n'
 
 export default function Visit() {
+  const isPersian = getCurrentLocale() === 'fa'
   const [isPhoneViewport, setIsPhoneViewport] = useState(() => window.matchMedia('(max-width: 639px)').matches)
 
   useEffect(() => {
@@ -141,10 +142,10 @@ export default function Visit() {
               <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -left-12 h-52 w-52 rounded-full bg-[#a28dff]/10 blur-3xl" />
               <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
                 <div className="max-w-3xl">
-                  <p className="text-[9px] font-semibold uppercase tracking-[.28em] text-[#9be2d8]">{translate('DNA Taste')}</p>
+                  <p dir={isPersian ? 'rtl' : 'ltr'} className="text-[9px] font-semibold uppercase tracking-[.28em] text-[#9be2d8]">{isPersian ? <span className="whitespace-nowrap">سلیقه‌ی <bdi dir="ltr">DNA</bdi></span> : translate('DNA Taste')}</p>
                   <span aria-hidden="true" className="mt-3 block font-serif text-5xl leading-none text-[#9be2d8]/60">“</span>
                   <blockquote>
-                    <p dir={getCurrentLocale() === 'fa' ? 'rtl' : 'ltr'} className="max-w-3xl font-serif text-xl italic leading-relaxed text-white sm:text-2xl">
+                    <p dir={isPersian ? 'rtl' : 'ltr'} className="max-w-3xl font-serif text-xl italic leading-relaxed text-white sm:text-2xl">
                       {getCurrentLocale() === 'fa'
                         ? <>سلیقه سینمایی خود را در <bdi dir="ltr" className="inline-block">DNA</bdi> خود جویا باشید</>
                         : translate('Find your movie taste with DNA Taste.')}
@@ -155,7 +156,7 @@ export default function Visit() {
                   href={localizePath('/ai-discovery?tab=dna')}
                   className="glacier-focus inline-flex w-fit shrink-0 items-center justify-center gap-3 rounded-full border border-[#b7fff0]/20 bg-[#9be2d8] px-6 py-3.5 text-sm font-semibold text-[#102333] shadow-[0_10px_28px_rgba(120,216,206,.18)] transition hover:-translate-y-0.5 hover:bg-[#b7fff0]"
                 >
-                  {translate('Explore DNA Taste')}
+                  {isPersian ? <>کاوش در <span className="whitespace-nowrap">سلیقه‌ی <bdi dir="ltr">DNA</bdi></span></> : translate('Explore DNA Taste')}
                   <span aria-hidden="true" className="text-base">↗</span>
                 </a>
               </div>
