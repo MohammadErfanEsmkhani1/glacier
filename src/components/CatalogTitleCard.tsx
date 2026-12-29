@@ -48,7 +48,7 @@ const CatalogTitleCard = memo(function CatalogTitleCard({
           <LocalizedTitle title={item} />
         </h3>
       </a>
-      <p className="mt-1 text-[10px] text-[var(--muted)]">{item.year} · {translateGenres(item.genre)}</p>
+      <p className="mt-1 text-[10px] text-[var(--muted)]">{item.year} · {translateGenres(item.genre, item.persianGenre)}</p>
       <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[var(--muted)]">
         {(getCurrentLocale() === 'fa' ? item.persianShortDescription : item.short_description) || item.short_description}
       </p>
