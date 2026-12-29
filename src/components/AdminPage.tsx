@@ -1,4 +1,5 @@
 import { translateAdminText } from '../lib/adminI18n'
+import { setAdsEnabledGlobally } from '../lib/ads'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AdminFeedbackLayer, { type AdminDialogContent } from './AdminActionDialog'
 import { supabase } from '../lib/supabase'
@@ -156,6 +157,8 @@ export default function AdminPage() {
   const [siteTranslationsReady, setSiteTranslationsReady] = useState(false)
   const [siteTranslationsError, setSiteTranslationsError] = useState('')
   const [branding, setBranding] = useState<SiteBranding>(defaultBranding)
+  const [adsEnabled, setAdsEnabled] = useState(true)
+  const [adsSettingsReady, setAdsSettingsReady] = useState(false)
   const [languageFonts, setLanguageFonts] = useState<LanguageFontSettings>({ en: null, fa: null })
   const [fontSettingsReady, setFontSettingsReady] = useState(false)
   const [fontSettingsError, setFontSettingsError] = useState('')
@@ -405,11 +408,12 @@ export default function AdminPage() {
       return
     }
     try {
-      const [catalogResult, sectionResult, pageResult, settingsResult, downloadResult, peopleResult, titlePeopleResult, titleTranslationsResult, persianGenreResult, sectionTranslationsResult, pageTranslationsResult, fontsResult] = await Promise.all([
+      const [catalogResult, sectionResult, pageResult, settingsResult, adsSettingsResult, downloadResult, peopleResult, titlePeopleResult, titleTranslationsResult, persianGenreResult, sectionTranslationsResult, pageTranslationsResult, fontsResult] = await Promise.all([
         supabase.from('titles').select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured,created_at').order('release_year', { ascending: false }).order('created_at', { ascending: false }),
         supabase.from('site_sections').select('section_key,title,description,eyebrow,button_text,supporting_text,extra_copy'),
         supabase.from('site_pages').select('slug,seo_title,seo_description'),
         supabase.from('site_settings').select('palette,site_name,site_name_fa,brand_icon,brand_tagline').eq('id', true).maybeSingle(),
+        supabase.from('site_settings').select('ads_enabled').eq('id', true).maybeSingle(),
         supabase.from('title_download_links').select('title_id,version,quality,url'),
         supabase.from('people').select('id,first_name,family_name,profile_poster_url,role,created_at').order('created_at', { ascending: false }),
         supabase.from('title_people').select('title_id,person_id,sort_order').order('sort_order'),
@@ -515,6 +519,17 @@ export default function AdminPage() {
       setLanguageFonts(nextLanguageFonts)
       if (settingsResult.data?.palette) setPalette(settingsResult.data.palette as Palette)
       if (settingsResult.data) setBranding({ name: settingsResult.data.site_name || defaultBranding.name, nameFa: settingsResult.data.site_name_fa ?? '', icon: (settingsResult.data.brand_icon || defaultBranding.icon) as BrandIcon, tagline: settingsResult.data.brand_tagline ?? defaultBranding.tagline })
+      if (!adsSettingsResult.error && adsSettingsResult.data) {
+        const enabled = adsSettingsResult.data.ads_enabled !== false
+        setAdsSettingsReady(true)
+        setAdsEnabled(enabled)
+        setAdsEnabledGlobally(enabled)
+      } else {
+        setAdsSettingsReady(false)
+        setAdsEnabled(true)
+        // Keep the existing presentation until the visibility migration is applied.
+        setAdsEnabledGlobally(true)
+      }
     } catch (error) {
       setNotice('Could not load saved settings: ' + (error instanceof Error ? error.message : 'Please try again.'))
     } finally {
@@ -1158,6 +1173,32 @@ export default function AdminPage() {
     if (outcome) setAdminDialog(outcome)
   }
 
+  const saveAdvertisementVisibility = async (enabled: boolean) => {
+    if (!supabase || !adsSettingsReady || busy) return
+    const previous = adsEnabled
+    setBusy(true)
+    setAdsEnabled(enabled)
+    setAdsEnabledGlobally(enabled)
+    let outcome: AdminDialogContent | null = null
+    try {
+      const { error } = await supabase.from('site_settings').update({ ads_enabled: enabled }).eq('id', true)
+      if (error) {
+        setAdsEnabled(previous)
+        setAdsEnabledGlobally(previous)
+        outcome = { variant: 'error', title: 'Save failed', message: error.message }
+      } else {
+        outcome = { variant: 'success', title: 'Updated!', message: 'Advertisement visibility updated.' }
+      }
+    } catch (error) {
+      setAdsEnabled(previous)
+      setAdsEnabledGlobally(previous)
+      outcome = { variant: 'error', title: 'Save failed', message: error instanceof Error ? error.message : 'Please try again.' }
+    } finally {
+      setBusy(false)
+    }
+    if (outcome) setAdminDialog(outcome)
+  }
+
   const currentTabLabel = adminTabGroups.flatMap((group) => group.items).find(([key]) => key === tab)?.[1] ?? 'Catalogue'
 
   return (
@@ -1509,6 +1550,27 @@ export default function AdminPage() {
               </button>)}
             </div>
             <button disabled={busy || !branding.name.trim()} type="button" onClick={() => void saveBranding()} className="admin-primary mt-6">{busy ? translateAdminText('Saving…') : translateAdminText('Save website identity')}</button>
+          </section>
+          <section className="admin-panel">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-serif text-2xl text-[var(--text)]">{translateAdminText("Advertisements")}</h2>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">{translateAdminText("Show or hide all advertisement placements across the website.")}</p>
+              </div>
+              <label className="inline-flex items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 px-4 py-3 text-sm font-medium text-[var(--text)]">
+                <span>{translateAdminText(adsEnabled ? "Enabled" : "Disabled")}</span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={adsEnabled}
+                  disabled={busy || !adsSettingsReady}
+                  onChange={(event) => void saveAdvertisementVisibility(event.target.checked)}
+                  className="h-5 w-5 accent-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50"
+                />
+              </label>
+            </div>
+            <p className="mt-3 text-xs leading-5 text-[var(--muted)]">{translateAdminText("When off, ad slots are removed completely and do not reserve space or affect page layout.")}</p>
+            {!adsSettingsReady && <p className="mt-4 rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">{translateAdminText("Apply the advertisement visibility migration in Supabase before changing this setting.")}</p>}
           </section>
           <section className="admin-panel">
             <h2 className="font-serif text-2xl text-[var(--text)]">{translateAdminText("Language fonts")}</h2>
