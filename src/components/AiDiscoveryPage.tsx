@@ -142,7 +142,7 @@ export default function AiDiscoveryPage() {
           </div>
         </form>
 
-        <div className={`mt-3 min-[1360px]:absolute min-[1600px]:top-36 min-[1600px]:w-40 ${isPersian ? 'min-[1600px]:right-[calc(100%+0.5rem)]' : 'min-[1600px]:left-[calc(100%+1.25rem)]'}`}>
+        <div className={`mt-3 min-[1360px]:absolute min-[1360px]:top-36 min-[1360px]:w-40 ${isPersian ? 'min-[1360px]:right-[calc(100%+0.5rem)]' : 'min-[1360px]:left-[calc(100%+0.5rem)]'}`}>
           <AdSlot placement="ai-discovery-side" variant="responsive" />
         </div>
 
