@@ -9,7 +9,7 @@ import AiDataImportPanel from './AiDataImportPanel'
 
 type AiDocumentType = 'overview' | 'plot' | 'scene' | 'character' | 'theme' | 'setting' | 'cast' | 'other'
 type AiDocumentStatus = 'draft' | 'approved'
-type TitleOption = { id: string; title: string; kind: string; release_year: number | null; genre: string | null; poster_url: string | null }
+type TitleOption = { id: string; title: string; kind: string; release_year: number | null; genre: string | null; persian_genre?: string; poster_url: string | null }
 type BaselineTitle = {
   id: string
   title: string
@@ -173,7 +173,7 @@ function CatalogueTitlePicker({ titles, selectedTitleId, label, resultsId, onSel
                   : <span aria-hidden="true" className="flex h-12 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--page)] text-[var(--muted)]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4m8 0h4M4 16h4m8 0h4" /></svg></span>}
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium text-[var(--text)]">{item.title} <span className="text-xs text-[var(--muted)]">({item.release_year ?? '—'})</span></span>
-                  <span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? translateAdminText('Movie') : translateAdminText('Series')} · {item.genre ? translateGenres(item.genre) : translateAdminText('No genre set')}</span>
+                  <span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? translateAdminText('Movie') : translateAdminText('Series')} · {item.genre ? translateGenres(item.genre ?? '', item.persian_genre) : translateAdminText('No genre set')}</span>
                 </span>
               </span>
               <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{item.id === selectedTitleId ? translateAdminText('Selected') : translateAdminText('Select')}</span>
@@ -237,9 +237,21 @@ export default function AiLibraryAdmin() {
       .select('id,title,kind,release_year,genre,poster_url')
       .order('title', { ascending: true })
       .range(from, to))
-      .then((rows) => {
+      .then(async (rows) => {
         if (!active) return
-        setTitles(rows)
+        let persianGenres = new Map<string, string>()
+        try {
+          const genreRows = await fetchAllPages<{ title_id: string; persian_genre: string }>((from, to) => client
+            .from('title_translations')
+            .select('title_id,persian_genre')
+            .eq('language_code', 'fa')
+            .order('title_id', { ascending: true })
+            .range(from, to))
+          persianGenres = new Map(genreRows.map((row) => [row.title_id, row.persian_genre ?? '']))
+        } catch (genreError) {
+          console.info('Admin-managed Persian genres are not available in the AI library selector yet:', genreError)
+        }
+        if (active) setTitles(rows.map((item) => ({ ...item, persian_genre: persianGenres.get(item.id) ?? '' })))
       }).catch((queryError: unknown) => {
         if (active) setError(queryError instanceof Error ? queryError.message : 'The catalogue titles could not be loaded.')
       }).finally(() => { if (active) setLoadingTitles(false) })
