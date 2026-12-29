@@ -39,6 +39,8 @@ async function loadAdsEnabled(): Promise<boolean> {
           .select('ads_enabled')
           .eq('id', true)
           .maybeSingle()
+        // A newer admin/storage update wins over an older in-flight read.
+        if (adsEnabledCache !== null) return adsEnabledCache
         // Before the migration is applied, preserve the current presentation.
         if (error || !data) {
           notifyAdsListeners(true)
@@ -48,6 +50,7 @@ async function loadAdsEnabled(): Promise<boolean> {
         notifyAdsListeners(enabled)
         return enabled
       } catch {
+        if (adsEnabledCache !== null) return adsEnabledCache
         notifyAdsListeners(true)
         return true
       }
