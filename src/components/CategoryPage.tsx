@@ -6,6 +6,7 @@ import { useSectionCopy, useSectionCopyReady } from '../lib/siteStorage'
 import { useFavorites } from '../lib/favorites'
 import CatalogTitleCard from './CatalogTitleCard'
 import AdSlot from './AdSlot'
+import { useAdsEnabled } from '../lib/ads'
 
 type Filter = 'all' | CatalogKind
 
@@ -48,6 +49,7 @@ function handleCategoryBack(event: MouseEvent<HTMLAnchorElement>) {
 
 export default function CategoryPage() {
   const isPersian = getCurrentLocale() === 'fa'
+  const adsEnabled = useAdsEnabled()
   const [kind, setKind] = useState<Filter>('all')
   const [query, setQuery] = useState('')
   const titles = useCatalog()
@@ -78,14 +80,14 @@ export default function CategoryPage() {
           {translate("Back")}
         </a>
         <div className="relative">
-          <motion.header initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="min-[1280px]:max-w-[52%]">
+          <motion.header initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className={adsEnabled ? "min-[1280px]:max-w-[52%]" : ""}>
             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{copy.eyebrow || translate('Glacier catalogue · made for curious minds')}</p>
             <h1 className="mt-4 font-serif text-5xl text-[var(--text)] sm:text-6xl">{copy.title}</h1>
             <p className="mt-4 max-w-xl text-sm leading-7 text-[var(--muted)]">{copy.description}</p>
           </motion.header>
-          <div className={`mt-4 min-[1280px]:absolute min-[1280px]:top-0 min-[1280px]:mt-0 min-[1280px]:w-[46%] ${isPersian ? 'min-[1280px]:left-0' : 'min-[1280px]:right-0'}`}>
+          {adsEnabled && <div className={`mt-4 min-[1280px]:absolute min-[1280px]:top-0 min-[1280px]:mt-0 min-[1280px]:w-[46%] ${isPersian ? 'min-[1280px]:left-0' : 'min-[1280px]:right-0'}`}>
             <AdSlot placement="categories-hero" variant="hero" />
-          </div>
+          </div>}
         </div>
 
         <div className="mt-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
