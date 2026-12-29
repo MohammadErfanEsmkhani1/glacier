@@ -12,6 +12,7 @@ export default function AiDiscoveryPage() {
   const isPersian = getCurrentLocale() === 'fa'
   const adsEnabled = useAdsEnabled()
   const [query, setQuery] = useState('')
+  const [activeTab, setActiveTab] = useState<'detective' | 'dna'>('detective')
   const [searching, setSearching] = useState(false)
   const [results, setResults] = useState<AiSearchResult[]>([])
   const [searchError, setSearchError] = useState('')
@@ -116,6 +117,38 @@ export default function AiDiscoveryPage() {
       <div className="relative mx-auto w-full max-w-5xl">
         <div className="relative">
           <div className="w-full min-w-0">
+        <nav
+          aria-label={translate('Discovery sections')}
+          className="mx-auto mb-8 flex w-fit items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] p-1"
+          dir={isPersian ? 'rtl' : 'ltr'}
+        >
+          <button
+            id="detective-tab-button"
+            type="button"
+            aria-pressed={activeTab === 'detective'}
+            aria-controls="detective-panel"
+            onClick={() => setActiveTab('detective')}
+            className={`rounded-full px-5 py-2.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${activeTab === 'detective' ? 'border border-[var(--accent)]/35 bg-[var(--accent)]/15 text-[var(--text)]' : 'border border-transparent text-[var(--muted)] hover:bg-[var(--accent)]/10 hover:text-[var(--text)]'}`}
+          >
+            {translate('Detective')}
+          </button>
+          <button
+            id="dna-taste-tab-button"
+            type="button"
+            aria-pressed={activeTab === 'dna'}
+            aria-controls="dna-taste-panel"
+            onClick={() => {
+              setActiveTab('dna')
+              setResultsOpen(false)
+            }}
+            className={`rounded-full px-5 py-2.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${activeTab === 'dna' ? 'border border-[var(--accent)]/35 bg-[var(--accent)]/15 text-[var(--text)]' : 'border border-transparent text-[var(--muted)] hover:bg-[var(--accent)]/10 hover:text-[var(--text)]'}`}
+          >
+            {translate('DNA Taste')}
+          </button>
+        </nav>
+
+        {activeTab === 'detective' && (
+          <div id="detective-panel" role="tabpanel" aria-labelledby="detective-tab-button">
         <header className="mx-auto max-w-3xl text-center">
           <div className="flex items-center justify-center gap-2">
             <p className="text-sm font-bold uppercase tracking-[0.3em] text-[var(--accent)] sm:text-base">{translate('Detective')}</p>
@@ -207,6 +240,12 @@ export default function AiDiscoveryPage() {
           </div>
         )}
 
+        <p className="mt-16 border-t border-[var(--line)] pt-5 text-center text-[11px] leading-5 text-[var(--muted)]">{translate('AI Discovery uses a free browser model and Glacier-approved knowledge sources. Search snippets show their original sources.')}</p>
+          </div>
+        )}
+
+        {activeTab === 'dna' && (
+          <div id="dna-taste-panel" role="tabpanel" aria-labelledby="dna-taste-tab-button">
         <section className="mt-8 min-[1360px]:mt-20">
           {recommendations.length === 0 && (
             <div className="mb-6">
@@ -228,10 +267,13 @@ export default function AiDiscoveryPage() {
                     ? <TasteNetwork items={recommendations} catalog={titles} />
                     : <p className="text-sm text-[var(--muted)]">{translate('No close DNA matches yet. Add more approved AI knowledge or save a few more titles.')}</p>}
         </section>
-
-        <p className="mt-16 border-t border-[var(--line)] pt-5 text-center text-[11px] leading-5 text-[var(--muted)]">{translate('AI Discovery uses a free browser model and Glacier-approved knowledge sources. Search snippets show their original sources.')}</p>
-
+        {adsEnabled && (
+          <div className="mt-8">
+            <AdSlot placement="ai-discovery-dna" variant="banner" />
           </div>
+        )}
+          </div>
+        )}
         </div>
       </div>
     </main>

@@ -360,6 +360,8 @@ const fa: Record<string, string> = {
   "Glacier’s saved library was unavailable, but live Wikipedia results are shown below.": "کتابخانه ذخیره‌شده گلیشر در دسترس نبود، اما نتایج زنده ویکی‌پدیا در پایین نمایش داده می‌شوند.",
 
   "DNA MAPPED": "نقشه DNA",
+  "Discovery sections": "بخش‌های کشف",
+  "DNA Taste": "سلیقه DNA",
   "Your DNA taste": "سلیقه شما",
   "A connected map shaped by the titles you save and explore.": "نقشه‌ای از پیوند داستان‌ها بر پایه عنوان‌هایی که ذخیره می‌کنید یا می‌بینید.",
   "titles connected": "عنوان در شبکه",
