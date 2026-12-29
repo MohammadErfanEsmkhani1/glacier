@@ -102,12 +102,18 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         return
       }
       let titleTranslation: { display_title: string; display_mode: 'persian_only' | 'original_and_persian'; short_description: string; full_description: string } | null = null
+      let persianGenreTranslation = ''
       if (getCurrentLocale() === 'fa') {
         const { data: translation, error: translationError } = await supabase.from('title_translations')
           .select('display_title,display_mode,short_description,full_description')
           .eq('title_id', data.id).eq('language_code', 'fa').maybeSingle()
         if (!translationError && translation) titleTranslation = translation
         else if (translationError) console.info('Persian title translation is not available yet:', translationError.message)
+        const { data: genreTranslation, error: genreTranslationError } = await supabase.from('title_translations')
+          .select('persian_genre')
+          .eq('title_id', data.id).eq('language_code', 'fa').maybeSingle()
+        if (!genreTranslationError) persianGenreTranslation = genreTranslation?.persian_genre ?? ''
+        else console.info('Admin-managed Persian genre is not available yet:', genreTranslationError.message)
       }
       if (!active) return
       const item: CatalogTitle = {
@@ -115,6 +121,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         slug: data.slug,
         title: data.title,
         persianTitle: titleTranslation?.display_title ?? undefined,
+        persianGenre: persianGenreTranslation || undefined,
         persianDisplayMode: titleTranslation?.display_mode ?? 'persian_only',
         persianShortDescription: titleTranslation?.short_description ?? undefined,
         persianFullDescription: titleTranslation?.full_description ?? undefined,
@@ -497,7 +504,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                       </div>}
                       {title.genre?.trim() && <div className="title-brief-item">
                         <dt>{translate('Genre')}</dt>
-                        <dd>{translateGenres(title.genre)}</dd>
+                        <dd>{translateGenres(title.genre, title.persianGenre)}</dd>
                       </div>}
                     </dl>
                   </aside>
