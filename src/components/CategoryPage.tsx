@@ -57,7 +57,7 @@ export default function CategoryPage() {
     .filter((item) => {
       const term = normalizeSearchText(query)
       return (kind === 'all' || item.kind === kind) &&
-        (!term || normalizeSearchText(item.title + ' ' + (item.persianTitle ?? '') + ' ' + item.genre + ' ' + translateGenres(item.genre) + ' ' + item.year + ' ' + item.short_description + ' ' + (item.persianShortDescription ?? '')).includes(term))
+        (!term || normalizeSearchText(item.title + ' ' + (item.persianTitle ?? '') + ' ' + item.genre + ' ' + translateGenres(item.genre, item.persianGenre) + ' ' + item.year + ' ' + item.short_description + ' ' + (item.persianShortDescription ?? '')).includes(term))
     })
     .sort((a, b) => b.year - a.year || (Date.parse(b.createdAt ?? '') || 0) - (Date.parse(a.createdAt ?? '') || 0) || a.title.localeCompare(b.title)), [titles, kind, query])
   const heading = translate(kind === 'all' ? 'Everything' : kind === 'movie' ? 'Movies' : 'Series')
