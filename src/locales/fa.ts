@@ -360,8 +360,6 @@ const fa: Record<string, string> = {
   "Glacier’s saved library was unavailable, but live Wikipedia results are shown below.": "کتابخانه ذخیره‌شده گلیشر در دسترس نبود، اما نتایج زنده ویکی‌پدیا در پایین نمایش داده می‌شوند.",
 
   "DNA MAPPED": "نقشه DNA",
-  "Discovery sections": "بخش‌های کشف",
-  "DNA Taste": "سلیقه DNA",
   "Your DNA taste": "سلیقه شما",
   "A connected map shaped by the titles you save and explore.": "نقشه‌ای از پیوند داستان‌ها بر پایه عنوان‌هایی که ذخیره می‌کنید یا می‌بینید.",
   "titles connected": "عنوان در شبکه",
@@ -374,7 +372,7 @@ const fa: Record<string, string> = {
   "AI Discovery": "کشف هوشمند",
   "AI-powered discovery": "کشف با کمک هوش مصنوعی",
   "Find your next story.": "داستان بعدی‌تان را پیدا کنید.",
-  "Describe a scene, a character, a plot detail, or simply the kind of story you want. Search works by meaning, not only exact words.": "یک صحنه، شخصیت یا جزئیات داستان را توصیف کنید؛ یا فقط از داستانی که می‌خواهید بگویید. جست‌وجو بر اساس معناست، نه فقط واژه‌های دقیق.",
+  "Describe a scene, character, or plot detail. Search by meaning, not exact words.": "صحنه، شخصیت یا جزئیاتی از داستان را توصیف کنید؛ جست‌وجو بر اساس معناست، نه تطبیق دقیق واژه‌ها.",
   "Describe what you remember": "آنچه به خاطر دارید توصیف کنید",
   "For example: a film where a woman discovers that the town repeats the same day...": "مثلاً فیلمی که زنی متوجه می‌شود شهر هر روز یک روز را تکرار می‌کند...",
   "The multilingual model is downloaded only when you search and is cached by the browser for later use.": "مدل چندزبانه فقط هنگام جست‌وجو دریافت می‌شود و مرورگر آن را برای استفاده بعدی ذخیره می‌کند.",
