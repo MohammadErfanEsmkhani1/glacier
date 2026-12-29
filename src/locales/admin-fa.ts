@@ -52,6 +52,8 @@ const adminFa: Record<string, string> = {
   "Series": "سریال",
   "Release year": "سال انتشار",
   "Genre": "ژانر",
+  "Persian genre": "ژانر فارسی",
+  "Apply the Persian genre migration before saving this field. Built-in Persian genre translations continue to work without it.": "برای ذخیره این فیلد، ابتدا مهاجرت ژانر فارسی را اجرا کنید. ترجمه‌های پیش‌فرض فارسی بدون آن نیز کار می‌کنند.",
   "Poster image URL": "نشانی تصویر پوستر",
   "Title banner image URL": "نشانی تصویر بنر عنوان",
   "(chosen separately for this title)": "(برای این عنوان جداگانه انتخاب می‌شود)",
