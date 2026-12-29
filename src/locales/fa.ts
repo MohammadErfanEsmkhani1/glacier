@@ -379,6 +379,7 @@ const fa: Record<string, string> = {
   "Detective": "کارآگاه",
   "Search": "جست‌وجو",
   "Searching…": "در حال جست‌وجو…",
+  "This may take a while.": "این کار ممکن است کمی زمان ببرد.",
   "The local model could not load, so this search used keyword matching instead.": "مدل محلی بارگذاری نشد؛ بنابراین این جست‌وجو با تطبیق واژه‌ها انجام شد.",
   "Search completed with the local multilingual model.": "جست‌وجو با مدل چندزبانه محلی انجام شد.",
   "Search matches": "نتایج جست‌وجو",
