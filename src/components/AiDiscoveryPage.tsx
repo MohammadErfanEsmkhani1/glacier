@@ -123,7 +123,8 @@ export default function AiDiscoveryPage() {
           <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-[var(--muted)]">{translate('Describe a scene, a character, a plot detail, or simply the kind of story you want. Search works by meaning, not only exact words.')}</p>
         </header>
 
-        <form onSubmit={submitSearch} className="glacier-search-control mx-auto mt-10 max-w-4xl rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl sm:p-4">
+        <div className="relative mx-auto mt-10 w-full max-w-4xl">
+        <form onSubmit={submitSearch} className="glacier-search-control w-full rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl sm:p-4">
           <label htmlFor="ai-discovery-query" className="sr-only">{translate('Describe what you remember')}</label>
           <textarea
             id="ai-discovery-query"
@@ -141,10 +142,11 @@ export default function AiDiscoveryPage() {
             </button>
           </div>
         </form>
-
-        <div className={`mt-3 min-[1360px]:absolute min-[1360px]:top-36 min-[1360px]:w-40 ${isPersian ? 'min-[1360px]:right-[calc(100%+0.5rem)]' : 'min-[1360px]:left-[calc(100%+0.5rem)]'}`}>
+        <div className={`mt-3 min-[1360px]:absolute min-[1360px]:top-0 min-[1360px]:mt-0 min-[1360px]:w-[200px] ${isPersian ? 'min-[1360px]:right-[calc(100%+0.75rem)]' : 'min-[1360px]:left-[calc(100%+0.75rem)]'}`}>
           <AdSlot placement="ai-discovery-side" variant="responsive" />
         </div>
+        </div>
+
 
 
 
