@@ -5,8 +5,10 @@ import { useCatalog, type CatalogTitle } from '../lib/catalog'
 import { getAiRecommendations, searchAiTitles, type AiRecommendation, type AiSearchResult } from '../lib/aiDiscovery'
 import CatalogTitleCard from './CatalogTitleCard'
 import TasteNetwork from './TasteNetwork'
+import AdSlot from './AdSlot'
 
 export default function AiDiscoveryPage() {
+  const isPersian = getCurrentLocale() === 'fa'
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
   const [results, setResults] = useState<AiSearchResult[]>([])
@@ -109,7 +111,12 @@ export default function AiDiscoveryPage() {
 
   return (
     <main className="min-h-screen px-5 pb-24 pt-36 sm:px-8">
-      <div className="mx-auto max-w-6xl">
+      <div className="mx-auto w-full max-w-[1480px]">
+        <div className="grid grid-cols-1 min-[1360px]:grid-cols-[minmax(160px,1fr)_minmax(0,56rem)_minmax(160px,1fr)] min-[1360px]:gap-5">
+          <div className={`hidden min-[1360px]:block min-[1360px]:row-start-1 ${isPersian ? 'min-[1360px]:col-start-1' : 'min-[1360px]:col-start-3'}`}>
+            <AdSlot placement="ai-discovery-side" variant="rail" />
+          </div>
+          <div className="min-w-0 min-[1360px]:col-start-2 min-[1360px]:row-start-1">
         <header className="mx-auto max-w-3xl text-center">
           <div className="flex items-center justify-center gap-2">
             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{translate('Detective')}</p>
@@ -140,6 +147,10 @@ export default function AiDiscoveryPage() {
 
 
 
+
+        <div className="mt-3 min-[1360px]:hidden">
+          <AdSlot placement="ai-discovery-side" />
+        </div>
 
         {resultsOpen && (
           <div
@@ -216,6 +227,8 @@ export default function AiDiscoveryPage() {
 
         <p className="mt-16 border-t border-[var(--line)] pt-5 text-center text-[11px] leading-5 text-[var(--muted)]">{translate('AI Discovery uses a free browser model and Glacier-approved knowledge sources. Search snippets show their original sources.')}</p>
 
+          </div>
+        </div>
       </div>
     </main>
   )
