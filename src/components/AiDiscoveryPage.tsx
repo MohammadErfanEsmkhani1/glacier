@@ -6,9 +6,11 @@ import { getAiRecommendations, searchAiTitles, type AiRecommendation, type AiSea
 import CatalogTitleCard from './CatalogTitleCard'
 import TasteNetwork from './TasteNetwork'
 import AdSlot from './AdSlot'
+import { useAdsEnabled } from '../lib/ads'
 
 export default function AiDiscoveryPage() {
   const isPersian = getCurrentLocale() === 'fa'
+  const adsEnabled = useAdsEnabled()
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
   const [results, setResults] = useState<AiSearchResult[]>([])
@@ -142,9 +144,9 @@ export default function AiDiscoveryPage() {
             </button>
           </div>
         </form>
-        <div className={`mt-3 min-[1360px]:absolute min-[1360px]:top-0 min-[1360px]:mt-0 min-[1360px]:w-[200px] ${isPersian ? 'min-[1360px]:right-[calc(100%+0.75rem)]' : 'min-[1360px]:left-[calc(100%+0.75rem)]'}`}>
+        {adsEnabled && <div className={`mt-3 min-[1360px]:absolute min-[1360px]:top-0 min-[1360px]:mt-0 min-[1360px]:w-[200px] ${isPersian ? 'min-[1360px]:right-[calc(100%+0.75rem)]' : 'min-[1360px]:left-[calc(100%+0.75rem)]'}`}>
           <AdSlot placement="ai-discovery-side" variant="responsive" />
-        </div>
+        </div>}
         </div>
 
 
