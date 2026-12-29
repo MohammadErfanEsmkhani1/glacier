@@ -17,7 +17,7 @@ type DownloadVersion = 'subbed' | 'dubbed'
 const downloadVersions: DownloadVersion[] = ['subbed', 'dubbed']
 const downloadQualities: DownloadQuality[] = ['360p', '480p', '720p', '1080p']
 type Draft = Omit<CatalogTitle, 'id'> & { id?: string; actorIds: string[]; directorIds: string[] }
-const emptyDraft: Draft = { title: '', persianTitle: '', persianDisplayMode: 'persian_only', persianShortDescription: '', persianFullDescription: '', kind: 'movie', year: new Date().getFullYear(), genre: '', short_description: '', full_description: '', actors: '', director: '', actorIds: [], directorIds: [], poster_url: null, banner_url: null, featured: false }
+const emptyDraft: Draft = { title: '', persianTitle: '', persianGenre: '', persianDisplayMode: 'persian_only', persianShortDescription: '', persianFullDescription: '', kind: 'movie', year: new Date().getFullYear(), genre: '', short_description: '', full_description: '', actors: '', director: '', actorIds: [], directorIds: [], poster_url: null, banner_url: null, featured: false }
 
 function matchesTitleSearch(item: CatalogTitle, query: string) {
   const normalizedQuery = normalizeSearchText(query)
@@ -27,7 +27,7 @@ function matchesTitleSearch(item: CatalogTitle, query: string) {
 
 type DraftUpdater = <K extends keyof Draft>(key: K, value: Draft[K]) => void
 
-function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleTranslationsReady, titleTranslationsError, onQuickAddPerson }: { value: Draft; onChange: DraftUpdater; people: Person[]; peopleDirectoryReady: boolean; titleTranslationsReady: boolean; titleTranslationsError: string; onQuickAddPerson?: (name: string, role: PersonRole) => Promise<Person> }) {
+function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleTranslationsReady, titleTranslationsError, persianGenreColumnReady, onQuickAddPerson }: { value: Draft; onChange: DraftUpdater; people: Person[]; peopleDirectoryReady: boolean; titleTranslationsReady: boolean; titleTranslationsError: string; persianGenreColumnReady: boolean; onQuickAddPerson?: (name: string, role: PersonRole) => Promise<Person> }) {
   return <>
     <label className="admin-label">{translateAdminText("English title")}<input required dir="ltr" value={value.title} onChange={(e) => onChange('title', e.target.value)} className="admin-field" placeholder={translateAdminText("e.g. Arrival")} /></label>
     <div className="grid grid-cols-2 gap-3">
@@ -42,6 +42,8 @@ function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleT
     <section className="space-y-4 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-4" aria-labelledby="persian-title-fields">
       <div><h3 id="persian-title-fields" className="text-sm font-semibold text-[var(--text)]">{translateAdminText("Persian title and content")}</h3><p className="mt-1 text-xs leading-5 text-[var(--muted)]">{translateAdminText("Keep the English title above as the original. Persian visitors see the Persian title when available.")}</p></div>
       {!titleTranslationsReady && <p className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-5 text-[var(--muted)]">{translateAdminText('The Persian translation table has not been detected. Apply the localization migration before saving Persian fields.')}{titleTranslationsError ? ' ' + translateAdminText('Database:') + ' ' + translateAdminText(titleTranslationsError) : ''}</p>}
+      <label className="admin-label">{translateAdminText("Persian genre")}<input dir="rtl" value={value.persianGenre ?? ''} onChange={(e) => onChange('persianGenre', e.target.value)} className="admin-field" placeholder="درام · هیجان‌انگیز" /></label>
+      {!persianGenreColumnReady && <p className="text-xs leading-5 text-[var(--muted)]">{translateAdminText('Apply the Persian genre migration before saving this field. Built-in Persian genre translations continue to work without it.')}</p>}
       <label className="admin-label">{translateAdminText("Persian title")}<input dir="rtl" value={value.persianTitle ?? ''} onChange={(e) => onChange('persianTitle', e.target.value)} className="admin-field" placeholder={translateAdminText("عنوان فارسی")} /></label>
       <label className="admin-label">{translateAdminText("Persian display style")}<select value={value.persianDisplayMode ?? 'persian_only'} onChange={(e) => onChange('persianDisplayMode', e.target.value as 'persian_only' | 'original_and_persian')} className="admin-field"><option value="persian_only">{translateAdminText("Persian title only")}</option><option value="original_and_persian">{translateAdminText("English title - Persian title")}</option></select></label>
       {value.persianTitle?.trim() && <div className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">{translateAdminText("Persian website preview")}</p><p dir="rtl" className="mt-2 text-base font-semibold text-[var(--text)]">{value.persianDisplayMode === 'original_and_persian' ? <><bdi dir="ltr">{value.title || translateAdminText('English title')}</bdi><span> - </span><bdi dir="rtl">{value.persianTitle}</bdi></> : value.persianTitle}</p></div>}
@@ -83,6 +85,7 @@ export default function AdminPage() {
   const [tab, setTab] = useState<AdminTab>('catalogue')
   const [titles, setTitles] = useState<CatalogTitle[]>([])
   const [titleTranslationsReady, setTitleTranslationsReady] = useState(false)
+  const [persianGenreColumnReady, setPersianGenreColumnReady] = useState(false)
   const [titleTranslationsError, setTitleTranslationsError] = useState('')
   const [people, setPeople] = useState<Person[]>([])
   const [titlePeopleByTitle, setTitlePeopleByTitle] = useState<Record<string, { actorIds: string[]; directorIds: string[] }>>({})
@@ -330,6 +333,7 @@ export default function AdminPage() {
         ...current,
         title: details.title || current.title,
         persianTitle: details.persianTitle || current.persianTitle,
+        persianGenre: details.persianGenre || current.persianGenre,
         kind: details.kind,
         year: details.year || current.year,
         genre: details.genre || current.genre,
@@ -363,7 +367,7 @@ export default function AdminPage() {
     if (!item) return
     setEditTitleId(item.id)
     const titleCredits = titlePeopleByTitle[item.id] ?? { actorIds: [], directorIds: [] }
-    setDraft({ slug: item.slug, title: item.title, persianTitle: item.persianTitle ?? '', persianDisplayMode: item.persianDisplayMode ?? 'persian_only', persianShortDescription: item.persianShortDescription ?? '', persianFullDescription: item.persianFullDescription ?? '', kind: item.kind, year: item.year, genre: item.genre, short_description: item.short_description, full_description: item.full_description, actors: item.actors, director: item.director, actorIds: titleCredits.actorIds, directorIds: titleCredits.directorIds, poster_url: item.poster_url, banner_url: item.banner_url ?? null, featured: item.featured })
+    setDraft({ slug: item.slug, title: item.title, persianTitle: item.persianTitle ?? '', persianGenre: item.persianGenre ?? '', persianDisplayMode: item.persianDisplayMode ?? 'persian_only', persianShortDescription: item.persianShortDescription ?? '', persianFullDescription: item.persianFullDescription ?? '', kind: item.kind, year: item.year, genre: item.genre, short_description: item.short_description, full_description: item.full_description, actors: item.actors, director: item.director, actorIds: titleCredits.actorIds, directorIds: titleCredits.directorIds, poster_url: item.poster_url, banner_url: item.banner_url ?? null, featured: item.featured })
     setEditSearch('')
     setEditSearchOpen(false)
   }
@@ -374,7 +378,7 @@ export default function AdminPage() {
       return
     }
     try {
-      const [catalogResult, sectionResult, pageResult, settingsResult, downloadResult, peopleResult, titlePeopleResult, titleTranslationsResult, sectionTranslationsResult, pageTranslationsResult, fontsResult] = await Promise.all([
+      const [catalogResult, sectionResult, pageResult, settingsResult, downloadResult, peopleResult, titlePeopleResult, titleTranslationsResult, persianGenreResult, sectionTranslationsResult, pageTranslationsResult, fontsResult] = await Promise.all([
         supabase.from('titles').select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured,created_at').order('release_year', { ascending: false }).order('created_at', { ascending: false }),
         supabase.from('site_sections').select('section_key,title,description,eyebrow,button_text,supporting_text,extra_copy'),
         supabase.from('site_pages').select('slug,seo_title,seo_description'),
@@ -383,6 +387,7 @@ export default function AdminPage() {
         supabase.from('people').select('id,first_name,family_name,profile_poster_url,role,created_at').order('created_at', { ascending: false }),
         supabase.from('title_people').select('title_id,person_id,sort_order').order('sort_order'),
         supabase.from('title_translations').select('title_id,language_code,display_title,display_mode,short_description,full_description').eq('language_code', 'fa'),
+        supabase.from('title_translations').select('title_id,persian_genre').eq('language_code', 'fa'),
         supabase.from('site_section_translations').select('section_key,language_code,title,description,eyebrow,button_text,supporting_text,extra_copy').eq('language_code', 'fa'),
         supabase.from('site_page_translations').select('page_slug,language_code,seo_title,seo_description').eq('language_code', 'fa'),
         supabase.from('site_language_fonts').select('language_code,font_url,font_name,storage_path,file_format'),
@@ -394,12 +399,14 @@ export default function AdminPage() {
       }
       setTitleTranslationsReady(!titleTranslationsResult.error)
       setTitleTranslationsError(titleTranslationsResult.error?.message ?? '')
+      setPersianGenreColumnReady(!persianGenreResult.error)
+      const persianGenreByTitle = new Map((persianGenreResult.data ?? []).map((row) => [row.title_id, row.persian_genre ?? '']))
       setSiteTranslationsReady(!sectionTranslationsResult.error && !pageTranslationsResult.error)
       setSiteTranslationsError(sectionTranslationsResult.error?.message || pageTranslationsResult.error?.message || '')
       const translationByTitle = new Map((titleTranslationsResult.data ?? []).map((row) => [row.title_id, row] as const))
       const loadedTitles = (catalogResult.data ?? []).map((item) => {
         const translation = translationByTitle.get(item.id)
-        return { id: item.id, slug: item.slug, title: item.title, persianTitle: translation?.display_title ?? '', persianDisplayMode: (translation?.display_mode as 'persian_only' | 'original_and_persian' | undefined) ?? 'persian_only', persianShortDescription: translation?.short_description ?? '', persianFullDescription: translation?.full_description ?? '', kind: item.kind, year: item.release_year ?? 0, genre: item.genre, short_description: item.short_description ?? '', full_description: item.full_description ?? '', actors: item.actors ?? '', director: item.director ?? '', poster_url: item.poster_url, banner_url: item.banner_url ?? null, featured: item.featured, createdAt: item.created_at ?? undefined }
+        return { id: item.id, slug: item.slug, title: item.title, persianTitle: translation?.display_title ?? '', persianGenre: persianGenreByTitle.get(item.id) ?? '', persianDisplayMode: (translation?.display_mode as 'persian_only' | 'original_and_persian' | undefined) ?? 'persian_only', persianShortDescription: translation?.short_description ?? '', persianFullDescription: translation?.full_description ?? '', kind: item.kind, year: item.release_year ?? 0, genre: item.genre, short_description: item.short_description ?? '', full_description: item.full_description ?? '', actors: item.actors ?? '', director: item.director ?? '', poster_url: item.poster_url, banner_url: item.banner_url ?? null, featured: item.featured, createdAt: item.created_at ?? undefined }
       })
       setTitles(loadedTitles)
       if (peopleResult.error || titlePeopleResult.error) {
@@ -615,9 +622,10 @@ export default function AdminPage() {
             let creditSaveError = ''
             let titleTranslationSaveError = ''
             const persianTitle = (formDraft.persianTitle ?? '').trim()
+            const persianGenre = (formDraft.persianGenre ?? '').trim()
             const persianShortDescription = (formDraft.persianShortDescription ?? '').trim()
             const persianFullDescription = (formDraft.persianFullDescription ?? '').trim()
-            const hasPersianContent = Boolean(persianTitle || persianShortDescription || persianFullDescription)
+            const hasPersianContent = Boolean(persianTitle || persianGenre || persianShortDescription || persianFullDescription)
             if (hasPersianContent || titleTranslationsReady) {
               const translationResult = hasPersianContent
                 ? await supabase.from('title_translations').upsert({
@@ -625,11 +633,12 @@ export default function AdminPage() {
                     language_code: 'fa',
                     display_title: persianTitle,
                     display_mode: formDraft.persianDisplayMode ?? 'persian_only',
+                    ...(persianGenreColumnReady ? { persian_genre: persianGenre } : {}),
                     short_description: persianShortDescription,
                     full_description: persianFullDescription,
                   }, { onConflict: 'title_id,language_code' })
                 : await supabase.from('title_translations').delete().eq('title_id', savedTitleId).eq('language_code', 'fa')
-              titleTranslationSaveError = translationResult.error?.message ?? ''
+              titleTranslationSaveError = translationResult.error?.message ?? (persianGenre && !persianGenreColumnReady ? 'The Persian genre field is not saved yet. Apply supabase/migrations/202612290001_title_persian_genres.sql, then save again.' : '')
             }
             if (peopleDirectoryReady) {
               const { error: clearCreditsError } = await supabase.from('title_people').delete().eq('title_id', savedTitleId)
@@ -1167,7 +1176,7 @@ export default function AdminPage() {
                         {item.poster_url
                           ? <img src={item.poster_url} alt="" loading="lazy" className="h-12 w-8 shrink-0 rounded-md border border-[var(--line)] object-cover shadow-sm" />
                           : <span aria-hidden="true" className="flex h-12 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--page)] text-[var(--muted)]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4m8 0h4M4 16h4m8 0h4" /></svg></span>}
-                        <span className="min-w-0"><span className="block truncate text-sm font-medium text-[var(--text)]">{item.title} <span className="text-xs text-[var(--muted)]">({item.year})</span></span><span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? translateAdminText('Movie') : translateAdminText('Series')} · {item.genre ? translateGenres(item.genre) : translateAdminText('No genre set')}</span></span>
+                        <span className="min-w-0"><span className="block truncate text-sm font-medium text-[var(--text)]">{item.title} <span className="text-xs text-[var(--muted)]">({item.year})</span></span><span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? translateAdminText('Movie') : translateAdminText('Series')} · {item.genre ? translateGenres(item.genre, item.persianGenre) : translateAdminText('No genre set')}</span></span>
                       </span>
                       <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{item.id === editTitleId ? translateAdminText('Selected') : translateAdminText('Select')}</span>
                     </button>)}
@@ -1179,7 +1188,7 @@ export default function AdminPage() {
                 {selectedEditTitle
                   ? <form onSubmit={(event) => void saveTitle(event, 'edit')} className="admin-panel h-fit space-y-4">
                       <div><h3 className="font-serif text-2xl text-[var(--text)]">{translateAdminText('Edit')} {selectedEditTitle.title}</h3><p className="mt-2 text-sm text-[var(--muted)]">{translateAdminText("Changes are shared with every Glacier visitor.")}</p></div>
-                      <TitleFormFields value={draft} onChange={updateDraft} people={people} peopleDirectoryReady={peopleDirectoryReady} titleTranslationsReady={titleTranslationsReady} titleTranslationsError={titleTranslationsError} />
+                      <TitleFormFields value={draft} onChange={updateDraft} people={people} peopleDirectoryReady={peopleDirectoryReady} titleTranslationsReady={titleTranslationsReady} titleTranslationsError={titleTranslationsError} persianGenreColumnReady={persianGenreColumnReady} />
                       <div className="flex flex-wrap gap-2"><button disabled={busy} type="submit" className="admin-primary">{busy ? translateAdminText('Saving…') : translateAdminText('Save changes')}</button><button type="button" onClick={() => requestDeleteTitle(selectedEditTitle.id)} className="admin-danger">{translateAdminText("Delete title")}</button></div>
                     </form>
                   : <div className="admin-panel"><p className="text-sm text-[var(--muted)]">{translateAdminText("Select a title above to show its editing form.")}</p></div>}
@@ -1214,7 +1223,7 @@ export default function AdminPage() {
                 {wikipediaResults.length > 0 && <div className="wikipedia-search-results max-h-64 space-y-2 overflow-y-auto rounded-lg border border-[var(--line)] p-2">{wikipediaResults.map((item) => <button key={item.language + ':' + item.pageId} type="button" disabled={isWikipediaBusy} onClick={() => void selectWikipediaCatalogTitle(item)} className="wikipedia-search-result flex w-full items-start justify-between gap-3 rounded-lg border border-transparent p-3 text-left transition hover:border-[var(--line)] hover:bg-[var(--surface)]"><span className="min-w-0"><span className="block text-sm font-medium text-[var(--text)]">{item.title}</span>{item.description && <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">{item.description}</span>}</span><span className="wikipedia-search-language shrink-0 rounded-full border border-[var(--line)] px-2 py-1 text-[10px] font-semibold uppercase text-[var(--accent)]">{item.language}</span></button>)}</div>}
               </section>}
               <form onSubmit={(event) => void saveTitle(event, 'add')} className="mt-6 space-y-4">
-                <TitleFormFields value={addDraft} onChange={updateAddDraft} people={people} peopleDirectoryReady={peopleDirectoryReady} titleTranslationsReady={titleTranslationsReady} titleTranslationsError={titleTranslationsError} onQuickAddPerson={quickAddPerson} />
+                <TitleFormFields value={addDraft} onChange={updateAddDraft} people={people} peopleDirectoryReady={peopleDirectoryReady} titleTranslationsReady={titleTranslationsReady} titleTranslationsError={titleTranslationsError} persianGenreColumnReady={persianGenreColumnReady} onQuickAddPerson={quickAddPerson} />
                 <div className="flex flex-wrap gap-2"><button disabled={busy || quickAddOperations > 0 || isWikipediaBusy} type="submit" className="admin-primary">{busy ? translateAdminText('Saving…') : quickAddOperations > 0 ? translateAdminText('Adding cast…') : wikipediaLoading ? translateAdminText('Loading…') : translateAdminText('Add to catalogue')}</button><button type="button" onClick={() => setAddModalOpen(false)} className="admin-secondary">{translateAdminText("Cancel")}</button></div>
               </form>
               {isWikipediaBusy && <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[var(--surface)]/90 p-6 text-center backdrop-blur-sm" role="status" aria-live="polite">
