@@ -2,7 +2,7 @@ import { getCurrentLocale } from '../lib/i18n'
 
 type Props = {
   placement: string
-  variant?: 'banner' | 'rail'
+  variant?: 'banner' | 'rail' | 'responsive'
 }
 
 export default function AdSlot({ placement, variant = 'banner' }: Props) {
@@ -12,10 +12,10 @@ export default function AdSlot({ placement, variant = 'banner' }: Props) {
     <aside
       aria-label={label}
       data-ad-slot={placement}
-      className={variant === 'rail' ? "px-2 py-2" : "px-4 py-2 sm:px-6 sm:py-3"}
+      className={variant === 'rail' ? "px-2 py-2" : "px-4 py-2 sm:px-6 sm:py-3 min-[1360px]:px-2 min-[1360px]:py-2"}
     >
-      <div className={variant === 'rail' ? "mx-auto w-full max-w-[160px] pt-56" : "mx-auto max-w-[970px]"}>
-        <div className={`relative ${variant === 'rail' ? "min-h-[300px] w-full" : "min-h-[64px] sm:min-h-[90px]"} rounded-xl border border-[var(--line)]/70 bg-[var(--surface)]/35`}>
+      <div className={variant === 'rail' ? "mx-auto w-full max-w-[160px] pt-56" : variant === 'responsive' ? "mx-auto w-full max-w-[970px] min-[1360px]:max-w-[160px] min-[1360px]:pt-56" : "mx-auto max-w-[970px]"}>
+        <div className={`relative ${variant === 'rail' ? "min-h-[300px] w-full" : variant === 'responsive' ? "min-h-[64px] sm:min-h-[90px] min-[1360px]:min-h-[300px] min-[1360px]:w-full" : "min-h-[64px] sm:min-h-[90px]"} rounded-xl border border-[var(--line)]/70 bg-[var(--surface)]/35`}>
           <span className="absolute right-3 top-2 text-[8px] font-medium uppercase tracking-[0.16em] text-[var(--muted)]">
             {label}
           </span>
