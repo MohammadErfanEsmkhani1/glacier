@@ -118,10 +118,10 @@ export default function AiDiscoveryPage() {
           <div className="w-full min-w-0">
         <header className="mx-auto max-w-3xl text-center">
           <div className="flex items-center justify-center gap-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{translate('Detective')}</p>
-            <span className="rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--accent)]">Beta</span>
+            <p className="text-sm font-bold uppercase tracking-[0.3em] text-[var(--accent)] sm:text-base">{translate('Detective')}</p>
+            <span className="rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--accent)] sm:text-[11px]">Beta</span>
           </div>
-          <h1 className="mt-4 font-serif text-5xl leading-tight text-[var(--text)] sm:text-6xl">{translate('Find your next story.')}</h1>
+          <h1 className="mt-4 font-serif text-4xl leading-tight text-[var(--text)] sm:text-5xl">{translate('Find your next story.')}</h1>
           <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-[var(--muted)]">{translate('Describe a scene, a character, a plot detail, or simply the kind of story you want. Search works by meaning, not only exact words.')}</p>
         </header>
 
@@ -180,7 +180,10 @@ export default function AiDiscoveryPage() {
               </header>
               <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-7">
                 {searching ? (
-                  <p role="status" className="py-12 text-center text-sm text-[var(--muted)]">{translate('Searching…')}</p>
+                  <div role="status" className="py-12 text-center">
+                    <p className="text-sm text-[var(--muted)]">{translate('Searching…')}</p>
+                    <p className="mt-2 text-xs text-[var(--muted)]">{translate('This may take a while.')}</p>
+                  </div>
                 ) : searchError ? (
                   <p role="alert" className="mx-auto max-w-xl rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm leading-6 text-[var(--muted)]">{searchError}</p>
                 ) : searchTitles.length > 0 ? (
