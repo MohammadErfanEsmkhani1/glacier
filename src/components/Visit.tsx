@@ -153,10 +153,10 @@ export default function Visit() {
                   </blockquote>
                 </div>
                 <a
-                  href={localizePath('/ai-discovery?tab=dna')}
+                  href={localizePath('/ai-discovery?tab=dna')} dir={isPersian ? 'rtl' : 'ltr'}
                   className="glacier-focus inline-flex w-fit shrink-0 items-center justify-center gap-3 rounded-full border border-[#b7fff0]/20 bg-[#9be2d8] px-6 py-3.5 text-sm font-semibold text-[#102333] shadow-[0_10px_28px_rgba(120,216,206,.18)] transition hover:-translate-y-0.5 hover:bg-[#b7fff0]"
                 >
-                  {isPersian ? <>کاوش در <span className="whitespace-nowrap">سلیقه‌ی <bdi dir="ltr">DNA</bdi></span></> : translate('Explore DNA Taste')}
+                  {isPersian ? 'کاوش در سلیقه‌ی DNA' : translate('Explore DNA Taste')}
                   <span aria-hidden="true" className="text-base">↗</span>
                 </a>
               </div>
