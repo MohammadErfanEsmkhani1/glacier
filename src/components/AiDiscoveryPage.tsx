@@ -5,7 +5,6 @@ import { useCatalog, type CatalogTitle } from '../lib/catalog'
 import { getAiRecommendations, searchAiTitles, type AiRecommendation, type AiSearchResult } from '../lib/aiDiscovery'
 import CatalogTitleCard from './CatalogTitleCard'
 import TasteNetwork from './TasteNetwork'
-import DnaDiscoveryTeaser from './DnaDiscoveryTeaser'
 import AdSlot from './AdSlot'
 import { useAdsEnabled } from '../lib/ads'
 
@@ -153,8 +152,6 @@ export default function AiDiscoveryPage() {
 
 
 
-
-        <DnaDiscoveryTeaser hasTaste={seedIds.length > 0} />
 
         {resultsOpen && (
           <div
