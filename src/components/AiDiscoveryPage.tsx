@@ -256,11 +256,15 @@ export default function AiDiscoveryPage() {
 
         {activeTab === 'dna' && (
           <div id="dna-taste-panel" role="tabpanel" aria-labelledby="dna-taste-tab-button">
-        <header className="mx-auto mb-10 max-w-3xl text-center">
-          <h1 className="font-serif text-4xl italic leading-tight text-[var(--text)] sm:text-5xl">{translate('DNA Taste')}</h1>
-          <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-[var(--muted)]">{translate('A connected map shaped by the titles you save and explore.')}</p>
+        <header className="mx-auto mb-2 max-w-3xl text-center">
+          <div className="flex items-center justify-center gap-2">
+            <p className="text-sm font-bold uppercase tracking-[0.3em] text-[var(--accent)] sm:text-base">{translate('DNA Taste')}</p>
+            <span className="rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--accent)] sm:text-[11px]">Beta</span>
+          </div>
+          <h1 className="mt-4 font-serif text-4xl leading-tight text-[var(--text)] sm:text-5xl">{translate('Your DNA taste')}</h1>
+          <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-[var(--muted)]">{translate('A connected map shaped by the titles you save and explore.')}</p>
         </header>
-        <section className="mt-8 min-[1360px]:mt-20">
+        <section className="mt-2 min-[1360px]:mt-8">
           {!userId
             ? <div className="rounded-2xl border border-[var(--line)] p-6 text-sm text-[var(--muted)]">{translate('Sign in and save a few favourites to start building personal recommendations.')} <a href={localizePath('/login', getCurrentLocale())} className="text-[var(--accent)] underline">{translate('Sign in')}</a></div>
             : seedIds.length === 0
