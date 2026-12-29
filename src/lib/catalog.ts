@@ -9,6 +9,7 @@ export type CatalogTitle = {
   slug?: string
   title: string
   persianTitle?: string
+  persianGenre?: string
   persianDisplayMode?: 'persian_only' | 'original_and_persian'
   persianShortDescription?: string
   persianFullDescription?: string
@@ -104,6 +105,7 @@ async function loadCatalog(force = false) {
         .range(from, to))
 
       let translationsByTitle = new Map<string, { display_title: string; display_mode: 'persian_only' | 'original_and_persian'; short_description: string; full_description: string }>()
+      let persianGenresByTitle = new Map<string, string>()
       if (getCurrentLocale() === 'fa') {
         try {
           const translationRows = await fetchAllPages((from, to) => client
@@ -116,6 +118,18 @@ async function loadCatalog(force = false) {
         } catch (error) {
           console.info('Persian title translations are not available yet:', error instanceof Error ? error.message : error)
         }
+        try {
+          const genreRows = await fetchAllPages((from, to) => client
+            .from('title_translations')
+            .select('title_id,persian_genre')
+            .eq('language_code', 'fa')
+            .order('title_id', { ascending: true })
+            .range(from, to))
+          persianGenresByTitle = new Map(genreRows.map((row) => [row.title_id, row.persian_genre ?? ''] as const))
+        } catch (error) {
+          // Older databases keep serving existing Persian title fields; only custom genres are unavailable.
+          console.info('Admin-managed Persian genres are not available yet:', error instanceof Error ? error.message : error)
+        }
       }
 
       cachedTitles = catalogRows.map((item) => {
@@ -125,6 +139,7 @@ async function loadCatalog(force = false) {
         slug: item.slug,
         title: item.title,
         persianTitle: translation?.display_title ?? undefined,
+        persianGenre: persianGenresByTitle.get(item.id) ?? undefined,
         persianDisplayMode: translation?.display_mode ?? 'persian_only',
         persianShortDescription: translation?.short_description ?? undefined,
         persianFullDescription: translation?.full_description ?? undefined,
