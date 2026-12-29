@@ -275,6 +275,7 @@ export default function AiDiscoveryPage() {
           </div>
         )}
         </div>
+        </div>
       </div>
     </main>
   )
