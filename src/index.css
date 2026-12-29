@@ -1614,6 +1614,14 @@ html[lang] body .title-people-heading {
   min-width: 0;
   gap: .75rem;
 }
+.title-page-main .title-brief-column {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-self: start;
+  gap: .75rem;
+  order: -1;
+}
 .title-page-main .title-info-primary {
   display: grid;
   min-width: 0;
@@ -1861,11 +1869,13 @@ html[lang] body .title-people-heading {
     grid-row: 1;
     gap: .8rem;
   }
-  .title-page-main .title-brief {
+  .title-page-main .title-brief-column {
     grid-column: 1;
     grid-row: 1;
-    align-self: start;
     order: 0;
+    align-self: start;
+  }
+  .title-page-main .title-brief {
     padding: .9rem;
     gap: .65rem;
   }
