@@ -113,7 +113,7 @@ export default function AiDiscoveryPage() {
     <main className="min-h-screen px-5 pb-24 pt-36 sm:px-8">
       <div className="mx-auto w-full max-w-[1480px]">
         <div className={`grid grid-cols-1 min-[1360px]:gap-5 ${isPersian ? 'min-[1360px]:grid-cols-[minmax(140px,1fr)_minmax(0,68.75rem)]' : 'min-[1360px]:grid-cols-[minmax(0,68.75rem)_minmax(140px,1fr)]'}`}>
-          <div className={`min-w-0 ${isPersian ? 'min-[1360px]:col-start-2 min-[1360px]:row-start-1' : 'min-[1360px]:col-start-1 min-[1360px]:row-start-1'}`}>
+          <div className={`mx-auto w-full max-w-6xl min-w-0 ${isPersian ? 'min-[1360px]:col-start-2 min-[1360px]:row-start-1' : 'min-[1360px]:col-start-1 min-[1360px]:row-start-1'}`}>
         <header className="mx-auto max-w-3xl text-center">
           <div className="flex items-center justify-center gap-2">
             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{translate('Detective')}</p>
@@ -200,7 +200,7 @@ export default function AiDiscoveryPage() {
           <div className={`min-w-0 ${isPersian ? 'min-[1360px]:col-start-1 min-[1360px]:row-span-2' : 'min-[1360px]:col-start-2 min-[1360px]:row-span-2'}`}>
             <AdSlot placement="ai-discovery-side" variant="responsive" />
           </div>
-          <div className={`min-w-0 ${isPersian ? 'min-[1360px]:col-start-2 min-[1360px]:row-start-2' : 'min-[1360px]:col-start-1 min-[1360px]:row-start-2'}`}>
+          <div className={`mx-auto w-full max-w-6xl min-w-0 ${isPersian ? 'min-[1360px]:col-start-2 min-[1360px]:row-start-2' : 'min-[1360px]:col-start-1 min-[1360px]:row-start-2'}`}>
         <section className="mt-20">
           {recommendations.length === 0 && (
             <div className="mb-6">
