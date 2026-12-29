@@ -1876,6 +1876,8 @@ html[lang] body .title-people-heading {
     align-self: start;
   }
   .title-page-main .title-brief {
+    align-self: start;
+    width: 100%;
     padding: .9rem;
     gap: .65rem;
   }
