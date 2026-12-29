@@ -12,6 +12,7 @@ export type WikipediaTitleDetails = {
   kind: 'movie' | 'series'
   year: number
   genre: string
+  persianGenre: string
   short_description: string
   full_description: string
   persianShortDescription: string
@@ -229,7 +230,10 @@ export async function fetchWikipediaTitleDetails(item: WikipediaTitleSearchItem)
     // Missing labels do not block title creation.
   }
 
-  const getLabels = (ids: string[]) => ids.map((id) => labels[id]?.labels?.en?.value ?? labels[id]?.labels?.fa?.value ?? '').filter(Boolean)
+  const getLabels = (ids: string[], language: 'en' | 'fa' = 'en') => ids.map((id) => {
+    const localized = labels[id]?.labels?.[language]?.value
+    return localized ?? (language === 'en' ? labels[id]?.labels?.fa?.value : undefined) ?? ''
+  }).filter(Boolean)
   const englishLabel = entity?.labels?.en?.value ?? englishPageTitle ?? (item.language === 'en' ? selectedPage.title : '')
   const persianLabel = entity?.labels?.fa?.value ?? persianPageTitle ?? (item.language === 'fa' ? selectedPage.title : '')
   const englishDescription = entity?.descriptions?.en?.value ?? ''
@@ -249,7 +253,8 @@ export async function fetchWikipediaTitleDetails(item: WikipediaTitleSearchItem)
     persianTitle: persianLabel || persianPageTitle || '',
     kind: isSeries ? 'series' : 'movie',
     year: Number.isFinite(parsedYear) && parsedYear >= 1888 && parsedYear <= 2200 ? parsedYear : new Date().getFullYear(),
-    genre: getLabels(genreIds).join(' · '),
+    genre: getLabels(genreIds, 'en').join(' · '),
+    persianGenre: genreIds.map((id) => labels[id]?.labels?.fa?.value ?? labels[id]?.labels?.en?.value ?? '').filter(Boolean).join(' · '),
     short_description: shortText(englishFull),
     full_description: englishFull,
     persianShortDescription: shortText(persianFull),
