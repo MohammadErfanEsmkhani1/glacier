@@ -201,7 +201,7 @@ export default function AiDiscoveryPage() {
             <AdSlot placement="ai-discovery-side" variant="responsive" />
           </div>
           <div className={`mx-auto w-full max-w-6xl min-w-0 ${isPersian ? 'min-[1360px]:col-start-2 min-[1360px]:row-start-2' : 'min-[1360px]:col-start-1 min-[1360px]:row-start-2'}`}>
-        <section className="mt-20">
+        <section className="mt-8 min-[1360px]:mt-20">
           {recommendations.length === 0 && (
             <div className="mb-6">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">{translate('DNA MAPPED')}</p>
