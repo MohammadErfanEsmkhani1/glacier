@@ -9,6 +9,7 @@ import { recordRecentlyWatched } from '../lib/personalLists'
 import { getPersonDisplayName, type Person } from '../lib/people'
 import LocalizedTitle from './LocalizedTitle'
 import { getCurrentLocale, getRoutePath, localizePath, translate, translateGenres } from '../lib/i18n'
+import AdSlot from './AdSlot'
 
 type TitlePageProps = { titleId?: string; titleSlug?: string }
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
@@ -491,23 +492,26 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                     ) : <p className="text-sm text-[var(--muted)]">{translate("Director information will be added soon.")}</p>}
                   </section>
                   </div>
-                  <aside className="title-brief" aria-label={translate('Brief')}>
-                    <h2 id="title-brief-heading" className="title-brief-heading">{translate('Brief')}</h2>
-                    <dl className="title-brief-list">
-                      <div className="title-brief-item">
-                        <dt>{translate('Type')}</dt>
-                        <dd>{translate(title.kind === 'movie' ? 'Movie' : 'Series')}</dd>
-                      </div>
-                      {title.year > 0 && <div className="title-brief-item">
-                        <dt>{translate('Year')}</dt>
-                        <dd>{title.year}</dd>
-                      </div>}
-                      {title.genre?.trim() && <div className="title-brief-item">
-                        <dt>{translate('Genre')}</dt>
-                        <dd>{translateGenres(title.genre, title.persianGenre)}</dd>
-                      </div>}
-                    </dl>
-                  </aside>
+                  <div className="title-brief-column">
+                    <aside className="title-brief" aria-label={translate('Brief')}>
+                      <h2 id="title-brief-heading" className="title-brief-heading">{translate('Brief')}</h2>
+                      <dl className="title-brief-list">
+                        <div className="title-brief-item">
+                          <dt>{translate('Type')}</dt>
+                          <dd>{translate(title.kind === 'movie' ? 'Movie' : 'Series')}</dd>
+                        </div>
+                        {title.year > 0 && <div className="title-brief-item">
+                          <dt>{translate('Year')}</dt>
+                          <dd>{title.year}</dd>
+                        </div>}
+                        {title.genre?.trim() && <div className="title-brief-item">
+                          <dt>{translate('Genre')}</dt>
+                          <dd>{translateGenres(title.genre, title.persianGenre)}</dd>
+                        </div>}
+                      </dl>
+                    </aside>
+                    <AdSlot placement="title-page-brief" variant="title-card" />
+                  </div>
               </div>
             </motion.article>
 
