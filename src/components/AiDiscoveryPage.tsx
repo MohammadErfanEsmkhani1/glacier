@@ -12,7 +12,9 @@ export default function AiDiscoveryPage() {
   const isPersian = getCurrentLocale() === 'fa'
   const adsEnabled = useAdsEnabled()
   const [query, setQuery] = useState('')
-  const [activeTab, setActiveTab] = useState<'detective' | 'dna'>('detective')
+  const [activeTab, setActiveTab] = useState<'detective' | 'dna'>(() => (
+    new URLSearchParams(window.location.search).get('tab') === 'dna' ? 'dna' : 'detective'
+  ))
   const [searching, setSearching] = useState(false)
   const [results, setResults] = useState<AiSearchResult[]>([])
   const [searchError, setSearchError] = useState('')
@@ -127,7 +129,12 @@ export default function AiDiscoveryPage() {
             type="button"
             aria-pressed={activeTab === 'detective'}
             aria-controls="detective-panel"
-            onClick={() => setActiveTab('detective')}
+            onClick={() => {
+              setActiveTab('detective')
+              const nextUrl = new URL(window.location.href)
+              nextUrl.searchParams.delete('tab')
+              window.history.replaceState(window.history.state, '', nextUrl)
+            }}
             className={`rounded-full px-5 py-2.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${activeTab === 'detective' ? 'border border-[var(--accent)]/35 bg-[var(--accent)]/15 text-[var(--text)]' : 'border border-transparent text-[var(--muted)] hover:bg-[var(--accent)]/10 hover:text-[var(--text)]'}`}
           >
             {translate('Detective')}
@@ -140,6 +147,9 @@ export default function AiDiscoveryPage() {
             onClick={() => {
               setActiveTab('dna')
               setResultsOpen(false)
+              const nextUrl = new URL(window.location.href)
+              nextUrl.searchParams.set('tab', 'dna')
+              window.history.replaceState(window.history.state, '', nextUrl)
             }}
             className={`rounded-full px-5 py-2.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${activeTab === 'dna' ? 'border border-[var(--accent)]/35 bg-[var(--accent)]/15 text-[var(--text)]' : 'border border-transparent text-[var(--muted)] hover:bg-[var(--accent)]/10 hover:text-[var(--text)]'}`}
           >
@@ -246,15 +256,11 @@ export default function AiDiscoveryPage() {
 
         {activeTab === 'dna' && (
           <div id="dna-taste-panel" role="tabpanel" aria-labelledby="dna-taste-tab-button">
+        <header className="mx-auto mb-10 max-w-3xl text-center">
+          <h1 className="font-serif text-4xl italic leading-tight text-[var(--text)] sm:text-5xl">{translate('DNA Taste')}</h1>
+          <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-[var(--muted)]">{translate('A connected map shaped by the titles you save and explore.')}</p>
+        </header>
         <section className="mt-8 min-[1360px]:mt-20">
-          {recommendations.length === 0 && (
-            <div className="mb-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">{translate('DNA MAPPED')}</p>
-              <h2 className="mt-2 font-serif text-3xl text-[var(--text)]">{translate('Your DNA taste')}</h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">{translate('A connected map shaped by the titles you save and explore.')}</p>
-            </div>
-          )}
-
           {!userId
             ? <div className="rounded-2xl border border-[var(--line)] p-6 text-sm text-[var(--muted)]">{translate('Sign in and save a few favourites to start building personal recommendations.')} <a href={localizePath('/login', getCurrentLocale())} className="text-[var(--accent)] underline">{translate('Sign in')}</a></div>
             : seedIds.length === 0

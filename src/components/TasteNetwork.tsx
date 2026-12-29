@@ -157,12 +157,7 @@ export default function TasteNetwork({ items, catalog }: Props) {
       />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[size:34px_34px]" style={{ backgroundImage: "linear-gradient(color-mix(in srgb, var(--accent) 5%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--accent) 5%, transparent) 1px, transparent 1px)" }} />
 
-      <div className="relative z-10 flex flex-col items-start gap-4 border-b border-[var(--line)] px-5 py-5 sm:flex-row sm:items-end sm:justify-between sm:px-7 sm:py-6">
-        <div>
-          <p className="text-[9px] font-semibold uppercase tracking-[.28em] text-[var(--accent)] sm:text-[10px]">{translate('DNA MAPPED')}</p>
-          <h3 className="mt-2 font-serif text-2xl text-[var(--text)] sm:text-3xl">{translate('Your DNA taste')}</h3>
-          <p className="mt-2 max-w-xl text-xs leading-6 text-[var(--muted)] sm:text-sm">{translate('A connected map shaped by the titles you save and explore.')}</p>
-        </div>
+      <div className="relative z-10 flex items-center justify-end border-b border-[var(--line)] px-5 py-4 sm:px-7 sm:py-5">
         <div className="flex items-center gap-3 rounded-full border border-[var(--line)] bg-[var(--page)] px-4 py-2 text-[10px] text-[var(--text)]">
           <span className="relative flex h-2 w-2">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--accent)] opacity-50 motion-reduce:animate-none" />
