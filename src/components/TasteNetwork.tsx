@@ -180,7 +180,7 @@ export default function TasteNetwork({ items, catalog }: Props) {
           <div className="grid w-full grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-3">
             {nodes.map((node) => {
               const active = activeNodeId === node.item.title_id
-              const firstGenre = translateGenres(node.genres[0] ?? translate('Story'))
+              const firstGenre = translateGenres(node.genres[0] ?? translate('Story'), node.catalogTitle?.persianGenre)
               const title = node.catalogTitle
               return (
                 <a
@@ -303,7 +303,7 @@ export default function TasteNetwork({ items, catalog }: Props) {
 
           {nodes.map((node) => {
             const active = activeNodeId === node.item.title_id
-            const firstGenre = node.genres[0] ?? translate('Story')
+            const firstGenre = translateGenres(node.genres[0] ?? translate('Story'), node.catalogTitle?.persianGenre)
             const title = node.catalogTitle
             return (
               <a
