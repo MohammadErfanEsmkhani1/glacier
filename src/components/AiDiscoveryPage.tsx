@@ -139,7 +139,7 @@ export default function AiDiscoveryPage() {
           />
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-3">
             <p className="max-w-xl text-xs leading-5 text-[var(--muted)]">{translate("If the AI model isn't available on this device, downloading it may take around 5 minutes.")}</p>
-            <button type="submit" disabled={searching || !query.trim()} className="admin-primary min-w-36">
+            <button type="submit" disabled={searching || !query.trim()} className="admin-primary ai-discovery-search-button min-w-36">
               {searching ? translate('Searching…') : translate('Search')}
             </button>
           </div>
