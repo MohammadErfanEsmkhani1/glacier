@@ -112,11 +112,11 @@ export default function AiDiscoveryPage() {
   return (
     <main className="min-h-screen px-5 pb-24 pt-36 sm:px-8">
       <div className="mx-auto w-full max-w-[1480px]">
-        <div className="grid grid-cols-1 min-[1360px]:grid-cols-[minmax(160px,1fr)_minmax(0,56rem)_minmax(160px,1fr)] min-[1360px]:gap-5">
-          <div className={`hidden min-[1360px]:block min-[1360px]:row-start-1 ${isPersian ? 'min-[1360px]:col-start-1' : 'min-[1360px]:col-start-3'}`}>
+        <div className={`grid grid-cols-1 min-[1360px]:gap-5 ${isPersian ? 'min-[1360px]:grid-cols-[minmax(140px,1fr)_minmax(0,68.75rem)]' : 'min-[1360px]:grid-cols-[minmax(0,68.75rem)_minmax(140px,1fr)]'}`}>
+          <div className={`hidden min-[1360px]:block ${isPersian ? 'min-[1360px]:col-start-1' : 'min-[1360px]:col-start-2'}`}>
             <AdSlot placement="ai-discovery-side" variant="rail" />
           </div>
-          <div className="min-w-0 min-[1360px]:col-start-2 min-[1360px]:row-start-1">
+          <div className={`min-w-0 ${isPersian ? 'min-[1360px]:col-start-2' : 'min-[1360px]:col-start-1'}`}>
         <header className="mx-auto max-w-3xl text-center">
           <div className="flex items-center justify-center gap-2">
             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{translate('Detective')}</p>
