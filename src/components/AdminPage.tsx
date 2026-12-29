@@ -28,6 +28,13 @@ function matchesTitleSearch(item: CatalogTitle, query: string) {
 type DraftUpdater = <K extends keyof Draft>(key: K, value: Draft[K]) => void
 
 function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleTranslationsReady, titleTranslationsError, persianGenreColumnReady, onQuickAddPerson }: { value: Draft; onChange: DraftUpdater; people: Person[]; peopleDirectoryReady: boolean; titleTranslationsReady: boolean; titleTranslationsError: string; persianGenreColumnReady: boolean; onQuickAddPerson?: (name: string, role: PersonRole) => Promise<Person> }) {
+  const [posterPreviewUrl, setPosterPreviewUrl] = useState<string | null>(null)
+  const [posterPreviewFailedUrl, setPosterPreviewFailedUrl] = useState<string | null>(null)
+  const [bannerPreviewUrl, setBannerPreviewUrl] = useState<string | null>(null)
+  const [bannerPreviewFailedUrl, setBannerPreviewFailedUrl] = useState<string | null>(null)
+  const posterUrl = value.poster_url?.trim() ?? ''
+  const bannerUrl = value.banner_url?.trim() ?? ''
+
   return <>
     <label className="admin-label">{translateAdminText("English title")}<input required dir="ltr" value={value.title} onChange={(e) => onChange('title', e.target.value)} className="admin-field" placeholder={translateAdminText("e.g. Arrival")} /></label>
     <div className="grid grid-cols-2 gap-3">
@@ -35,8 +42,28 @@ function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleT
       <label className="admin-label">{translateAdminText("Release year")}<input required type="number" min="1888" max="2200" value={value.year} onChange={(e) => onChange('year', Number(e.target.value))} className="admin-field" /></label>
     </div>
     <label className="admin-label">{translateAdminText("Genre")}<input value={value.genre} onChange={(e) => onChange('genre', e.target.value)} className="admin-field" placeholder={translateAdminText("Drama · Sci-fi")} /></label>
-    <label className="admin-label">{translateAdminText("Poster image URL")}<input type="url" value={value.poster_url ?? ''} onChange={(e) => onChange('poster_url', e.target.value || null)} className="admin-field" placeholder={translateAdminText("https://...")} /></label>
-    <label className="admin-label">{translateAdminText("Title banner image URL")} <span className="font-normal text-[var(--muted)]">{translateAdminText("(chosen separately for this title)")}</span><input type="url" value={value.banner_url ?? ''} onChange={(e) => onChange('banner_url', e.target.value || null)} className="admin-field" placeholder={translateAdminText("https://...")} /><span className="mt-1 block text-xs font-normal text-[var(--muted)]">{translateAdminText("Paste the wide image URL you want behind this title. Leave empty to use its poster as the banner.")}</span></label>
+    <div className="space-y-2">
+      <label className="admin-label">{translateAdminText("Poster image URL")}<input type="url" value={value.poster_url ?? ''} onChange={(e) => { onChange('poster_url', e.target.value || null); setPosterPreviewUrl(null); setPosterPreviewFailedUrl(null) }} className="admin-field" placeholder={translateAdminText("https://...")} /></label>
+      <button type="button" disabled={!posterUrl} onClick={() => { setPosterPreviewUrl(posterPreviewUrl === posterUrl ? null : posterUrl); setPosterPreviewFailedUrl(null) }} className="admin-secondary w-fit disabled:cursor-not-allowed disabled:opacity-50">{translateAdminText(posterPreviewUrl === posterUrl ? "Hide poster preview" : "Preview poster")}</button>
+      {posterPreviewUrl === posterUrl && posterUrl && (
+        <div className="grid min-h-24 place-items-center rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-3">
+          {posterPreviewFailedUrl === posterUrl
+            ? <p role="status" className="text-xs text-[var(--muted)]">{translateAdminText("Poster preview could not be loaded. Check that the URL points directly to an image.")}</p>
+            : <img src={posterUrl} alt={translateAdminText("Poster preview")} onError={() => setPosterPreviewFailedUrl(posterUrl)} className="max-h-80 max-w-52 rounded-lg object-contain" />}
+        </div>
+      )}
+    </div>
+    <div className="space-y-2">
+      <label className="admin-label">{translateAdminText("Title banner image URL")} <span className="font-normal text-[var(--muted)]">{translateAdminText("(chosen separately for this title)")}</span><input type="url" value={value.banner_url ?? ''} onChange={(e) => { onChange('banner_url', e.target.value || null); setBannerPreviewUrl(null); setBannerPreviewFailedUrl(null) }} className="admin-field" placeholder={translateAdminText("https://...")} /><span className="mt-1 block text-xs font-normal text-[var(--muted)]">{translateAdminText("Paste the wide image URL you want behind this title. Leave empty to use its poster as the banner.")}</span></label>
+      <button type="button" disabled={!bannerUrl} onClick={() => { setBannerPreviewUrl(bannerPreviewUrl === bannerUrl ? null : bannerUrl); setBannerPreviewFailedUrl(null) }} className="admin-secondary w-fit disabled:cursor-not-allowed disabled:opacity-50">{translateAdminText(bannerPreviewUrl === bannerUrl ? "Hide banner preview" : "Preview banner")}</button>
+      {bannerPreviewUrl === bannerUrl && bannerUrl && (
+        <div className="grid min-h-24 place-items-center rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-3">
+          {bannerPreviewFailedUrl === bannerUrl
+            ? <p role="status" className="text-xs text-[var(--muted)]">{translateAdminText("Banner preview could not be loaded. Check that the URL points directly to an image.")}</p>
+            : <img src={bannerUrl} alt={translateAdminText("Banner preview")} onError={() => setBannerPreviewFailedUrl(bannerUrl)} className="max-h-72 w-full rounded-lg object-contain" />}
+        </div>
+      )}
+    </div>
     <label className="admin-label">{translateAdminText("Short description")} <span className="font-normal text-[var(--muted)]">{translateAdminText("(shown on cards and in favourites)")}</span><textarea rows={3} value={value.short_description} onChange={(e) => onChange('short_description', e.target.value)} className="admin-field" placeholder={translateAdminText("A concise introduction for catalogue cards")} /></label>
     <label className="admin-label">{translateAdminText("Full description")} <span className="font-normal text-[var(--muted)]">{translateAdminText("(shown in the title-page accordion)")}</span><textarea rows={6} value={value.full_description} onChange={(e) => onChange('full_description', e.target.value)} className="admin-field" placeholder={translateAdminText("Tell visitors more about the story, themes, and details of this title.")} /></label>
     <section className="space-y-4 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 p-4" aria-labelledby="persian-title-fields">
