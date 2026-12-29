@@ -363,7 +363,6 @@ const fa: Record<string, string> = {
   "Discovery sections": "بخش‌های کشف",
   "DNA Taste": "سلیقه DNA",
   "DNA Taste invitation": "دعوت به کشف سلیقه DNA",
-  "Find your movie taste with DNA Taste.": "Discover your movie taste with DNA Taste.",
   "Explore DNA Taste": "کاوش در DNA سلیقه",
   "Your DNA taste": "سلیقه شما",
   "A connected map shaped by the titles you save and explore.": "نقشه‌ای از پیوند داستان‌ها بر پایه عنوان‌هایی که ذخیره می‌کنید یا می‌بینید.",
