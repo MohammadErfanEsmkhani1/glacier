@@ -5,6 +5,7 @@ import { useCatalog, type CatalogTitle } from '../lib/catalog'
 import { getAiRecommendations, searchAiTitles, type AiRecommendation, type AiSearchResult } from '../lib/aiDiscovery'
 import CatalogTitleCard from './CatalogTitleCard'
 import TasteNetwork from './TasteNetwork'
+import DnaDiscoveryTeaser from './DnaDiscoveryTeaser'
 import AdSlot from './AdSlot'
 import { useAdsEnabled } from '../lib/ads'
 
@@ -153,6 +154,8 @@ export default function AiDiscoveryPage() {
 
 
 
+        <DnaDiscoveryTeaser hasTaste={seedIds.length > 0} />
+
         {resultsOpen && (
           <div
             className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050b15]/80 p-3 backdrop-blur-md sm:p-6"
@@ -207,7 +210,7 @@ export default function AiDiscoveryPage() {
           </div>
         )}
 
-        <section className="mt-8 min-[1360px]:mt-20">
+        <section id="dna-taste" className="mt-8 scroll-mt-28 min-[1360px]:mt-20">
           {recommendations.length === 0 && (
             <div className="mb-6">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">{translate('DNA MAPPED')}</p>
