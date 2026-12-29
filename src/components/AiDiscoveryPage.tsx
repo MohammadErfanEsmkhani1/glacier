@@ -261,7 +261,6 @@ export default function AiDiscoveryPage() {
             <p className="text-sm font-bold uppercase tracking-[0.3em] text-[var(--accent)] sm:text-base">{translate('DNA Taste')}</p>
             <span className="rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--accent)] sm:text-[11px]">Beta</span>
           </div>
-          <h1 className="mt-4 font-serif text-4xl leading-tight text-[var(--text)] sm:text-5xl">{translate('Your DNA taste')}</h1>
           <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-[var(--muted)]">{translate('A connected map shaped by the titles you save and explore.')}</p>
         </header>
         <section className="mt-2 min-[1360px]:mt-8">
