@@ -111,7 +111,7 @@ export default function AiDiscoveryPage() {
 
   return (
     <main className="min-h-screen px-5 pb-24 pt-36 sm:px-8">
-      <div className="relative mx-auto w-full max-w-6xl">
+      <div className="relative mx-auto w-full max-w-5xl">
         <div className="relative">
           <div className="w-full min-w-0">
         <header className="mx-auto max-w-3xl text-center">
@@ -142,7 +142,7 @@ export default function AiDiscoveryPage() {
           </div>
         </form>
 
-        <div className={`mt-3 min-[1600px]:absolute min-[1600px]:top-36 min-[1600px]:w-40 ${isPersian ? 'min-[1600px]:right-[calc(100%+1.25rem)]' : 'min-[1600px]:left-[calc(100%+1.25rem)]'}`}>
+        <div className={`mt-3 min-[1360px]:absolute min-[1600px]:top-36 min-[1600px]:w-40 ${isPersian ? 'min-[1600px]:right-[calc(100%+0.5rem)]' : 'min-[1600px]:left-[calc(100%+1.25rem)]'}`}>
           <AdSlot placement="ai-discovery-side" variant="responsive" />
         </div>
 
