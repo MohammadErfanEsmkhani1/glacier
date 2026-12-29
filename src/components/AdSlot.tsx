@@ -1,4 +1,5 @@
 import { getCurrentLocale } from '../lib/i18n'
+import { useAdsEnabled } from '../lib/ads'
 
 type Props = {
   placement: string
@@ -6,6 +7,9 @@ type Props = {
 }
 
 export default function AdSlot({ placement, variant = 'banner' }: Props) {
+  const adsEnabled = useAdsEnabled()
+  if (!adsEnabled) return null
+
   const label = getCurrentLocale() === 'fa' ? 'تبلیغات' : 'Advertisement'
 
   return (
