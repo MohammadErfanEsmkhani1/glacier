@@ -1,4 +1,3 @@
-import AnimatedCount from './AnimatedCount'
 import { translateAdminText } from '../lib/adminI18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getPersonDisplayName, type Person, type PersonRole } from '../lib/people'
@@ -167,7 +166,7 @@ export default function PeoplePicker({ label, people, selectedIds, onChange, rol
             })}
         </div>
       )}
-      <p className="mt-2 text-xs text-[var(--muted)]"><AnimatedCount value={selectedPeople.length} /> {translateAdminText('selected')} · {translateAdminText('Search to add another person.')}</p>
+      <p className="mt-2 text-xs text-[var(--muted)]">{selectedPeople.length} {translateAdminText('selected')} · {translateAdminText('Search to add another person.')}</p>
     </div>
   )
 }

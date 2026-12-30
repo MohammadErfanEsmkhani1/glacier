@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 type AnimatedCountProps = {
   value: number
@@ -17,6 +17,7 @@ export default function AnimatedCount({
   const hasAnimated = useRef(false)
   const [displayedCount, setDisplayedCount] = useState(0)
   const [isVisible, setIsVisible] = useState(false)
+  const formatter = useMemo(() => new Intl.NumberFormat(locale), [locale])
 
   useEffect(() => {
     const element = countRef.current
@@ -73,30 +74,7 @@ export default function AnimatedCount({
 
   return (
     <span ref={countRef} dir="ltr" className={className} aria-live={ariaLive}>
-      {new Intl.NumberFormat(locale).format(displayedCount)}
+      {formatter.format(displayedCount)}
     </span>
-  )
-}
-
-export function AnimatedCountText({
-  text,
-  value,
-  locale = 'en-US',
-}: {
-  text: string
-  value: number
-  locale?: string
-}) {
-  const placeholder = '{count}'
-  const placeholderIndex = text.indexOf(placeholder)
-
-  if (placeholderIndex === -1) return <>{text}</>
-
-  return (
-    <>
-      {text.slice(0, placeholderIndex)}
-      <AnimatedCount value={value} locale={locale} />
-      {text.slice(placeholderIndex + placeholder.length)}
-    </>
   )
 }

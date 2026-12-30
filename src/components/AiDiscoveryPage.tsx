@@ -1,4 +1,3 @@
-import AnimatedCount from './AnimatedCount'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useFavorites } from '../lib/favorites'
 import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
@@ -213,7 +212,7 @@ export default function AiDiscoveryPage() {
               <header className="flex items-center justify-between gap-4 border-b border-[var(--line)] px-5 py-4 sm:px-7">
                 <div className="min-w-0">
                   <h2 id="ai-search-results-heading" className="font-serif text-2xl text-[var(--text)] sm:text-3xl">{translate('Search matches')}</h2>
-                  {!searching && !searchError && <p className="mt-1 text-xs text-[var(--muted)]"><AnimatedCount value={searchTitles.length} /> {translate(searchTitles.length === 1 ? 'title' : 'titles')}</p>}
+                  {!searching && !searchError && <p className="mt-1 text-xs text-[var(--muted)]">{searchTitles.length} {translate(searchTitles.length === 1 ? 'title' : 'titles')}</p>}
                 </div>
                 <button
                   type="button"

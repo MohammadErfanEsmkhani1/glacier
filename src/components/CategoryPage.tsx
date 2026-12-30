@@ -1,4 +1,3 @@
-import AnimatedCount from './AnimatedCount'
 import { useMemo, useState, type MouseEvent } from 'react'
 import { motion } from 'framer-motion'
 import { normalizeSearchText, useCatalog, useCatalogReady, type CatalogKind } from '../lib/catalog'
@@ -106,7 +105,7 @@ export default function CategoryPage() {
 
         <div className="mt-10 flex items-center justify-between">
           <h2 className="font-serif text-2xl text-[var(--text)]">{heading}</h2>
-          <span className="text-xs text-[var(--muted)]"><AnimatedCount value={filtered.length} /> {translate(filtered.length === 1 ? 'title' : 'titles')}</span>
+          <span className="text-xs text-[var(--muted)]">{filtered.length} {translate(filtered.length === 1 ? 'title' : 'titles')}</span>
         </div>
         <div className="mt-6 grid grid-cols-3 gap-4 sm:grid-cols-4 md:gap-6 lg:grid-cols-6">
           {filtered.map((item, index) => (

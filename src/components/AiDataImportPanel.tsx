@@ -1,4 +1,3 @@
-import AnimatedCount from './AnimatedCount'
 import { translateAdminText } from '../lib/adminI18n'
 import { useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
@@ -367,7 +366,7 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
       {queue.length > 0 && (
         <div className="mt-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="text-xs text-[var(--muted)]"><AnimatedCount value={queue.length} /> {translateAdminText('records')} · <AnimatedCount value={matchedCount} /> {translateAdminText('exact title matches')} · <AnimatedCount value={queue.length - matchedCount} /> {translateAdminText('unmatched / ambiguous')} · <AnimatedCount value={remainingCount} /> {translateAdminText('waiting for import')}</div>
+            <div className="text-xs text-[var(--muted)]">{queue.length} {translateAdminText('records')} · {matchedCount} {translateAdminText('exact title matches')} · {queue.length - matchedCount} {translateAdminText('unmatched / ambiguous')} · {remainingCount} {translateAdminText('waiting for import')}</div>
             <button type="button" disabled={importing || reading || remainingCount === 0} onClick={() => void importMatchedDrafts()} className="admin-primary">{importing ? translateAdminText('Importing drafts…') : translateAdminText('Import next 100 matched records as drafts')}</button>
           </div>
           <div className="mt-3 overflow-x-auto rounded-xl border border-[var(--line)]">
@@ -384,7 +383,7 @@ export default function AiDataImportPanel({ titles, onImported }: Props) {
               </tbody>
             </table>
           </div>
-          {queue.length > preview.length && <p className="mt-2 text-[10px] text-[var(--muted)]">{translateAdminText("Showing the first ")}<AnimatedCount value={preview.length} />{translateAdminText(" records. Batch import processes exact matches throughout the full file.")}</p>}
+          {queue.length > preview.length && <p className="mt-2 text-[10px] text-[var(--muted)]">{translateAdminText("Showing the first ")}{preview.length}{translateAdminText(" records. Batch import processes exact matches throughout the full file.")}</p>}
         </div>
       )}
 
