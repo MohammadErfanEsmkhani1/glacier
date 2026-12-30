@@ -3,7 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import SiteFooter from './components/SiteFooter'
 import SiteHeader from './components/SiteHeader'
 import ViewportPreloader from './components/ViewportPreloader'
-import { applyLanguageFontSettings, applyPalette, defaultSeo, getPalette, loadLanguageFontSettings, readAllSeo } from './lib/siteStorage'
+import { applyPalette, defaultSeo, getPalette, prepareLanguageFontSettings, readAllSeo } from './lib/siteStorage'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { installScrollRestoration } from './lib/scrollRestoration'
 import { refreshPersonalLists } from './lib/personalLists'
@@ -85,6 +85,7 @@ function App() {
   const locale = getLocaleFromPath(path)
   const routePath = getRoutePath(path)
   const [paletteReady, setPaletteReady] = useState(false)
+  const [languageFontsReady, setLanguageFontsReady] = useState(false)
   const [visitReloadKey, setVisitReloadKey] = useState(0)
   const [preloaderComplete, setPreloaderComplete] = useState(false)
   const [historyRefreshRequested, setHistoryRefreshRequested] = useState(false)
@@ -189,10 +190,13 @@ function App() {
   useEffect(() => {
     let active = true
     const loadFonts = async () => {
-      const fonts = await loadLanguageFontSettings()
-      if (active) applyLanguageFontSettings(fonts)
+      await prepareLanguageFontSettings()
+      if (active) setLanguageFontsReady(true)
     }
-    const refreshFonts = () => { void loadFonts() }
+    const refreshFonts = () => {
+      setLanguageFontsReady(false)
+      void loadFonts()
+    }
     void loadFonts()
     window.addEventListener('glacier:language-fonts-updated', refreshFonts)
     return () => {
@@ -282,7 +286,7 @@ function App() {
   const isSpecialPage = specialPaths.includes(routePath) || isTitlePage
 
   return (
-    <div data-preloader-pending={paletteReady ? undefined : 'true'} className={isSpecialPage ? 'app-shell min-h-screen' : 'site-home min-h-screen'}>
+    <div data-preloader-pending={paletteReady && languageFontsReady ? undefined : 'true'} className={isSpecialPage ? 'app-shell min-h-screen' : 'site-home min-h-screen'}>
       {routePath === '/' && <Suspense fallback={<RouteLoadingFallback />}><Navbar mode={mode} onToggleMode={onToggleMode} /></Suspense>}
       {routePath !== '/' && <SiteHeader mode={mode} onToggleMode={onToggleMode} />}
       {routePath === '/categories' && <Suspense fallback={<RouteLoadingFallback />}><CategoryPage /></Suspense>}

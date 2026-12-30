@@ -48,6 +48,75 @@ export async function loadLanguageFontSettings(): Promise<LanguageFontSettings> 
   }
 }
 
+const LANGUAGE_FONT_SETTINGS_TIMEOUT_MS = 5000
+const LANGUAGE_FONT_FILE_TIMEOUT_MS = 6500
+
+function resolveWithin<T>(promise: Promise<T>, timeoutMs: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    let settled = false
+    const timeout = window.setTimeout(() => {
+      if (settled) return
+      settled = true
+      resolve(null)
+    }, timeoutMs)
+
+    promise.then((value) => {
+      if (settled) return
+      settled = true
+      window.clearTimeout(timeout)
+      resolve(value)
+    }).catch(() => {
+      if (settled) return
+      settled = true
+      window.clearTimeout(timeout)
+      resolve(null)
+    })
+  })
+}
+
+/**
+ * Prepare both language font faces before the global preloader can disappear.
+ * If a font URL is unavailable or too slow, remove only that face and keep the
+ * established fallback stack. The timed-out request is never applied later,
+ * preventing a visible post-preloader font swap.
+ */
+export async function prepareLanguageFontSettings(): Promise<void> {
+  const empty: LanguageFontSettings = { en: null, fa: null }
+  const settings = await resolveWithin(loadLanguageFontSettings(), LANGUAGE_FONT_SETTINGS_TIMEOUT_MS)
+
+  if (!settings) {
+    applyLanguageFontSettings(empty)
+    return
+  }
+
+  applyLanguageFontSettings(settings)
+
+  const loadFace = async (font: LanguageFontRecord | null, sample: string) => {
+    if (!font?.font_url || !document.fonts) return true
+    const faces = await resolveWithin(
+      document.fonts.load('400 16px "GlacierScriptAware"', sample),
+      LANGUAGE_FONT_FILE_TIMEOUT_MS,
+    )
+    return Boolean(faces?.length && faces.every((face) => face.status === 'loaded'))
+  }
+
+  // Warm both language faces so switching between English and Persian never
+  // triggers a delayed custom-font download after the page is already visible.
+  const [englishReady, persianReady] = await Promise.all([
+    loadFace(settings.en, 'Glacier discovery'),
+    loadFace(settings.fa, 'گلیشر، کشف فیلم و سریال'),
+  ])
+
+  const readySettings: LanguageFontSettings = {
+    en: englishReady ? settings.en : null,
+    fa: persianReady ? settings.fa : null,
+  }
+
+  if (readySettings.en !== settings.en || readySettings.fa !== settings.fa) {
+    applyLanguageFontSettings(readySettings)
+  }
+}
+
 export function applyLanguageFontSettings(settings: LanguageFontSettings) {
   const formatForCss: Record<LanguageFontFormat, string> = {
     woff2: 'woff2',
