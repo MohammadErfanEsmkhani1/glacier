@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
 import { supabase } from '../lib/supabase'
+import AnimatedCount from './AnimatedCount'
 
 type Feature = {
   number: string
@@ -111,9 +112,15 @@ export default function AboutPage() {
           </div>
           <div className="mt-7 flex justify-center">
             <div className="inline-flex items-center gap-4 rounded-full border border-[var(--line)] bg-[var(--surface)] px-5 py-3 shadow-sm">
-              <span dir="ltr" className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent)]">
-                {catalogueCount === null ? '—' : new Intl.NumberFormat(isPersian ? 'fa-IR' : 'en-US').format(catalogueCount)}
-              </span>
+              {catalogueCount === null ? (
+                <span dir="ltr" className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent)]">—</span>
+              ) : (
+                <AnimatedCount
+                  value={catalogueCount}
+                  locale={isPersian ? 'fa-IR' : 'en-US'}
+                  className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent)]"
+                />
+              )}
               <span className="text-sm font-medium text-[var(--muted)]">{translate('Titles in the catalogue')}</span>
             </div>
           </div>

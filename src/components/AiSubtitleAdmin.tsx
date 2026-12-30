@@ -1,3 +1,4 @@
+import AnimatedCount, { AnimatedCountText } from './AnimatedCount'
 import { translateAdminText } from '../lib/adminI18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { normalizeSearchText, type CatalogTitle } from '../lib/catalog'
@@ -386,8 +387,8 @@ export default function AiSubtitleAdmin({ titles }: Props) {
                   {titleSearch.trim()
                     ? filteredTitles.length === 0
                       ? translateAdminText('No matching titles')
-                      : translateAdminText('Matching titles count').replace('{count}', String(filteredTitles.length))
-                    : translateAdminText('Browse all titles count').replace('{count}', String(titles.length))}
+                      : <AnimatedCountText text={translateAdminText('Matching titles count')} value={filteredTitles.length} />
+                    : <AnimatedCountText text={translateAdminText('Browse all titles count')} value={titles.length} />}
                 </p>
                 {filteredTitles.map((item) => (
                   <button
@@ -458,7 +459,7 @@ export default function AiSubtitleAdmin({ titles }: Props) {
                 const busy = updatingTrackId === track.id
                 return <article key={track.id} className="rounded-xl border border-[var(--line)] p-3">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0"><p className="text-sm font-medium text-[var(--text)]">{item?.title ?? translateAdminText('Unknown title')} · {track.language_code.toUpperCase()} · {track.track_label || track.file_name}</p><p className="mt-1 text-[10px] text-[var(--muted)]">{track.season_number ? translateAdminText('Season') + ' ' + track.season_number + ' · ' + translateAdminText('Episode') + ' ' + track.episode_number + ' · ' : ''}{track.cue_count} {translateAdminText('cues')} · {track.source_name}</p><span className="mt-2 inline-flex rounded-full border border-[var(--line)] px-2 py-1 text-[10px] text-[var(--muted)]">{translateAdminText(track.status)}</span></div>
+                    <div className="min-w-0"><p className="text-sm font-medium text-[var(--text)]">{item?.title ?? translateAdminText('Unknown title')} · {track.language_code.toUpperCase()} · {track.track_label || track.file_name}</p><p className="mt-1 text-[10px] text-[var(--muted)]">{track.season_number ? translateAdminText('Season') + ' ' + track.season_number + ' · ' + translateAdminText('Episode') + ' ' + track.episode_number + ' · ' : ''}<AnimatedCount value={track.cue_count} /> {translateAdminText('cues')} · {track.source_name}</p><span className="mt-2 inline-flex rounded-full border border-[var(--line)] px-2 py-1 text-[10px] text-[var(--muted)]">{translateAdminText(track.status)}</span></div>
                     <div className="flex flex-wrap gap-2">
                       {track.status !== 'approved' && <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void setTrackStatus(track, 'approved')} className="admin-secondary disabled:opacity-50">{translateAdminText('Approve track')}{track.allow_ai ? translateAdminText(' + all AI chunks') : ''}</button>}
                       {track.status !== 'rejected' && <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void setTrackStatus(track, 'rejected')} className="admin-secondary disabled:opacity-50">{translateAdminText("Reject")}</button>}

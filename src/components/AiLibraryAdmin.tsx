@@ -1,3 +1,4 @@
+import AnimatedCount from './AnimatedCount'
 import { translateAdminText } from '../lib/adminI18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
@@ -702,7 +703,7 @@ export default function AiLibraryAdmin() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h4 className="font-serif text-xl text-[var(--text)]">{translateAdminText("Knowledge documents")}</h4>
-                    <p className="mt-1 text-xs text-[var(--muted)]">{documents.length} {translateAdminText('saved document(s)')} · {documents.filter((document) => document.status === 'approved').length} {translateAdminText('approved')}</p>
+                    <p className="mt-1 text-xs text-[var(--muted)]"><AnimatedCount value={documents.length} /> {translateAdminText('saved document(s)')} · <AnimatedCount value={documents.filter((document) => document.status === 'approved').length} /> {translateAdminText('approved')}</p>
                   </div>
                 </div>
                 {loadingDocuments

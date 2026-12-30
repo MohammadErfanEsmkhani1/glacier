@@ -1,3 +1,4 @@
+import AnimatedCount, { AnimatedCountText } from './AnimatedCount'
 import { translateAdminText } from '../lib/adminI18n'
 import { setAdsEnabledGlobally } from '../lib/ads'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -1342,7 +1343,11 @@ export default function AdminPage() {
                     </div>
                   </label>
                   {editSearchOpen && <div id="edit-title-results" role="listbox" aria-label={translateAdminText("Matching titles")} className="absolute left-0 right-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-2xl">
-                    <p className="px-3 py-2 text-xs text-[var(--muted)]">{editSearch.trim() ? filteredEditTitles.length === 0 ? translateAdminText('No matching titles') : translateAdminText('Matching titles count').replace('{count}', String(filteredEditTitles.length)) : translateAdminText('Browse all titles count').replace('{count}', String(titles.length))}</p>
+                    <p className="px-3 py-2 text-xs text-[var(--muted)]">{editSearch.trim()
+                      ? filteredEditTitles.length === 0
+                        ? translateAdminText('No matching titles')
+                        : <AnimatedCountText text={translateAdminText('Matching titles count')} value={filteredEditTitles.length} />
+                      : <AnimatedCountText text={translateAdminText('Browse all titles count')} value={titles.length} />}</p>
                     {filteredEditTitles.map((item) => <button key={item.id} type="button" role="option" aria-selected={item.id === editTitleId} onClick={() => selectEditTitle(item.id)} className={item.id === editTitleId ? 'flex w-full items-center justify-between gap-3 rounded-lg border border-[var(--accent)] bg-[var(--surface)] p-3 text-left' : 'flex w-full items-center justify-between gap-3 rounded-lg border border-transparent p-3 text-left transition hover:border-[var(--line)] hover:bg-[var(--surface)]'}>
                       <span className="flex min-w-0 items-center gap-3">
                         {item.poster_url
@@ -1409,7 +1414,11 @@ export default function AdminPage() {
           <div ref={downloadPickerRef} className="relative w-full">
             <label className="admin-label">{translateAdminText("Search or choose a title")}<div className="admin-search-wrap mt-2"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-search-icon"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg><input type="text" role="combobox" aria-autocomplete="list" aria-expanded={downloadSearchOpen} aria-controls="download-title-results" value={downloadSearchOpen ? downloadSearch : (selectedDownloadTitle?.title ?? '')} onFocus={() => { setDownloadSearch(selectedDownloadTitle?.title ?? ''); setDownloadSearchOpen(true) }} onChange={(e) => { setDownloadSearch(e.target.value); setDownloadSearchOpen(true) }} onKeyDown={(e) => { if (e.key === 'Escape') { setDownloadSearchOpen(false); e.preventDefault() } else if (e.key === 'Enter' && downloadSearchOpen && filteredDownloadTitles.length > 0) { e.preventDefault(); setDownloadTitleId(filteredDownloadTitles[0].id); setDownloadSearch(''); setDownloadSearchOpen(false) } }} className={selectedDownloadTitle && !downloadSearchOpen ? "admin-field admin-search-field is-selected pr-14" : "admin-field admin-search-field pr-14"} placeholder={translateAdminText("Type to search, or open to browse all titles")} />{downloadSearchOpen && downloadSearch.length > 0 && <button type="button" aria-label={translateAdminText("Clear title search")} title={translateAdminText("Clear search")} onClick={() => setDownloadSearch('')} className="absolute right-2 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 active:scale-95"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="h-5 w-5"><path d="m18 6-12 12M6 6l12 12" /></svg></button>}</div></label>
             {downloadSearchOpen && <div id="download-title-results" role="listbox" aria-label={translateAdminText("Matching titles")} className="absolute left-0 right-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-2xl">
-              <p className="px-3 py-2 text-xs text-[var(--muted)]">{downloadSearch.trim() ? filteredDownloadTitles.length === 0 ? translateAdminText('No matching titles') : translateAdminText('Matching titles count').replace('{count}', String(filteredDownloadTitles.length)) : translateAdminText('Browse all titles count').replace('{count}', String(titles.length))}</p>
+              <p className="px-3 py-2 text-xs text-[var(--muted)]">{downloadSearch.trim()
+                ? filteredDownloadTitles.length === 0
+                  ? translateAdminText('No matching titles')
+                  : <AnimatedCountText text={translateAdminText('Matching titles count')} value={filteredDownloadTitles.length} />
+                : <AnimatedCountText text={translateAdminText('Browse all titles count')} value={titles.length} />}</p>
               {filteredDownloadTitles.map((item) => <button key={item.id} type="button" role="option" aria-selected={item.id === downloadTitleId} onClick={() => { setDownloadTitleId(item.id); setDownloadSearch(''); setDownloadSearchOpen(false) }} className={item.id === downloadTitleId ? 'flex w-full items-center justify-between gap-3 rounded-lg border border-[var(--accent)] bg-[var(--surface)] p-3 text-left' : 'flex w-full items-center justify-between gap-3 rounded-lg border border-transparent p-3 text-left transition hover:border-[var(--line)] hover:bg-[var(--surface)]'}>
                 <span className="flex min-w-0 items-center gap-3">
                   {item.poster_url
@@ -1462,7 +1471,7 @@ export default function AdminPage() {
                           : 'inline-flex items-center gap-2 rounded-full border border-[var(--line)] px-3 py-1.5 text-sm text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]'}
                       >
                         <span>{translateAdminText(filter.label)}</span>
-                        <span className="text-xs tabular-nums text-[var(--muted)]">{filter.count}</span>
+                        <AnimatedCount value={filter.count} className="text-xs tabular-nums text-[var(--muted)]" />
                       </button>
                     ))}
                   </div>
@@ -1799,15 +1808,19 @@ export default function AdminPage() {
                 <div className="mt-6 grid gap-3 sm:grid-cols-2">
                   <div className="rounded-2xl border border-[var(--line)] bg-[var(--page)]/60 p-5">
                     <p className="text-xs font-medium text-[var(--muted)]">{translateAdminText("Catalogue titles")}</p>
-                    <p dir="ltr" className="mt-3 font-mono text-4xl font-semibold tabular-nums text-[var(--accent)]">
-                      {new Intl.NumberFormat(isPersianAdmin ? 'fa-IR' : 'en-US').format(adminStatistics.catalogueTitleCount)}
-                    </p>
+                    <AnimatedCount
+                      value={adminStatistics.catalogueTitleCount}
+                      locale={isPersianAdmin ? 'fa-IR' : 'en-US'}
+                      className="mt-3 block font-mono text-4xl font-semibold tabular-nums text-[var(--accent)]"
+                    />
                   </div>
                   <div className="rounded-2xl border border-[var(--line)] bg-[var(--page)]/60 p-5">
                     <p className="text-xs font-medium text-[var(--muted)]">{translateAdminText("Accounts that have signed in")}</p>
-                    <p dir="ltr" className="mt-3 font-mono text-4xl font-semibold tabular-nums text-[var(--accent)]">
-                      {new Intl.NumberFormat(isPersianAdmin ? 'fa-IR' : 'en-US').format(adminStatistics.signedInAccountCount)}
-                    </p>
+                    <AnimatedCount
+                      value={adminStatistics.signedInAccountCount}
+                      locale={isPersianAdmin ? 'fa-IR' : 'en-US'}
+                      className="mt-3 block font-mono text-4xl font-semibold tabular-nums text-[var(--accent)]"
+                    />
                   </div>
                 </div>
                 <p className="mt-4 text-xs leading-6 text-[var(--muted)]">
