@@ -2,6 +2,9 @@ import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
 
 type Feature = {
   number: string
+  mood: string
+  image: string
+  imageAlt: string
   title: string
   description: string
 }
@@ -9,23 +12,35 @@ type Feature = {
 const features: Feature[] = [
   {
     number: '01',
+    mood: 'Quiet power',
+    image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQv0tSkQjLHCWCNNat-UqHjJWbiZQtxzcelkqZ_neGVHCUtGozF6IpdkiP1&s=10',
+    imageAlt: 'A shadowy, intimate conversation from The Godfather.',
     title: 'Explore the catalogue',
-    description: 'Browse films and series, explore categories, and open title pages for the details available on each title.',
+    description: 'Follow a quiet clue, browse by genre, and step into the details behind the films and series that catch your attention.',
   },
   {
     number: '02',
-    title: 'Search with a memory',
-    description: 'Detective (AI Discovery) lets you describe a scene, a character, or a plot detail. It searches by meaning, not only by exact title matches.',
+    mood: 'A moment of joy',
+    image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTsWhbSJrnfonjxZs5L9s-jtNcDGx-xNJpcTUevrR5-ZgLBogxXSqEeVCg&s=10',
+    imageAlt: 'Two friends sharing a joyful moment in The Shawshank Redemption.',
+    title: 'Keep your favourites close',
+    description: 'Some stories are brighter when they stay with us. Save your favourites and find them beside the titles you have recently explored.',
   },
   {
     number: '03',
-    title: 'Keep your favourites close',
-    description: 'Create an account to save the films and series you love, then find them alongside the titles you have recently explored.',
+    mood: 'Edge of danger',
+    image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRnNIdbSEYpUS70Ygn4vfktmaIChX7Li3Dwn7JywLhy5A&s=10',
+    imageAlt: 'A tense, iconic moment from Pulp Fiction.',
+    title: 'Search with a memory',
+    description: 'Remember a scene, a character, or a single detail? Tell Detective what you recall and search by meaning, not only by exact title.',
   },
   {
     number: '04',
+    mood: 'A tender farewell',
+    image: 'https://nextbestpicture.com/wp-content/uploads/2024/11/Interstellar-Movie-scaled.jpg',
+    imageAlt: 'A father and daughter share an emotional farewell in Interstellar.',
     title: 'See where your taste leads',
-    description: 'Your personal DNA map connects recommendations to approved knowledge about titles, using the favourites and recently viewed titles in your account.',
+    description: 'The stories you return to reveal connections. Your DNA map links your favourites and recently viewed titles with approved title knowledge and recommendations.',
   },
 ]
 
@@ -70,35 +85,65 @@ export default function AboutPage() {
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">
               {translate('A little more personal')}
             </p>
-            <h2 className="mt-3 font-serif text-3xl leading-tight text-[var(--text)] sm:text-4xl">
+            <h2 className={isPersian
+              ? 'mt-3 text-3xl font-semibold leading-relaxed text-[var(--text)] sm:text-4xl'
+              : 'mt-3 font-serif text-3xl leading-tight text-[var(--text)] sm:text-4xl'}
+            >
               {translate('More than a list of titles')}
             </h2>
-            <p className="mt-4 text-sm leading-7 text-[var(--muted)]">
-              {translate('A catalogue is a starting point. Glacier brings together browsing, title details, and discovery tools so you can move from a small clue to your next film or series.')}
+            <p className="mt-4 text-sm leading-8 text-[var(--muted)]">
+              {translate('Every story leaves a different feeling. Glacier brings discovery, personal collections and thoughtful search together, giving every kind of story a way to find you.')}
             </p>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             {features.map((feature) => (
               <article
                 key={feature.number}
-                className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 sm:p-8"
+                className="group overflow-hidden rounded-3xl border border-[var(--line)] bg-[var(--surface)] shadow-[0_12px_34px_rgba(0,0,0,.10)] transition duration-300 hover:-translate-y-1 hover:border-[color-mix(in_srgb,var(--accent)_48%,var(--line))] hover:shadow-[0_20px_48px_rgba(0,0,0,.18)]"
               >
-                <div className="flex items-center justify-between gap-4">
-                  <span
-                    dir="ltr"
-                    className="font-mono text-xs tracking-[0.18em] text-[var(--accent)]"
-                  >
-                    {feature.number}
-                  </span>
-                  <span aria-hidden="true" className="h-px w-12 bg-[var(--line)]" />
+                <div className="relative aspect-[16/10] overflow-hidden bg-[var(--page)]">
+                  <img
+                    src={feature.image}
+                    alt={translate(feature.imageAlt)}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.04]"
+                  />
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07111f]/90 via-[#07111f]/15 to-[#07111f]/10" />
+                  <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-5 sm:p-6">
+                    <span className={isPersian
+                      ? 'text-sm font-semibold leading-7 text-white'
+                      : 'text-[10px] font-semibold uppercase tracking-[0.2em] text-white/90'}
+                    >
+                      {translate(feature.mood)}
+                    </span>
+                    <span
+                      dir="ltr"
+                      className="rounded-full border border-white/25 bg-black/25 px-3 py-1 font-mono text-[10px] tracking-[0.18em] text-white/90 backdrop-blur-md"
+                    >
+                      {feature.number}
+                    </span>
+                  </div>
                 </div>
-                <h3 className="mt-7 font-serif text-2xl leading-snug text-[var(--text)]">
-                  {translate(feature.title)}
-                </h3>
-                <p className="mt-3 text-sm leading-7 text-[var(--muted)]">
-                  {translate(feature.description)}
-                </p>
+
+                <div className="p-6 sm:p-8">
+                  <div className="flex items-center gap-3">
+                    <span dir="ltr" className="font-mono text-[10px] tracking-[0.18em] text-[var(--accent)]">
+                      {feature.number}
+                    </span>
+                    <span aria-hidden="true" className="h-px w-10 bg-[var(--line)]" />
+                  </div>
+                  <h3 className={isPersian
+                    ? 'mt-5 text-2xl font-semibold leading-relaxed text-[var(--text)]'
+                    : 'mt-5 font-serif text-2xl leading-snug text-[var(--text)]'}
+                  >
+                    {translate(feature.title)}
+                  </h3>
+                  <p className="mt-3 text-sm leading-8 text-[var(--muted)]">
+                    {translate(feature.description)}
+                  </p>
+                </div>
               </article>
             ))}
           </div>
@@ -108,10 +153,13 @@ export default function AboutPage() {
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">
             {translate('Always evolving')}
           </p>
-          <h2 className="mt-3 font-serif text-3xl leading-tight text-[var(--text)] sm:text-4xl">
+          <h2 className={isPersian
+            ? 'mt-3 text-3xl font-semibold leading-relaxed text-[var(--text)] sm:text-4xl'
+            : 'mt-3 font-serif text-3xl leading-tight text-[var(--text)] sm:text-4xl'}
+          >
             {translate('A project that grows with discovery')}
           </h2>
-          <p className="mt-4 max-w-3xl text-sm leading-7 text-[var(--muted)]">
+          <p className="mt-4 max-w-3xl text-sm leading-8 text-[var(--muted)]">
             {translate('Glacier is an evolving project. The catalogue and discovery tools may change as features improve; recommendations and search results depend on the information available to the system.')}
           </p>
         </section>
