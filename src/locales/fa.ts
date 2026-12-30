@@ -1,4 +1,8 @@
 const fa: Record<string, string> = {
+  'The Godfather': 'پدرخوانده',
+  'The Shawshank Redemption': 'رستگاری در شاوشنک',
+  'Pulp Fiction': 'داستان عامه‌پسند',
+  'Interstellar': 'میان‌ستاره‌ای',
   'Every story leaves a different feeling. Glacier brings discovery, personal collections and thoughtful search together, giving every kind of story a way to find you.': 'هر داستان حسی متفاوت در ما به‌جا می‌گذارد. گلیشر راه‌های کشف، مجموعه‌های شخصی و جست‌وجوی هوشمند را کنار هم می‌آورد تا هر داستانی راهی برای پیدا شدن داشته باشد.',
   'Quiet power': 'قدرتی در سکوت',
   'A moment of joy': 'لحظه‌ای از شادی',

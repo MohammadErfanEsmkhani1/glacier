@@ -5,6 +5,7 @@ type Feature = {
   mood: string
   image: string
   imageAlt: string
+  filmTitle: string
   title: string
   description: string
 }
@@ -15,6 +16,7 @@ const features: Feature[] = [
     mood: 'Quiet power',
     image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQv0tSkQjLHCWCNNat-UqHjJWbiZQtxzcelkqZ_neGVHCUtGozF6IpdkiP1&s=10',
     imageAlt: 'A shadowy, intimate conversation from The Godfather.',
+    filmTitle: 'The Godfather',
     title: 'Explore the catalogue',
     description: 'Follow a quiet clue, browse by genre, and step into the details behind the films and series that catch your attention.',
   },
@@ -23,6 +25,7 @@ const features: Feature[] = [
     mood: 'A moment of joy',
     image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTsWhbSJrnfonjxZs5L9s-jtNcDGx-xNJpcTUevrR5-ZgLBogxXSqEeVCg&s=10',
     imageAlt: 'Two friends sharing a joyful moment in The Shawshank Redemption.',
+    filmTitle: 'The Shawshank Redemption',
     title: 'Keep your favourites close',
     description: 'Some stories are brighter when they stay with us. Save your favourites and find them beside the titles you have recently explored.',
   },
@@ -31,6 +34,7 @@ const features: Feature[] = [
     mood: 'Edge of danger',
     image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRnNIdbSEYpUS70Ygn4vfktmaIChX7Li3Dwn7JywLhy5A&s=10',
     imageAlt: 'A tense, iconic moment from Pulp Fiction.',
+    filmTitle: 'Pulp Fiction',
     title: 'Search with a memory',
     description: 'Remember a scene, a character, or a single detail? Tell Detective what you recall and search by meaning, not only by exact title.',
   },
@@ -39,6 +43,7 @@ const features: Feature[] = [
     mood: 'A tender farewell',
     image: 'https://nextbestpicture.com/wp-content/uploads/2024/11/Interstellar-Movie-scaled.jpg',
     imageAlt: 'A father and daughter share an emotional farewell in Interstellar.',
+    filmTitle: 'Interstellar',
     title: 'See where your taste leads',
     description: 'The stories you return to reveal connections. Your DNA map links your favourites and recently viewed titles with approved title knowledge and recommendations.',
   },
@@ -125,6 +130,15 @@ export default function AboutPage() {
                       {feature.number}
                     </span>
                   </div>
+                </div>
+
+                <div className="border-b border-[var(--line)] px-6 py-3 sm:px-8">
+                  <p className={isPersian
+                    ? 'text-xs font-medium leading-6 text-[var(--muted)]'
+                    : 'text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--muted)]'}
+                  >
+                    {translate(feature.filmTitle)}
+                  </p>
                 </div>
 
                 <div className="p-6 sm:p-8">
