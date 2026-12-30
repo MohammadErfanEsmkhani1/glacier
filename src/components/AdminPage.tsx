@@ -8,7 +8,7 @@ import AiLibraryAdmin from './AiLibraryAdmin'
 import AiSubtitleAdmin from './AiSubtitleAdmin'
 import { getPersonDisplayName, type Person, type PersonRole } from '../lib/people'
 import { normalizeSearchText, slugifyTitle, type CatalogKind, type CatalogTitle } from '../lib/catalog'
-import { getCurrentLocale, translateGenres } from '../lib/i18n'
+import { getCurrentLocale, translate, translateGenres } from '../lib/i18n'
 import { fetchWikipediaTitleDetails, searchWikipediaTitleCatalog, type WikipediaTitleSearchItem } from '../lib/wikipediaTitle'
 import { applyPalette, applySiteBranding, defaultBranding, defaultCopy, defaultSeo, getPalette, type BrandIcon, type LanguageCode, type LanguageFontFormat, type LanguageFontRecord, type LanguageFontSettings, type PageSeo, type Palette, type SiteBranding, type SiteCopy } from '../lib/siteStorage'
 import AdminSectionNavigation, { adminTabGroups, type AdminTab } from './AdminSectionNavigation'
@@ -495,12 +495,36 @@ export default function AdminPage() {
         }
       }
       setCopy(nextCopy)
-      const nextPersianCopy: Record<string, SiteCopy> = {}
+      // Seed the Persian editor with the same localized defaults used by the
+      // public pages. Saved database translations then take precedence field by field.
+      // This keeps the Admin editor in sync with what visitors already see before
+      // the first Persian content save.
+      const nextPersianCopy: Record<string, SiteCopy> = Object.fromEntries(
+        Object.entries(defaultCopy).map(([sectionKey, fallback]) => [
+          sectionKey,
+          {
+            ...fallback,
+            title: translate(fallback.title),
+            description: translate(fallback.description),
+            eyebrow: fallback.eyebrow === undefined ? '' : translate(fallback.eyebrow),
+            buttonText: fallback.buttonText === undefined ? '' : translate(fallback.buttonText),
+            supportingText: fallback.supportingText === undefined ? '' : translate(fallback.supportingText),
+            extras: Object.fromEntries(
+              Object.entries(fallback.extras ?? {}).map(([field, value]) => [field, translate(value)])
+            ),
+          },
+        ])
+      )
       for (const item of sectionTranslationsResult.data ?? []) {
+        const fallback = nextPersianCopy[item.section_key] ?? { title: '', description: '' }
         nextPersianCopy[item.section_key] = {
-          title: item.title ?? '', description: item.description ?? '', eyebrow: item.eyebrow ?? '',
-          buttonText: item.button_text ?? '', supportingText: item.supporting_text ?? '',
-          extras: (item.extra_copy ?? {}) as Record<string, string>,
+          ...fallback,
+          title: item.title ?? fallback.title,
+          description: item.description ?? fallback.description,
+          eyebrow: item.eyebrow ?? fallback.eyebrow ?? '',
+          buttonText: item.button_text ?? fallback.buttonText ?? '',
+          supportingText: item.supporting_text ?? fallback.supportingText ?? '',
+          extras: { ...(fallback.extras ?? {}), ...((item.extra_copy ?? {}) as Record<string, string>) },
         }
       }
       setPersianCopy(nextPersianCopy)
