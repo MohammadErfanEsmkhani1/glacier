@@ -617,7 +617,7 @@ const adminFa: Record<string, string> = {
   "Matching titles count": "{count} عنوان منطبق",
   "Browse all titles count": "نمایش همه {count} عنوان",
   "Searching Wikipedia…": "در حال جست‌وجو در ویکی‌پدیا…",
-  "Searching English and Persian Wikipedia for matching titles. Please wait.": "در حال جست‌وجوی عنوان‌های منطبق در ویکی‌پدیای انگلیسی و فارسی هستیم. لطفاً صبر کنید."
+  "Searching English and Persian Wikipedia for matching titles. Please wait.": "در حال جست‌وجوی عنوان‌های منطبق در ویکی‌پدیای انگلیسی و فارسی هستیم. لطفاً صبر کنید.",
 
   "Edit the visitor introduction and the signed-in shelves.": "معرفی بازدیدکنندگان و فهرست‌های کاربران واردشده را ویرایش کنید.",
   "Visitor introduction": "معرفی بازدیدکننده",
