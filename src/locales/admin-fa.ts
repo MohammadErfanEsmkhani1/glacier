@@ -8,7 +8,6 @@ const adminFa: Record<string, string> = {
   "Statistics are unavailable. Apply the latest Supabase migration, then try again.": "آمار در دسترس نیست. ابتدا آخرین مهاجرت Supabase را اجرا کنید و دوباره تلاش کنید.",
   "The signed-in total counts accounts that have signed in at least once; it is not a live online-user count.": "این آمار تعداد حساب‌هایی را نشان می‌دهد که دست‌کم یک‌بار وارد شده‌اند؛ تعداد کاربران آنلاین در همین لحظه نیست.",
   "Close statistics": "بستن آمار",
-  "Close": "بستن",
   "Glacier control room": "مرکز مدیریت گلیشر",
   "Admin panel": "پنل مدیریت",
   "Manage your shared Glacier catalogue and website content.": "مجموعه مشترک گلیشر و محتوای وب‌سایت را مدیریت کنید.",
