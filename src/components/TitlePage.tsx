@@ -14,7 +14,7 @@ import { useAdsEnabled } from '../lib/ads'
 
 type TitlePageProps = { titleId?: string; titleSlug?: string }
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
-type DownloadVersion = 'subbed' | 'dubbed'
+type DownloadVersion = 'subbed' | 'dubbed' | 'persian'
 type TitlePerson = Person & { sort_order: number }
 type DisplayPerson = { id: string; name: string; profilePosterUrl: string | null }
 type SubtitleDownload = { id: string; language_code: 'en' | 'fa'; track_label: string; file_name: string; file_format: string; season_number: number | null; episode_number: number | null; signedUrl: string }
@@ -115,7 +115,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         return
       }
       const titleQuery = supabase.from('titles')
-        .select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured')
+        .select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured,persian_original')
       const { data, error } = titleId
         ? await titleQuery.eq('id', titleId).maybeSingle()
         : await titleQuery.eq('slug', titleSlug ?? '').maybeSingle()
@@ -160,6 +160,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         poster_url: data.poster_url,
         banner_url: data.banner_url ?? null,
         featured: data.featured,
+        persianOriginal: data.persian_original === true,
       }
       // Save this public title record locally before the visitor returns Home.
       // The Home catalogue can then render it without waiting for a full-table query.
@@ -221,11 +222,12 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
       const nextLinks: Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>> = {
         subbed: {},
         dubbed: {},
+        persian: {},
       }
       for (const row of linkRows ?? []) {
         const version = row.version as DownloadVersion
         if (
-          (version === 'subbed' || version === 'dubbed')
+          (version === 'subbed' || version === 'dubbed' || version === 'persian')
           && ['360p', '480p', '720p', '1080p'].includes(row.quality)
           && typeof row.url === 'string'
           && row.url.trim()
@@ -234,18 +236,15 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         }
       }
       setDownloadLinks(nextLinks)
-      const currentSelectionExists = Boolean(nextLinks[selectedVersion]?.[selectedQuality])
-      if (!currentSelectionExists) {
-        const preferredSelections: [DownloadVersion, DownloadQuality][] = [
-          ['subbed', '720p'], ['subbed', '1080p'], ['subbed', '480p'], ['subbed', '360p'],
-          ['dubbed', '720p'], ['dubbed', '1080p'], ['dubbed', '480p'], ['dubbed', '360p'],
-        ]
-        const firstAvailable = preferredSelections.find(([version, quality]) => Boolean(nextLinks[version]?.[quality]))
-        if (firstAvailable) {
-          setSelectedVersion(firstAvailable[0])
-          setSelectedQuality(firstAvailable[1])
-        }
-      }
+      const preferredSelections: [DownloadVersion, DownloadQuality][] = item.persianOriginal
+        ? [['persian', '720p'], ['persian', '1080p'], ['persian', '480p'], ['persian', '360p']]
+        : [
+            ['subbed', '720p'], ['subbed', '1080p'], ['subbed', '480p'], ['subbed', '360p'],
+            ['dubbed', '720p'], ['dubbed', '1080p'], ['dubbed', '480p'], ['dubbed', '360p'],
+          ]
+      const firstAvailable = preferredSelections.find(([version, quality]) => Boolean(nextLinks[version]?.[quality]))
+      setSelectedVersion(firstAvailable?.[0] ?? (item.persianOriginal ? 'persian' : 'subbed'))
+      if (firstAvailable) setSelectedQuality(firstAvailable[1])
       setLoading(false)
 
 
@@ -299,14 +298,17 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
     if (recorded) lastRecordedRecentKey.current = userId + ':' + title.id
   }, [title, userId])
 
-  const availableSubbedQualities = downloadQualities.filter((quality) => Boolean(downloadLinks.subbed?.[quality.value]))
-  const availableDubbedQualities = downloadQualities.filter((quality) => Boolean(downloadLinks.dubbed?.[quality.value]))
-  const totalDownloadOptions = availableSubbedQualities.length + availableDubbedQualities.length
+  const availableSubbedQualities = title?.persianOriginal ? [] : downloadQualities.filter((quality) => Boolean(downloadLinks.subbed?.[quality.value]))
+  const availableDubbedQualities = title?.persianOriginal ? [] : downloadQualities.filter((quality) => Boolean(downloadLinks.dubbed?.[quality.value]))
+  const availablePersianQualities = title?.persianOriginal ? downloadQualities.filter((quality) => Boolean(downloadLinks.persian?.[quality.value])) : []
+  const totalDownloadOptions = availableSubbedQualities.length + availableDubbedQualities.length + availablePersianQualities.length
   const requestedQualityAvailable = Boolean(downloadLinks[selectedVersion]?.[selectedQuality])
   const activeDownloadVersion: DownloadVersion = requestedQualityAvailable
     ? selectedVersion
-    : availableSubbedQualities.length > 0 ? 'subbed' : 'dubbed'
-  const activeDownloadList = activeDownloadVersion === 'subbed' ? availableSubbedQualities : availableDubbedQualities
+    : title?.persianOriginal ? 'persian' : availableSubbedQualities.length > 0 ? 'subbed' : 'dubbed'
+  const activeDownloadList = activeDownloadVersion === 'persian'
+    ? availablePersianQualities
+    : activeDownloadVersion === 'subbed' ? availableSubbedQualities : availableDubbedQualities
   const activeDownloadQuality = activeDownloadList.find((quality) => quality.value === selectedQuality) ?? activeDownloadList[0]
   const castDisplay: DisplayPerson[] = peopleDirectoryReady
     ? titlePeople.filter((person) => person.role === 'actor').map((person) => ({ id: person.id, name: getPersonDisplayName(person), profilePosterUrl: person.profile_poster_url }))
@@ -348,7 +350,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
       <div className="download-quality-grid mt-3 grid grid-cols-2 gap-2 sm:gap-3" role="group" aria-label={heading + ' download qualities'}>
         {availableQualities.map((quality, qualityIndex) => {
           const isSelected = selectedVersion === version && selectedQuality === quality.value
-          const versionLabel = translate(version === 'subbed' ? 'Subbed' : 'Dubbed')
+          const versionLabel = translate(version === 'persian' ? 'Persian original' : version === 'subbed' ? 'Subbed' : 'Dubbed')
           return (
             <button
               key={quality.value}
@@ -366,7 +368,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                   <span className="download-quality-radio" aria-hidden="true" />
                 )}
               </span>
-              <span className="download-quality-name">{quality.value} ({translate(quality.name)}) - {versionLabel}</span>
+              <span className="download-quality-name">{quality.value} ({translate(quality.name)}){version === 'persian' ? '' : ' - ' + versionLabel}</span>
               <span className="download-quality-description">{translate(quality.description)}</span>
               <span className="download-quality-meter" aria-label={translate('Quality level') + ' ' + (qualityIndex + 1) + ' ' + translate('of') + ' ' + availableQualities.length}>
                 {Array.from({ length: availableQualities.length }, (_, index) => (
@@ -538,7 +540,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                   <div>
                     <p className="download-eyebrow">{translate("Your viewing experience")}</p>
                     <h2 id="download-heading" className="mt-3 font-serif text-3xl text-[var(--text)] sm:text-4xl">{translate("Download")}</h2>
-                    <p className="download-panel-description mt-3 max-w-xl text-sm leading-7 text-[var(--muted)]">{translate("Choose a subtitled or Persian-dubbed version and select the picture quality you prefer.")}</p>
+                    <p className="download-panel-description mt-3 max-w-xl text-sm leading-7 text-[var(--muted)]">{translate(title.persianOriginal ? "Download the original Persian-language version in your preferred quality." : "Choose a subtitled or Persian-dubbed version and select the picture quality you prefer.")}</p>
                   </div>
                   <div className="download-format-chip">
                     <span className="download-format-dot" aria-hidden="true" />
@@ -549,25 +551,29 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                 </div>
 
                 <div className={availableSubbedQualities.length > 0 && availableDubbedQualities.length > 0 ? 'download-groups mt-6 grid gap-6 md:grid-cols-2' : 'download-groups mt-6 grid gap-6'}>
-                  {availableSubbedQualities.length > 0 && renderDownloadGroup(
-                    'subbed',
-                    'Subtitled',
-                    'Movie with Persian subtitles',
-                    availableSubbedQualities,
-                  )}
-                  {availableDubbedQualities.length > 0 && renderDownloadGroup(
-                    'dubbed',
-                    'Dubbed',
-                    'Movie dubbed in Persian',
-                    availableDubbedQualities,
-                  )}
+                  {title.persianOriginal
+                    ? renderDownloadGroup('persian', 'Persian original', 'Original Persian-language release.', availablePersianQualities)
+                    : <>
+                        {availableSubbedQualities.length > 0 && renderDownloadGroup(
+                          'subbed',
+                          'Subtitled',
+                          'Movie with Persian subtitles',
+                          availableSubbedQualities,
+                        )}
+                        {availableDubbedQualities.length > 0 && renderDownloadGroup(
+                          'dubbed',
+                          'Dubbed',
+                          'Movie dubbed in Persian',
+                          availableDubbedQualities,
+                        )}
+                      </>}
                 </div>
 
                 <div className="download-action-row">
                   <div className="min-w-0">
                     <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">{translate("Selected quality")}</p>
                     <p className="mt-1 text-sm font-semibold text-[var(--text)]">
-                      {activeDownloadQuality ? activeDownloadQuality.value + ' (' + activeDownloadQuality.name + ') - ' + (activeDownloadVersion === 'subbed' ? 'Subbed' : 'Dubbed') : ''}
+                      {activeDownloadQuality ? activeDownloadQuality.value + ' (' + activeDownloadQuality.name + ')' + (activeDownloadVersion === 'persian' ? '' : ' - ' + (activeDownloadVersion === 'subbed' ? 'Subbed' : 'Dubbed')) : ''}
                     </p>
                   </div>
                   <a

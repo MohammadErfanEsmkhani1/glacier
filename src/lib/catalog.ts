@@ -23,6 +23,7 @@ export type CatalogTitle = {
   poster_url: string | null
   banner_url?: string | null
   featured: boolean
+  persianOriginal?: boolean
   createdAt?: string
 }
 
@@ -98,7 +99,7 @@ async function loadCatalog(force = false) {
     try {
       const catalogRows = await fetchAllPages((from, to) => client
         .from('titles')
-        .select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured,created_at')
+        .select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured,persian_original,created_at')
         .order('sort_order', { ascending: true })
         .order('title', { ascending: true })
         .order('id', { ascending: true })
@@ -153,6 +154,7 @@ async function loadCatalog(force = false) {
         poster_url: item.poster_url,
         banner_url: item.banner_url ?? null,
         featured: item.featured,
+        persianOriginal: item.persian_original === true,
         createdAt: item.created_at,
       }
       })
