@@ -495,12 +495,11 @@ export default function AdminPage() {
         }
       }
       setCopy(nextCopy)
-      // Seed the Persian editor with the same localized defaults used by the
-      // public pages. Saved database translations then take precedence field by field.
-      // This keeps the Admin editor in sync with what visitors already see before
-      // the first Persian content save.
+      // Seed the Persian editor from the English copy currently loaded from
+      // Supabase (including administrator edits), using the same translations
+      // visitors see. Saved Persian database values then take precedence field by field.
       const nextPersianCopy: Record<string, SiteCopy> = Object.fromEntries(
-        Object.entries(defaultCopy).map(([sectionKey, fallback]) => [
+        Object.entries(nextCopy).map(([sectionKey, fallback]) => [
           sectionKey,
           {
             ...fallback,
