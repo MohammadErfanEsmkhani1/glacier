@@ -1,3 +1,4 @@
+import { translateAdminText } from '../lib/adminI18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { normalizeSearchText, type CatalogTitle } from '../lib/catalog'
 import { supabase } from '../lib/supabase'
@@ -332,17 +333,17 @@ export default function AiSubtitleAdmin({ titles }: Props) {
   return (
     <section className="mt-7">
       <header className="mb-6">
-        <h2 className="font-serif text-2xl text-[var(--text)]">Subtitle library</h2>
-        <p className="mt-2 max-w-xl text-sm leading-7 text-[var(--muted)]">Upload and manage subtitle tracks independently from AI knowledge documents. Approve a track once to approve all of its AI chunks together; AI processing and visitor downloads remain separate permissions.</p>
+        <h2 className="font-serif text-2xl text-[var(--text)]">{translateAdminText("Subtitle library")}</h2>
+        <p className="mt-2 max-w-xl text-sm leading-7 text-[var(--muted)]">{translateAdminText("Upload subtitle tracks and manage their AI processing and download permissions.")}</p>
       </header>
       {titles.length === 0 ? (
         <div className="admin-panel">
-          <p className="text-sm text-[var(--muted)]">Add a title to the catalogue first.</p>
+          <p className="text-sm text-[var(--muted)]">{translateAdminText("Add a title to the catalogue first.")}</p>
         </div>
       ) : (
         <div className="admin-panel">
           <div ref={titlePickerRef} className="relative w-full">
-            <label className="admin-label">Search or choose a title
+            <label className="admin-label">{translateAdminText("Search or choose a title")}
               <div className="admin-search-wrap mt-2">
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-search-icon"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
                 <input
@@ -364,13 +365,13 @@ export default function AiSubtitleAdmin({ titles }: Props) {
                     }
                   }}
                   className={selectedTitle && !titleSearchOpen ? "admin-field admin-search-field is-selected pr-14" : "admin-field admin-search-field pr-14"}
-                  placeholder="Type to search, or open to browse all titles"
+                  placeholder={translateAdminText("Type to search, or open to browse all titles")}
                 />
                 {titleSearchOpen && titleSearch.length > 0 && (
                   <button
                     type="button"
-                    aria-label="Clear title search"
-                    title="Clear search"
+                    aria-label={translateAdminText("Clear title search")}
+                    title={translateAdminText("Clear search")}
                     onClick={() => setTitleSearch('')}
                     className="absolute right-2 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 active:scale-95"
                   >
@@ -380,13 +381,13 @@ export default function AiSubtitleAdmin({ titles }: Props) {
               </div>
             </label>
             {titleSearchOpen && (
-              <div id="subtitle-title-results" role="listbox" aria-label="Matching titles" className="absolute left-0 right-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-2xl">
+              <div id="subtitle-title-results" role="listbox" aria-label={translateAdminText("Matching titles")} className="absolute left-0 right-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-2xl">
                 <p className="px-3 py-2 text-xs text-[var(--muted)]">
                   {titleSearch.trim()
                     ? filteredTitles.length === 0
-                      ? 'No matching titles'
-                      : ` ${filteredTitles.length} matching ${filteredTitles.length === 1 ? 'title' : 'titles'}`
-                    : `Browse all ${titles.length} titles`}
+                      ? translateAdminText('No matching titles')
+                      : translateAdminText('Matching titles count').replace('{count}', String(filteredTitles.length))
+                    : translateAdminText('Browse all titles count').replace('{count}', String(titles.length))}
                 </p>
                 {filteredTitles.map((item) => (
                   <button
@@ -405,51 +406,51 @@ export default function AiSubtitleAdmin({ titles }: Props) {
                         : <span aria-hidden="true" className="flex h-12 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--line)] bg-[var(--page)] text-[var(--muted)]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4m8 0h4M4 16h4m8 0h4" /></svg></span>}
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium text-[var(--text)]">{item.title} <span className="text-xs text-[var(--muted)]">({item.year})</span></span>
-                        <span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? 'Movie' : 'Series'} · {item.genre || 'No genre set'}</span>
+                        <span className="mt-1 block text-xs text-[var(--muted)]">{item.kind === 'movie' ? translateAdminText('Movie') : translateAdminText('Series')} · {translateAdminText(item.genre || 'No genre set')}</span>
                       </span>
                     </span>
-                    <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{item.id === titleId ? 'Selected' : 'Select'}</span>
+                    <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">{item.id === titleId ? translateAdminText('Selected') : translateAdminText('Select')}</span>
                   </button>
                 ))}
-                {filteredTitles.length === 0 && <p className="px-3 pb-3 text-sm text-[var(--muted)]">Try another title, release year, or genre.</p>}
+                {filteredTitles.length === 0 && <p className="px-3 pb-3 text-sm text-[var(--muted)]">{translateAdminText("Try another title, release year, or genre.")}</p>}
               </div>
             )}
-            {selectedTitle && <p className="mt-3 text-xs text-[var(--muted)]">Selected title: <span className="font-medium text-[var(--text)]">{selectedTitle.title} ({selectedTitle.year})</span> · Click the field to change it.</p>}
+            {selectedTitle && <p className="mt-3 text-xs text-[var(--muted)]">{translateAdminText("Selected title:")} <span className="font-medium text-[var(--text)]">{selectedTitle.title} ({selectedTitle.year})</span> {translateAdminText("· Click the field to change it.")}</p>}
           </div>
 
           <div className="mt-6 grid gap-3 md:grid-cols-2">
-            <label className="admin-label">Language
-              <select value={language} onChange={(event) => setLanguage(event.target.value as 'en' | 'fa')} className="admin-field mt-2"><option value="fa">Persian</option><option value="en">English</option></select>
+            <label className="admin-label">{translateAdminText("Language")}
+              <select value={language} onChange={(event) => setLanguage(event.target.value as 'en' | 'fa')} className="admin-field mt-2"><option value="fa">{translateAdminText("Persian")}</option><option value="en">{translateAdminText("English")}</option></select>
             </label>
-            <label className="admin-label">Track label
-              <input value={label} onChange={(event) => setLabel(event.target.value)} className="admin-field mt-2" placeholder="e.g. Persian release subtitles" />
+            <label className="admin-label">{translateAdminText("Track label")}
+              <input value={label} onChange={(event) => setLabel(event.target.value)} className="admin-field mt-2" placeholder={translateAdminText("e.g. Persian release subtitles")} />
             </label>
             {selectedTitle?.kind === 'series' && <>
-              <label className="admin-label">Season number<input type="number" min="1" value={season} onChange={(event) => setSeason(event.target.value)} className="admin-field mt-2" /></label>
-              <label className="admin-label">Episode number<input type="number" min="1" value={episode} onChange={(event) => setEpisode(event.target.value)} className="admin-field mt-2" /></label>
+              <label className="admin-label">{translateAdminText("Season number")}<input type="number" min="1" value={season} onChange={(event) => setSeason(event.target.value)} className="admin-field mt-2" /></label>
+              <label className="admin-label">{translateAdminText("Episode number")}<input type="number" min="1" value={episode} onChange={(event) => setEpisode(event.target.value)} className="admin-field mt-2" /></label>
             </>}
-            <label className="admin-label">Subtitle file
+            <label className="admin-label">{translateAdminText("Subtitle file")}
               <input type="file" accept=".srt,.vtt,.ass,.ssa" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="admin-field mt-2" />
             </label>
-            <label className="admin-label">Source name<input value={sourceName} onChange={(event) => setSourceName(event.target.value)} className="admin-field mt-2" /></label>
-            <label className="admin-label">Source URL<input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} className="admin-field mt-2" placeholder="https://…" /></label>
-            <label className="admin-label">Licence / permission basis<input value={license} onChange={(event) => setLicense(event.target.value)} className="admin-field mt-2" /></label>
-            <label className="admin-label md:col-span-2">Attribution<textarea rows={2} value={attribution} onChange={(event) => setAttribution(event.target.value)} className="admin-field mt-2" placeholder="Required credit or source notice…" /></label>
+            <label className="admin-label">{translateAdminText("Source name")}<input value={sourceName} onChange={(event) => setSourceName(event.target.value)} className="admin-field mt-2" /></label>
+            <label className="admin-label">{translateAdminText("Source URL")}<input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} className="admin-field mt-2" placeholder={translateAdminText("https://…")} /></label>
+            <label className="admin-label">{translateAdminText("Licence / permission basis")}<input value={license} onChange={(event) => setLicense(event.target.value)} className="admin-field mt-2" /></label>
+            <label className="admin-label md:col-span-2">{translateAdminText("Attribution")}<textarea rows={2} value={attribution} onChange={(event) => setAttribution(event.target.value)} className="admin-field mt-2" placeholder={translateAdminText("Required credit or source notice…")} /></label>
           </div>
           <div className="mt-4 grid gap-3 rounded-xl border border-[var(--line)] p-4 sm:grid-cols-2">
-            <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={allowAi} onChange={(event) => setAllowAi(event.target.checked)} className="mt-0.5" /><span><strong>Permit AI processing</strong><br /><span className="text-[var(--muted)]">Generate timestamped dialogue chunks. They are approved automatically with the subtitle track.</span></span></label>
-            <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={allowDownload} onChange={(event) => setAllowDownload(event.target.checked)} className="mt-0.5" /><span><strong>Permit visitor downloads</strong><br /><span className="text-[var(--muted)]">Makes the original file eligible for download only after this track is approved.</span></span></label>
+            <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={allowAi} onChange={(event) => setAllowAi(event.target.checked)} className="mt-0.5" /><span><strong>{translateAdminText("Permit AI processing")}</strong><br /><span className="text-[var(--muted)]">{translateAdminText("Generate timestamped dialogue chunks. They are approved automatically with the subtitle track.")}</span></span></label>
+            <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={allowDownload} onChange={(event) => setAllowDownload(event.target.checked)} className="mt-0.5" /><span><strong>{translateAdminText("Permit visitor downloads")}</strong><br /><span className="text-[var(--muted)]">{translateAdminText("Makes the original file eligible for download only after this track is approved.")}</span></span></label>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <button type="button" disabled={!titleId || !file || saving} onClick={() => void uploadSubtitle()} className="admin-primary disabled:opacity-50">{saving ? 'Processing…' : 'Upload subtitle track'}</button>
-            <span className="text-xs text-[var(--muted)]">Maximum 25 MB per track · UTF-8 text · multilingual-e5-small embeddings</span>
+            <button type="button" disabled={!titleId || !file || saving} onClick={() => void uploadSubtitle()} className="admin-primary disabled:opacity-50">{saving ? translateAdminText('Processing…') : translateAdminText('Upload subtitle track')}</button>
+            <span className="text-xs text-[var(--muted)]">{translateAdminText("Maximum 25 MB per track · UTF-8 text · multilingual-e5-small embeddings")}</span>
           </div>
-          {message && <p role="status" className="mt-3 text-xs text-emerald-500">{message}</p>}
-          {error && <p role="alert" className="mt-3 text-xs text-rose-500">{error}</p>}
+          {message && <p role="status" className="mt-3 text-xs text-emerald-500">{translateAdminText(message)}</p>}
+          {error && <p role="alert" className="mt-3 text-xs text-rose-500">{translateAdminText(error)}</p>}
 
           <div className="mt-7">
-            <div className="flex items-center justify-between gap-3"><h3 className="font-serif text-xl text-[var(--text)]">Uploaded tracks</h3><button type="button" onClick={() => void loadTracks()} className="text-xs text-[var(--accent)] underline">Refresh</button></div>
-            {loading ? <p className="mt-3 text-xs text-[var(--muted)]">Loading tracks…</p> : tracks.length === 0 ? <p className="mt-3 rounded-xl border border-dashed border-[var(--line)] p-4 text-xs text-[var(--muted)]">No subtitle tracks have been uploaded.</p> : <div className="mt-3 space-y-3">
+            <div className="flex items-center justify-between gap-3"><h3 className="font-serif text-xl text-[var(--text)]">{translateAdminText("Uploaded tracks")}</h3><button type="button" onClick={() => void loadTracks()} className="text-xs text-[var(--accent)] underline">{translateAdminText("Refresh")}</button></div>
+            {loading ? <p className="mt-3 text-xs text-[var(--muted)]">{translateAdminText("Loading tracks…")}</p> : tracks.length === 0 ? <p className="mt-3 rounded-xl border border-dashed border-[var(--line)] p-4 text-xs text-[var(--muted)]">{translateAdminText("No subtitle tracks have been uploaded.")}</p> : <div className="mt-3 space-y-3">
               {tracks.map((track) => {
                 const item = titles.find((candidate) => candidate.id === track.title_id)
                 const permissions = permissionEdits[track.id] ?? { allowAi: track.allow_ai, allowDownload: track.allow_download }
@@ -457,21 +458,21 @@ export default function AiSubtitleAdmin({ titles }: Props) {
                 const busy = updatingTrackId === track.id
                 return <article key={track.id} className="rounded-xl border border-[var(--line)] p-3">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0"><p className="text-sm font-medium text-[var(--text)]">{item?.title ?? 'Unknown title'} · {track.language_code.toUpperCase()} · {track.track_label || track.file_name}</p><p className="mt-1 text-[10px] text-[var(--muted)]">{track.season_number ? 'S' + track.season_number + ' E' + track.episode_number + ' · ' : ''}{track.cue_count} cues · {track.source_name}</p><span className="mt-2 inline-flex rounded-full border border-[var(--line)] px-2 py-1 text-[10px] text-[var(--muted)]">{track.status}</span></div>
+                    <div className="min-w-0"><p className="text-sm font-medium text-[var(--text)]">{item?.title ?? translateAdminText('Unknown title')} · {track.language_code.toUpperCase()} · {track.track_label || track.file_name}</p><p className="mt-1 text-[10px] text-[var(--muted)]">{track.season_number ? translateAdminText('Season') + ' ' + track.season_number + ' · ' + translateAdminText('Episode') + ' ' + track.episode_number + ' · ' : ''}{track.cue_count} {translateAdminText('cues')} · {track.source_name}</p><span className="mt-2 inline-flex rounded-full border border-[var(--line)] px-2 py-1 text-[10px] text-[var(--muted)]">{translateAdminText(track.status)}</span></div>
                     <div className="flex flex-wrap gap-2">
-                      {track.status !== 'approved' && <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void setTrackStatus(track, 'approved')} className="admin-secondary disabled:opacity-50">Approve track{track.allow_ai ? ' + all AI chunks' : ''}</button>}
-                      {track.status !== 'rejected' && <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void setTrackStatus(track, 'rejected')} className="admin-secondary disabled:opacity-50">Reject</button>}
-                      {track.status !== 'draft' && <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void setTrackStatus(track, 'draft')} className="admin-secondary disabled:opacity-50">Return to draft</button>}
-                      <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void deleteTrack(track)} className="admin-secondary disabled:opacity-50">Delete</button>
+                      {track.status !== 'approved' && <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void setTrackStatus(track, 'approved')} className="admin-secondary disabled:opacity-50">{translateAdminText('Approve track')}{track.allow_ai ? translateAdminText(' + all AI chunks') : ''}</button>}
+                      {track.status !== 'rejected' && <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void setTrackStatus(track, 'rejected')} className="admin-secondary disabled:opacity-50">{translateAdminText("Reject")}</button>}
+                      {track.status !== 'draft' && <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void setTrackStatus(track, 'draft')} className="admin-secondary disabled:opacity-50">{translateAdminText("Return to draft")}</button>}
+                      <button type="button" disabled={Boolean(updatingTrackId)} onClick={() => void deleteTrack(track)} className="admin-secondary disabled:opacity-50">{translateAdminText("Delete")}</button>
                     </div>
                   </div>
                   <div className="mt-3 grid gap-3 rounded-lg bg-[var(--page)]/70 p-3 sm:grid-cols-2">
-                    <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={permissions.allowAi} disabled={Boolean(updatingTrackId)} onChange={(event) => editPermissions(track, { allowAi: event.target.checked })} className="mt-0.5" /><span><strong>AI processing</strong><br /><span className="text-[var(--muted)]">Turn off to remove this track’s chunks from search. Turn on to create any missing chunks.</span></span></label>
-                    <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={permissions.allowDownload} disabled={Boolean(updatingTrackId)} onChange={(event) => editPermissions(track, { allowDownload: event.target.checked })} className="mt-0.5" /><span><strong>Visitor downloads</strong><br /><span className="text-[var(--muted)]">Changes whether the original file can be downloaded after track approval.</span></span></label>
+                    <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={permissions.allowAi} disabled={Boolean(updatingTrackId)} onChange={(event) => editPermissions(track, { allowAi: event.target.checked })} className="mt-0.5" /><span><strong>{translateAdminText("AI processing")}</strong><br /><span className="text-[var(--muted)]">{translateAdminText("Turn off to remove this track’s chunks from search. Turn on to create any missing chunks.")}</span></span></label>
+                    <label className="flex items-start gap-2 text-xs leading-5 text-[var(--text)]"><input type="checkbox" checked={permissions.allowDownload} disabled={Boolean(updatingTrackId)} onChange={(event) => editPermissions(track, { allowDownload: event.target.checked })} className="mt-0.5" /><span><strong>{translateAdminText("Visitor downloads")}</strong><br /><span className="text-[var(--muted)]">{translateAdminText("Changes whether the original file can be downloaded after track approval.")}</span></span></label>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                    <span className="text-[10px] text-[var(--muted)]">AI: {track.allow_ai ? 'permitted' : 'off'} · Download: {track.allow_download ? 'permitted' : 'off'}</span>
-                    <button type="button" disabled={Boolean(updatingTrackId) || (!permissionsChanged && !permissions.allowAi)} onClick={() => void saveTrackPermissions(track)} className="admin-secondary disabled:opacity-50">{busy ? 'Saving…' : permissions.allowAi && !permissionsChanged ? 'Sync AI chunks' : 'Save permissions'}</button>
+                    <span className="text-[10px] text-[var(--muted)]">AI: {translateAdminText(track.allow_ai ? 'permitted' : 'off')} · {translateAdminText('Download')}: {translateAdminText(track.allow_download ? 'permitted' : 'off')}</span>
+                    <button type="button" disabled={Boolean(updatingTrackId) || (!permissionsChanged && !permissions.allowAi)} onClick={() => void saveTrackPermissions(track)} className="admin-secondary disabled:opacity-50">{busy ? translateAdminText('Saving…') : permissions.allowAi && !permissionsChanged ? translateAdminText('Sync AI chunks') : translateAdminText('Save permissions')}</button>
                   </div>
                 </article>
               })}

@@ -1,3 +1,5 @@
+import { getRoutePath } from './i18n'
+
 const STORAGE_PREFIX = 'glacier-scroll:v2:'
 const RESTORE_FALLBACK_MS = 12000
 
@@ -37,7 +39,7 @@ function getMaximumScroll() {
 export function installScrollRestoration() {
   // Title pages always open at the top. Do not restore or persist an
   // individual title's scroll position between visits or reloads.
-  if (/^(?:\/fa)?\/title\/[^/]+$/i.test(window.location.pathname)) {
+  if (/^\/title\/[^/]+$/i.test(getRoutePath(window.location.pathname))) {
     if ('scrollRestoration' in window.history) {
       window.history.scrollRestoration = 'manual'
     }

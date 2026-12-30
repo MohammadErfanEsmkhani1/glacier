@@ -1,6 +1,6 @@
 # AI Discovery — first-run setup
 
-AI Discovery is an independent feature. It does not use or modify the existing Experience page, its Movie DNA data, or its Detective search functions.
+AI Discovery provides catalogue-wide scene and story search and recommendations using its own AI document index and database functions.
 
 ## 1. Apply the Supabase migration
 

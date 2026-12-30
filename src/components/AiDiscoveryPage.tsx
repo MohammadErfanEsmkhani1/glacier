@@ -1,65 +1,76 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useFavorites } from '../lib/favorites'
 import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
-import { getAiRecommendations, searchAiTitles, type AiRecommendation, type AiSearchResult, AI_EMBEDDING_MODEL } from '../lib/aiDiscovery'
-
-function titleUrl(slug: string, id: string) {
-  return localizePath('/title/' + (slug || id), getCurrentLocale())
-}
-
-function Poster({ url, title }: { url: string | null; title: string }) {
-  return url
-    ? <img src={url} alt={translate('Poster for') + ' ' + title} loading="lazy" className="aspect-[2/3] w-full rounded-xl border border-[var(--line)] object-cover" />
-    : <div className="catalogue-artwork home-artwork artwork-1 flex aspect-[2/3] items-end rounded-xl p-3"><span className="rounded-full border border-white/25 bg-black/20 px-2 py-1 text-[9px] uppercase tracking-[0.16em] text-white">GLACIER</span></div>
-}
-
-function SearchResultCard({ item }: { item: AiSearchResult }) {
-  return (
-    <article className="grid gap-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:grid-cols-[112px_1fr]">
-      <a href={titleUrl(item.slug, item.title_id)} className="block w-28 max-w-full">
-        <Poster url={item.poster_url} title={item.title} />
-      </a>
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
-          <span>{translate(item.kind === 'series' ? 'Series' : 'Movie')}</span>
-          {item.release_year && <span>· {item.release_year}</span>}
-          {item.genre && <span>· {item.genre}</span>}
-        </div>
-        <a href={titleUrl(item.slug, item.title_id)} className="mt-1 inline-block font-serif text-xl text-[var(--text)] transition hover:text-[var(--accent)]">{item.title}</a>
-        {item.document_title && <p className="mt-1 text-sm font-medium text-[var(--accent)]">{item.document_title}</p>}
-        <p className="mt-2 line-clamp-4 text-sm leading-6 text-[var(--muted)]">{item.matched_excerpt || item.content || item.short_description}</p>
-        {item.source_url && <a href={item.source_url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs text-[var(--accent)] underline underline-offset-4">{item.source_attribution || item.source_name}</a>}
-      </div>
-    </article>
-  )
-}
-
-function RecommendationCard({ item }: { item: AiRecommendation }) {
-  return (
-    <a href={titleUrl(item.slug, item.title_id)} className="group min-w-0">
-      <Poster url={item.poster_url} title={item.title} />
-      <h3 className="mt-2 break-words font-serif text-sm leading-snug text-[var(--text)] transition group-hover:text-[var(--accent)]">{item.title}</h3>
-      <p className="mt-1 text-xs text-[var(--muted)]">{item.release_year ?? ''}{item.genre ? ' · ' + item.genre : ''}</p>
-    </a>
-  )
-}
+import { useCatalog, type CatalogTitle } from '../lib/catalog'
+import { getAiRecommendations, searchAiTitles, type AiRecommendation, type AiSearchResult } from '../lib/aiDiscovery'
+import CatalogTitleCard from './CatalogTitleCard'
+import TasteNetwork from './TasteNetwork'
+import AdSlot from './AdSlot'
+import { useAdsEnabled } from '../lib/ads'
 
 export default function AiDiscoveryPage() {
+  const isPersian = getCurrentLocale() === 'fa'
+  const adsEnabled = useAdsEnabled()
   const [query, setQuery] = useState('')
+  const [activeTab, setActiveTab] = useState<'detective' | 'dna'>(() => (
+    new URLSearchParams(window.location.search).get('tab') === 'dna' ? 'dna' : 'detective'
+  ))
   const [searching, setSearching] = useState(false)
   const [results, setResults] = useState<AiSearchResult[]>([])
   const [searchError, setSearchError] = useState('')
-  const [searchNotice, setSearchNotice] = useState('')
-  const [hasSearched, setHasSearched] = useState(false)
+  const [resultsOpen, setResultsOpen] = useState(false)
+  const titles = useCatalog()
   const [recommendations, setRecommendations] = useState<AiRecommendation[]>([])
   const [recommendationError, setRecommendationError] = useState('')
   const [loadingRecommendations, setLoadingRecommendations] = useState(false)
-  const { userId, favoriteIds, recentIds, loading, recentLoading } = useFavorites()
+  const { userId, favoriteIds, recentIds, loading, recentLoading, toggleFavorite } = useFavorites()
 
   const seedIds = useMemo(
     () => [...new Set([...favoriteIds, ...recentIds])].slice(0, 30),
     [favoriteIds, recentIds],
   )
+
+  const searchTitles = useMemo(() => {
+    const titlesById = new Map(titles.map((title) => [title.id, title]))
+    const seen = new Set<string>()
+    return results.flatMap((result) => {
+      if (seen.has(result.title_id)) return []
+      seen.add(result.title_id)
+      const catalogTitle = titlesById.get(result.title_id)
+      if (catalogTitle) return [catalogTitle]
+      // Keep a valid title card for a search match while the shared catalogue
+      // is still loading. AI document details are deliberately not displayed.
+      const fallback: CatalogTitle = {
+        id: result.title_id,
+        slug: result.slug,
+        title: result.title,
+        kind: result.kind,
+        year: result.release_year ?? 0,
+        genre: result.genre ?? '',
+        short_description: result.short_description ?? '',
+        full_description: '',
+        actors: '',
+        director: '',
+        poster_url: result.poster_url,
+        featured: false,
+      }
+      return [fallback]
+    })
+  }, [results, titles])
+
+  useEffect(() => {
+    if (!resultsOpen) return
+    const previousOverflow = document.body.style.overflow
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setResultsOpen(false)
+    }
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [resultsOpen])
 
   useEffect(() => {
     if (loading || recentLoading) return
@@ -89,16 +100,11 @@ export default function AiDiscoveryPage() {
 
     setSearching(true)
     setSearchError('')
-    setSearchNotice('')
-    setHasSearched(true)
+    setResults([])
+    setResultsOpen(true)
     try {
       const response = await searchAiTitles(cleaned)
       setResults(response.results)
-      if (response.mode === 'keyword') {
-        setSearchNotice(translate('The local model could not load, so this search used keyword matching instead.'))
-      } else {
-        setSearchNotice(translate('Search completed with the local multilingual model.') + ' · ' + AI_EMBEDDING_MODEL)
-      }
       if (response.modelError) console.info('AI embedding fallback:', response.modelError)
     } catch (error) {
       setResults([])
@@ -109,15 +115,61 @@ export default function AiDiscoveryPage() {
   }
 
   return (
-    <main className="min-h-screen px-5 pb-24 pt-36 sm:px-8">
-      <div className="mx-auto max-w-6xl">
+    <main className="min-h-screen px-5 pb-24 pt-32 sm:px-8">
+      <div className="relative mx-auto w-full max-w-5xl">
+        <div className="relative">
+          <div className="w-full min-w-0">
+        <nav
+          aria-label={translate('Discovery sections')}
+          className="mx-auto mb-8 flex w-fit items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] p-1"
+          dir={isPersian ? 'rtl' : 'ltr'}
+        >
+          <button
+            id="detective-tab-button"
+            type="button"
+            aria-pressed={activeTab === 'detective'}
+            aria-controls="detective-panel"
+            onClick={() => {
+              setActiveTab('detective')
+              const nextUrl = new URL(window.location.href)
+              nextUrl.searchParams.delete('tab')
+              window.history.replaceState(window.history.state, '', nextUrl)
+            }}
+            className={`rounded-full px-5 py-2.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${activeTab === 'detective' ? 'border border-[var(--accent)]/35 bg-[var(--accent)]/15 text-[var(--text)]' : 'border border-transparent text-[var(--muted)] hover:bg-[var(--accent)]/10 hover:text-[var(--text)]'}`}
+          >
+            {translate('Detective')}
+          </button>
+          <button
+            id="dna-taste-tab-button"
+            type="button"
+            aria-pressed={activeTab === 'dna'}
+            aria-controls="dna-taste-panel"
+            onClick={() => {
+              setActiveTab('dna')
+              setResultsOpen(false)
+              const nextUrl = new URL(window.location.href)
+              nextUrl.searchParams.set('tab', 'dna')
+              window.history.replaceState(window.history.state, '', nextUrl)
+            }}
+            className={`rounded-full px-5 py-2.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${activeTab === 'dna' ? 'border border-[var(--accent)]/35 bg-[var(--accent)]/15 text-[var(--text)]' : 'border border-transparent text-[var(--muted)] hover:bg-[var(--accent)]/10 hover:text-[var(--text)]'}`}
+          >
+            {translate('DNA Taste')}
+          </button>
+        </nav>
+
+        {activeTab === 'detective' && (
+          <div id="detective-panel" role="tabpanel" aria-labelledby="detective-tab-button">
         <header className="mx-auto max-w-3xl text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{translate('AI-powered discovery')}</p>
-          <h1 className="mt-4 font-serif text-5xl leading-tight text-[var(--text)] sm:text-6xl">{translate('Find your next story.')}</h1>
-          <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-[var(--muted)]">{translate('Describe a scene, a character, a plot detail, or simply the kind of story you want. Search works by meaning, not only exact words.')}</p>
+          <div className="flex items-center justify-center gap-2">
+            <p className="text-sm font-bold uppercase tracking-[0.3em] text-[var(--accent)] sm:text-base">{translate('Detective')}</p>
+            <span className="rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--accent)] sm:text-[11px]">Beta</span>
+          </div>
+          <h1 className="mt-4 font-serif text-4xl leading-tight text-[var(--text)] sm:text-5xl">{translate('Find your next story.')}</h1>
+          <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-[var(--muted)] md:whitespace-nowrap">{translate('Describe a scene, character, or plot detail. Search by meaning, not exact words.')}</p>
         </header>
 
-        <form onSubmit={submitSearch} className="mx-auto mt-10 max-w-4xl rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl sm:p-4">
+        <div className="relative mx-auto mt-10 w-full max-w-4xl">
+        <form onSubmit={submitSearch} className="glacier-search-control w-full rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 shadow-2xl sm:p-4">
           <label htmlFor="ai-discovery-query" className="sr-only">{translate('Describe what you remember')}</label>
           <textarea
             id="ai-discovery-query"
@@ -129,34 +181,89 @@ export default function AiDiscoveryPage() {
             className="admin-field min-h-28 resize-y border-0 bg-transparent text-base focus:ring-0"
           />
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-3">
-            <p className="max-w-xl text-xs leading-5 text-[var(--muted)]">{translate('The multilingual model is downloaded only when you search and is cached by the browser for later use.')}</p>
-            <button type="submit" disabled={searching || !query.trim()} className="admin-primary min-w-36">
-              {searching ? translate('Searching…') : translate('Search with AI')}
+            <p className="max-w-xl text-xs leading-5 text-[var(--muted)]">{translate("If the AI model isn't available on this device, downloading it may take around 5 minutes.")}</p>
+            <button type="submit" disabled={searching || !query.trim()} className="admin-primary ai-discovery-search-button min-w-36">
+              {searching ? translate('Searching…') : translate('Search')}
             </button>
           </div>
         </form>
+        {adsEnabled && <div className={`mt-3 min-[1360px]:absolute min-[1360px]:top-0 min-[1360px]:mt-0 min-[1360px]:w-[200px] ${isPersian ? 'min-[1360px]:right-[calc(100%+0.75rem)]' : 'min-[1360px]:left-[calc(100%+0.75rem)]'}`}>
+          <AdSlot placement="ai-discovery-side" variant="responsive" />
+        </div>}
+        </div>
 
-        {searchNotice && <p role="status" className="mx-auto mt-4 max-w-4xl text-xs leading-5 text-[var(--muted)]">{searchNotice}</p>}
-        {searchError && <p role="alert" className="mx-auto mt-4 max-w-4xl rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm leading-6 text-[var(--muted)]">{searchError}</p>}
 
-        {hasSearched && !searchError && (
-          <section className="mt-12">
-            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-              <div><h2 className="font-serif text-3xl text-[var(--text)]">{translate('Search matches')}</h2><p className="mt-1 text-xs text-[var(--muted)]">{results.length} {translate('titles found')}</p></div>
-            </div>
-            {results.length > 0
-              ? <div className="grid gap-4 md:grid-cols-2">{results.map((item) => <SearchResultCard key={item.document_id} item={item} />)}</div>
-              : <p className="rounded-2xl border border-dashed border-[var(--line)] p-8 text-center text-sm text-[var(--muted)]">{translate('No approved AI knowledge matched this description yet. The AI Library can be enriched from Admin.')}</p>}
-          </section>
+
+
+
+        {resultsOpen && (
+          <div
+            className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050b15]/80 p-3 backdrop-blur-md sm:p-6"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setResultsOpen(false)
+            }}
+          >
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="ai-search-results-heading"
+              className="flex max-h-[88vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-[var(--line)] bg-[var(--page)] shadow-2xl"
+            >
+              <header className="flex items-center justify-between gap-4 border-b border-[var(--line)] px-5 py-4 sm:px-7">
+                <div className="min-w-0">
+                  <h2 id="ai-search-results-heading" className="font-serif text-2xl text-[var(--text)] sm:text-3xl">{translate('Search matches')}</h2>
+                  {!searching && !searchError && <p className="mt-1 text-xs text-[var(--muted)]">{searchTitles.length} {translate(searchTitles.length === 1 ? 'title' : 'titles')}</p>}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setResultsOpen(false)}
+                  aria-label={translate('Close')}
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--line)] text-xl text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]"
+                >×</button>
+              </header>
+              <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-7">
+                {searching ? (
+                  <div role="status" className="py-12 text-center">
+                    <p className="text-sm text-[var(--muted)]">{translate('Searching…')}</p>
+                    <p className="mt-2 text-xs text-[var(--muted)]">{translate('This may take a while.')}</p>
+                  </div>
+                ) : searchError ? (
+                  <p role="alert" className="mx-auto max-w-xl rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm leading-6 text-[var(--muted)]">{searchError}</p>
+                ) : searchTitles.length > 0 ? (
+                  <div className="grid grid-cols-3 gap-4 sm:grid-cols-4 md:gap-6 lg:grid-cols-6">
+                    {searchTitles.map((item, index) => (
+                      <CatalogTitleCard
+                        key={item.id}
+                        item={item}
+                        index={index}
+                        isFavorite={favoriteIds.includes(item.id)}
+                        isSignedIn={Boolean(userId)}
+                        toggleFavorite={toggleFavorite}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="rounded-2xl border border-dashed border-[var(--line)] p-8 text-center text-sm text-[var(--muted)]">{translate('No titles found. Try another search or choose a different category.')}</p>
+                )}
+              </div>
+            </section>
+          </div>
         )}
 
-        <section className="mt-20">
-          <div className="mb-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">{translate('Personalized')}</p>
-            <h2 className="mt-2 font-serif text-3xl text-[var(--text)]">{translate('Picked around your taste')}</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">{translate('Recommendations use the movies you saved and recently explored. Your viewing history is used only for your own suggestions.')}</p>
+        <p className="mt-16 border-t border-[var(--line)] pt-5 text-center text-[11px] leading-5 text-[var(--muted)]">{translate('AI Discovery uses a free browser model and Glacier-approved knowledge sources. Search snippets show their original sources.')}</p>
           </div>
+        )}
 
+        {activeTab === 'dna' && (
+          <div id="dna-taste-panel" role="tabpanel" aria-labelledby="dna-taste-tab-button">
+        <header className="mx-auto mb-2 max-w-3xl text-center">
+          <div className="flex items-center justify-center gap-2">
+            <p className="text-sm font-bold uppercase tracking-[0.3em] text-[var(--accent)] sm:text-base">{translate('DNA Taste')}</p>
+            <span className="rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--accent)] sm:text-[11px]">Beta</span>
+          </div>
+          <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-[var(--muted)]">{translate('A connected map shaped by the titles you save and explore.')}</p>
+        </header>
+        <section className="mt-2 min-[1360px]:mt-8">
           {!userId
             ? <div className="rounded-2xl border border-[var(--line)] p-6 text-sm text-[var(--muted)]">{translate('Sign in and save a few favourites to start building personal recommendations.')} <a href={localizePath('/login', getCurrentLocale())} className="text-[var(--accent)] underline">{translate('Sign in')}</a></div>
             : seedIds.length === 0
@@ -166,12 +273,18 @@ export default function AiDiscoveryPage() {
                 : recommendationError
                   ? <p role="status" className="rounded-xl border border-[var(--line)] p-4 text-sm text-[var(--muted)]">{recommendationError}</p>
                   : recommendations.length > 0
-                    ? <div className="grid grid-cols-3 gap-4 sm:grid-cols-4 md:grid-cols-6">{recommendations.map((item) => <RecommendationCard key={item.title_id} item={item} />)}</div>
-                    : <p className="text-sm text-[var(--muted)]">{translate('There are not enough approved AI descriptions to recommend titles yet.')}</p>}
+                    ? <TasteNetwork items={recommendations} catalog={titles} />
+                    : <p className="text-sm text-[var(--muted)]">{translate('No close DNA matches yet. Add more approved AI knowledge or save a few more titles.')}</p>}
         </section>
-
-        <p className="mt-16 border-t border-[var(--line)] pt-5 text-center text-[11px] leading-5 text-[var(--muted)]">{translate('AI Discovery uses a free browser model and Glacier-approved knowledge sources. Search snippets show their original sources.')}</p>
-
+        {adsEnabled && (
+          <div className="mt-8">
+            <AdSlot placement="ai-discovery-dna" variant="banner" />
+          </div>
+        )}
+          </div>
+        )}
+        </div>
+        </div>
       </div>
     </main>
   )

@@ -4,7 +4,7 @@ import { getCurrentLocale, translate } from './i18n'
 
 export type Palette = 'glacier' | 'aurora' | 'ember'
 export type BrandIcon = 'diamond' | 'snowflake' | 'sparkle' | 'star'
-export type SiteBranding = { name: string; icon: BrandIcon; tagline: string }
+export type SiteBranding = { name: string; nameFa: string; icon: BrandIcon; tagline: string }
 export type SiteCopy = {
   title: string
   description: string
@@ -48,6 +48,75 @@ export async function loadLanguageFontSettings(): Promise<LanguageFontSettings> 
   }
 }
 
+const LANGUAGE_FONT_SETTINGS_TIMEOUT_MS = 5000
+const LANGUAGE_FONT_FILE_TIMEOUT_MS = 6500
+
+function resolveWithin<T>(promise: Promise<T>, timeoutMs: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    let settled = false
+    const timeout = window.setTimeout(() => {
+      if (settled) return
+      settled = true
+      resolve(null)
+    }, timeoutMs)
+
+    promise.then((value) => {
+      if (settled) return
+      settled = true
+      window.clearTimeout(timeout)
+      resolve(value)
+    }).catch(() => {
+      if (settled) return
+      settled = true
+      window.clearTimeout(timeout)
+      resolve(null)
+    })
+  })
+}
+
+/**
+ * Prepare both language font faces before the global preloader can disappear.
+ * If a font URL is unavailable or too slow, remove only that face and keep the
+ * established fallback stack. The timed-out request is never applied later,
+ * preventing a visible post-preloader font swap.
+ */
+export async function prepareLanguageFontSettings(): Promise<void> {
+  const empty: LanguageFontSettings = { en: null, fa: null }
+  const settings = await resolveWithin(loadLanguageFontSettings(), LANGUAGE_FONT_SETTINGS_TIMEOUT_MS)
+
+  if (!settings) {
+    applyLanguageFontSettings(empty)
+    return
+  }
+
+  applyLanguageFontSettings(settings)
+
+  const loadFace = async (font: LanguageFontRecord | null, sample: string) => {
+    if (!font?.font_url || !document.fonts) return true
+    const faces = await resolveWithin(
+      document.fonts.load('400 16px "GlacierScriptAware"', sample),
+      LANGUAGE_FONT_FILE_TIMEOUT_MS,
+    )
+    return Boolean(faces?.length && faces.every((face) => face.status === 'loaded'))
+  }
+
+  // Warm both language faces so switching between English and Persian never
+  // triggers a delayed custom-font download after the page is already visible.
+  const [englishReady, persianReady] = await Promise.all([
+    loadFace(settings.en, 'Glacier discovery'),
+    loadFace(settings.fa, 'گلیشر، کشف فیلم و سریال'),
+  ])
+
+  const readySettings: LanguageFontSettings = {
+    en: englishReady ? settings.en : null,
+    fa: persianReady ? settings.fa : null,
+  }
+
+  if (readySettings.en !== settings.en || readySettings.fa !== settings.fa) {
+    applyLanguageFontSettings(readySettings)
+  }
+}
+
 export function applyLanguageFontSettings(settings: LanguageFontSettings) {
   const formatForCss: Record<LanguageFontFormat, string> = {
     woff2: 'woff2',
@@ -81,6 +150,7 @@ export function applyLanguageFontSettings(settings: LanguageFontSettings) {
 
 export const defaultBranding: SiteBranding = {
   name: 'Glacier',
+  nameFa: '',
   icon: 'diamond',
   tagline: 'Movies · Series · Discovery',
 }
@@ -90,6 +160,53 @@ export const brandIconGlyphs: Record<BrandIcon, string> = {
   snowflake: '❄',
   sparkle: '✳',
   star: '✦',
+}
+
+function applyBrandIconToFavicon(icon: BrandIcon) {
+  if (typeof document === 'undefined') return
+
+  const gradient = `
+    <defs>
+      <linearGradient id="glacier-favicon-gradient" x1="7" y1="8" x2="57" y2="56" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#A98BFF"/>
+        <stop offset=".52" stop-color="#9B8CFF"/>
+        <stop offset="1" stop-color="#6EAFFF"/>
+      </linearGradient>
+    </defs>`
+
+  const marks: Record<BrandIcon, string> = {
+    diamond: `
+      <path d="M32 5.5 58.5 32 32 58.5 5.5 32 32 5.5Z"
+        fill="none" stroke="url(#glacier-favicon-gradient)" stroke-width="4" stroke-linejoin="round"/>`,
+    snowflake: `
+      <g fill="none" stroke="url(#glacier-favicon-gradient)" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M32 6V32 M32 16 25 9 M32 16 39 9 M32 23 27 18 M32 23 37 18"/>
+        <path d="M32 6V32 M32 16 25 9 M32 16 39 9 M32 23 27 18 M32 23 37 18" transform="rotate(60 32 32)"/>
+        <path d="M32 6V32 M32 16 25 9 M32 16 39 9 M32 23 27 18 M32 23 37 18" transform="rotate(120 32 32)"/>
+        <path d="M32 6V32 M32 16 25 9 M32 16 39 9 M32 23 27 18 M32 23 37 18" transform="rotate(180 32 32)"/>
+        <path d="M32 6V32 M32 16 25 9 M32 16 39 9 M32 23 27 18 M32 23 37 18" transform="rotate(240 32 32)"/>
+        <path d="M32 6V32 M32 16 25 9 M32 16 39 9 M32 23 27 18 M32 23 37 18" transform="rotate(300 32 32)"/>
+      </g>`,
+    sparkle: `
+      <path d="M32 6V58 M6 32H58 M13.6 13.6 50.4 50.4 M50.4 13.6 13.6 50.4"
+        fill="none" stroke="url(#glacier-favicon-gradient)" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>`,
+    star: `
+      <path d="M32 5 C36.8 20.8 43.2 27.2 59 32 C43.2 36.8 36.8 43.2 32 59 C27.2 43.2 20.8 36.8 5 32 C20.8 27.2 27.2 20.8 32 5Z"
+        fill="url(#glacier-favicon-gradient)" stroke="none"/>`,
+  }
+
+  let link = document.querySelector<HTMLLinkElement>('link[rel~="icon"]')
+  if (!link) {
+    link = document.createElement('link')
+    link.rel = 'icon'
+    document.head.appendChild(link)
+  }
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">${gradient}${marks[icon]}</svg>`
+  link.type = 'image/svg+xml'
+  link.sizes = 'any'
+  link.href = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+  link.dataset.glacierBrandIcon = icon
 }
 
 const readySectionCopies = new Set<string>()
@@ -132,13 +249,28 @@ export const defaultCopy: Record<string, SiteCopy> = {
     eyebrow: 'Your personal space',
     supportingText: 'Your latest watches and the titles you most recently saved.',
     extras: {
+      accountBadge: 'account',
+      panelTitle: 'Your watchlist, all in one place.',
+      panelDescription: 'Save films for later and pick up where your discovery journey left off.',
+      favoriteTitle: 'Favourite movies & series',
+      favoriteDescription: 'Build a personal collection of stories you want to remember.',
+      recentTitle: 'Recently viewed',
+      recentDescription: 'Find the titles you explored recently without searching again.',
+      visitorButtonText: 'Sign in / Create account ↗',
+      footnote: 'You can still explore recommendations without an account.',
       recentEyebrow: 'Pick up where you left off',
       favoritesEyebrow: 'Freshly saved',
       recentHeading: 'Recently watched',
       favoritesHeading: 'Recently added to favorites',
+      favoritesLinkText: 'View all ↗',
       emptyRecentMessage: 'Your recently watched titles will appear here as you visit title pages.',
       emptyFavoritesMessage: 'Your favorite titles will appear here when you save them from the catalogue.',
     },
+  },
+  dnaTasteInvitation: {
+    title: 'DNA Taste',
+    description: 'Find your movie taste with DNA Taste.',
+    buttonText: 'Explore your DNA taste',
   },
   about: {
     title: 'Great stories deserve to be found, remembered, and shared.',
@@ -195,13 +327,13 @@ export const defaultCopy: Record<string, SiteCopy> = {
 export const defaultSeo: Record<string, PageSeo> = {
   home: { title: 'Glacier — Movies, Series & Discovery', description: 'Discover remarkable movies and series with Glacier.' },
   categories: { title: 'Movies & Series — Glacier', description: 'Browse and search the Glacier collection.' },
-  experience: { title: 'Experience — Glacier', description: 'Find matches in Glacier’s curated Movie DNA catalogue with the database-only Movie Detective.' },
   'ai-discovery': { title: 'AI Discovery — Glacier', description: 'Search movies and series by scenes, characters, plot details, and meaning. Discover recommendations based on your taste.' },
   login: { title: 'Sign in — Glacier', description: 'Sign in to your Glacier account.' },
   register: { title: 'Create an account — Glacier', description: 'Create your Glacier account.' },
   admin: { title: 'Admin — Glacier', description: 'Manage the Glacier website.' },
   'privacy-policy': { title: 'Privacy Policy — Glacier', description: 'Learn what information Glacier handles and how account and website data is used.' },
   'terms-of-service': { title: 'Terms of Service — Glacier', description: 'Read the rules for using Glacier’s movie and series discovery website.' },
+  about: { title: 'About Glacier — Movies, Series & Discovery', description: 'Learn about Glacier’s movie and series catalogue, personal collections, and discovery tools.' },
 }
 
 function readObject<T>(key: string, fallback: T): T {
@@ -248,6 +380,7 @@ function normalizeBranding(value: Partial<SiteBranding> | null | undefined): Sit
   const icon = value?.icon
   return {
     name: typeof value?.name === 'string' && value.name.trim() ? value.name.trim() : defaultBranding.name,
+    nameFa: typeof value?.nameFa === 'string' ? value.nameFa.trim() : '',
     icon: icon === 'snowflake' || icon === 'sparkle' || icon === 'star' ? icon : 'diamond',
     tagline: typeof value?.tagline === 'string' ? value.tagline : defaultBranding.tagline,
   }
@@ -256,6 +389,7 @@ export function getSiteBranding(): SiteBranding {
   try {
     return normalizeBranding({
       name: localStorage.getItem('glacier-site-name') ?? defaultBranding.name,
+      nameFa: localStorage.getItem('glacier-site-name-fa') ?? '',
       icon: (localStorage.getItem('glacier-brand-icon') ?? defaultBranding.icon) as BrandIcon,
       tagline: localStorage.getItem('glacier-brand-tagline') ?? defaultBranding.tagline,
     })
@@ -266,8 +400,10 @@ export function getSiteBranding(): SiteBranding {
 export function applySiteBranding(value: SiteBranding) {
   const next = normalizeBranding(value)
   localStorage.setItem('glacier-site-name', next.name)
+  localStorage.setItem('glacier-site-name-fa', next.nameFa)
   localStorage.setItem('glacier-brand-icon', next.icon)
   localStorage.setItem('glacier-brand-tagline', next.tagline)
+  applyBrandIconToFavicon(next.icon)
   brandingPromise = Promise.resolve(next)
   window.dispatchEvent(new Event('glacier:branding-updated'))
 }
@@ -275,13 +411,16 @@ async function loadSiteBranding(): Promise<SiteBranding> {
   if (brandingPromise) return brandingPromise
   brandingPromise = (async () => {
     const fallback = getSiteBranding()
+    applyBrandIconToFavicon(fallback.icon)
     if (!isSupabaseConfigured || !supabase) return fallback
     try {
-      const { data, error } = await supabase.from('site_settings').select('site_name,brand_icon,brand_tagline').eq('id', true).maybeSingle()
+      const { data, error } = await supabase.from('site_settings').select('site_name,site_name_fa,brand_icon,brand_tagline').eq('id', true).maybeSingle()
       if (error || !data) return fallback
-      const next = normalizeBranding({ name: data.site_name, icon: data.brand_icon as BrandIcon, tagline: data.brand_tagline })
+      const next = normalizeBranding({ name: data.site_name, nameFa: data.site_name_fa, icon: data.brand_icon as BrandIcon, tagline: data.brand_tagline })
+      applyBrandIconToFavicon(next.icon)
       try {
         localStorage.setItem('glacier-site-name', next.name)
+        localStorage.setItem('glacier-site-name-fa', next.nameFa)
         localStorage.setItem('glacier-brand-icon', next.icon)
         localStorage.setItem('glacier-brand-tagline', next.tagline)
       } catch {
@@ -298,21 +437,99 @@ export function useSiteBranding() {
   const [branding, setBranding] = useState<SiteBranding>(() => getSiteBranding())
   useEffect(() => {
     let active = true
-    const refresh = () => setBranding(getSiteBranding())
+    const refresh = () => {
+      const next = getSiteBranding()
+      applyBrandIconToFavicon(next.icon)
+      setBranding(next)
+    }
     window.addEventListener('glacier:branding-updated', refresh)
     window.addEventListener('storage', refresh)
-    void loadSiteBranding().then((next) => { if (active) setBranding(next) })
+    void loadSiteBranding().then((next) => {
+      if (!active) return
+      applyBrandIconToFavicon(next.icon)
+      setBranding(next)
+    })
     return () => {
       active = false
       window.removeEventListener('glacier:branding-updated', refresh)
       window.removeEventListener('storage', refresh)
     }
   }, [])
-  return branding
+  // Expose the correct name through the shared hook so every header, hero,
+  // account and footer consumer uses the active language consistently.
+  return { ...branding, name: getLocalizedBrandName(branding) }
 }
 export function getBrandIconGlyph(icon: BrandIcon) { return brandIconGlyphs[icon] ?? brandIconGlyphs.diamond }
+export function getLocalizedBrandName(value: SiteBranding) { return getCurrentLocale() === 'fa' && value.nameFa.trim() ? value.nameFa.trim() : value.name }
 export function replaceBrandName(value: string, siteName: string) {
   return value.replace(/\bGlacier\b/g, siteName)
+}
+
+type StoredSectionRow = {
+  section_key: string
+  title?: string | null
+  description?: string | null
+  eyebrow?: string | null
+  button_text?: string | null
+  supporting_text?: string | null
+  extra_copy?: Record<string, unknown> | null
+}
+
+// All visible sections share one base-content request and, on Persian pages,
+// one translation request. This prevents every hook from opening its own
+// Supabase round trip while preserving the existing per-section fallbacks.
+let siteSectionsRequest: Promise<Map<string, StoredSectionRow>> | null = null
+let persianSectionTranslationsRequest: Promise<Map<string, StoredSectionRow>> | null = null
+
+function invalidateSectionCopyRequests() {
+  siteSectionsRequest = null
+  persianSectionTranslationsRequest = null
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('glacier:site-copy-updated', invalidateSectionCopyRequests)
+  window.addEventListener('storage', (event: StorageEvent) => {
+    if (event.key === 'glacier-site-copy' || event.key === null) {
+      invalidateSectionCopyRequests()
+    }
+  })
+}
+
+function loadSiteSections() {
+  if (!supabase) return Promise.resolve(new Map<string, StoredSectionRow>())
+  if (!siteSectionsRequest) {
+    siteSectionsRequest = (async () => {
+      const { data, error } = await supabase
+        .from('site_sections')
+        .select('section_key,title,description,eyebrow,button_text,supporting_text,extra_copy')
+      if (error) throw error
+      return new Map((data ?? []).map((row) => [row.section_key, row as StoredSectionRow]))
+    })().catch((error: unknown) => {
+      siteSectionsRequest = null
+      throw error
+    })
+  }
+  return siteSectionsRequest
+}
+
+function loadPersianSectionTranslations() {
+  if (!supabase) return Promise.resolve(new Map<string, StoredSectionRow>())
+  if (!persianSectionTranslationsRequest) {
+    persianSectionTranslationsRequest = (async () => {
+      const { data, error } = await supabase
+        .from('site_section_translations')
+        .select('section_key,title,description,eyebrow,button_text,supporting_text,extra_copy')
+        .eq('language_code', 'fa')
+      if (error) throw error
+      return new Map((data ?? []).map((row) => [row.section_key, row as StoredSectionRow]))
+    })().catch((error: unknown) => {
+      // Keep the failure shared across mounted hooks; the next content update
+      // or page visit can retry without starting a request for every section.
+      console.info('Persian section copy is not available yet:', error instanceof Error ? error.message : error)
+      return new Map<string, StoredSectionRow>()
+    })
+  }
+  return persianSectionTranslationsRequest
 }
 
 export function useSectionCopy(key: string) {
@@ -328,32 +545,27 @@ export function useSectionCopy(key: string) {
       try {
         const fallback = defaultCopy[key] ?? { title: '', description: '' }
         let nextCopy = readSectionCopy(key)
-        const { data, error } = await supabase.from('site_sections')
-          .select('title,description,eyebrow,button_text,supporting_text,extra_copy')
-          .eq('section_key', key).maybeSingle()
-        if (!error && data) {
+        const data = (await loadSiteSections()).get(key)
+        if (data) {
+          const savedExtras = Object.fromEntries(
+            Object.entries((data.extra_copy ?? {}) as Record<string, string>)
+              .filter(([, value]) => typeof value !== 'string' || value.trim().length > 0)
+          )
           nextCopy = {
             ...fallback,
             ...nextCopy,
-            title: data.title ?? fallback.title,
-            description: data.description ?? fallback.description,
-            eyebrow: data.eyebrow || fallback.eyebrow || '',
-            buttonText: data.button_text || fallback.buttonText || '',
-            supportingText: data.supporting_text || fallback.supportingText || '',
-            extras: { ...(fallback.extras ?? {}), ...((data.extra_copy ?? {}) as Record<string, string>) },
+            title: data.title?.trim() ? data.title : fallback.title,
+            description: data.description?.trim() ? data.description : fallback.description,
+            eyebrow: data.eyebrow?.trim() ? data.eyebrow : fallback.eyebrow || '',
+            buttonText: data.button_text?.trim() ? data.button_text : fallback.buttonText || '',
+            supportingText: data.supporting_text?.trim() ? data.supporting_text : fallback.supportingText || '',
+            extras: { ...(fallback.extras ?? {}), ...savedExtras },
           }
-        } else if (error) {
-          console.error('Glacier section copy could not be loaded:', error.message)
         }
 
         if (getCurrentLocale() === 'fa') {
-          const { data: translation, error: translationError } = await supabase
-            .from('site_section_translations')
-            .select('title,description,eyebrow,button_text,supporting_text,extra_copy')
-            .eq('section_key', key)
-            .eq('language_code', 'fa')
-            .maybeSingle()
-          if (!translationError && translation) {
+          const translation = (await loadPersianSectionTranslations()).get(key)
+          if (translation) {
             nextCopy = {
               ...nextCopy,
               title: translation.title?.trim() ? translation.title : nextCopy.title,
@@ -369,8 +581,6 @@ export function useSectionCopy(key: string) {
                 ),
               },
             }
-          } else if (translationError) {
-            console.info('Persian section copy is not available yet:', translationError.message)
           }
         }
 
@@ -383,15 +593,20 @@ export function useSectionCopy(key: string) {
     }
     void load()
     const refresh = () => { void load() }
+    const refreshFromStorage = (event: StorageEvent) => {
+      if (event.key !== 'glacier-site-copy' && event.key !== null) return
+      refresh()
+    }
     window.addEventListener('glacier:site-copy-updated', refresh)
-    window.addEventListener('storage', refresh)
+    window.addEventListener('storage', refreshFromStorage)
     return () => {
       active = false
       window.removeEventListener('glacier:site-copy-updated', refresh)
-      window.removeEventListener('storage', refresh)
+      window.removeEventListener('storage', refreshFromStorage)
     }
   }, [key])
-  const replace = (value?: string) => value === undefined ? undefined : replaceBrandName(translate(value), branding.name)
+  const localizedBrandName = getLocalizedBrandName(branding)
+  const replace = (value?: string) => value === undefined ? undefined : replaceBrandName(translate(value), localizedBrandName)
   return {
     ...copy,
     title: replace(copy.title) ?? copy.title,
@@ -399,6 +614,6 @@ export function useSectionCopy(key: string) {
     eyebrow: replace(copy.eyebrow),
     buttonText: replace(copy.buttonText),
     supportingText: replace(copy.supportingText),
-    extras: Object.fromEntries(Object.entries(copy.extras ?? {}).map(([extraKey, value]) => [extraKey, replaceBrandName(translate(value), branding.name)])),
+    extras: Object.fromEntries(Object.entries(copy.extras ?? {}).map(([extraKey, value]) => [extraKey, replaceBrandName(translate(value), localizedBrandName)])),
   }
 }

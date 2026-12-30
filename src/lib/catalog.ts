@@ -9,6 +9,7 @@ export type CatalogTitle = {
   slug?: string
   title: string
   persianTitle?: string
+  persianGenre?: string
   persianDisplayMode?: 'persian_only' | 'original_and_persian'
   persianShortDescription?: string
   persianFullDescription?: string
@@ -22,6 +23,7 @@ export type CatalogTitle = {
   poster_url: string | null
   banner_url?: string | null
   featured: boolean
+  persianOriginal?: boolean
   createdAt?: string
 }
 
@@ -97,25 +99,48 @@ async function loadCatalog(force = false) {
     try {
       const catalogRows = await fetchAllPages((from, to) => client
         .from('titles')
-        .select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured,created_at')
+        .select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured,persian_original,created_at')
         .order('sort_order', { ascending: true })
         .order('title', { ascending: true })
         .order('id', { ascending: true })
         .range(from, to))
 
       let translationsByTitle = new Map<string, { display_title: string; display_mode: 'persian_only' | 'original_and_persian'; short_description: string; full_description: string }>()
+      let persianGenresByTitle = new Map<string, string>()
       if (getCurrentLocale() === 'fa') {
+        // Fetch title translations and their optional custom genres together.
+        // On databases that have not applied the genre migration yet, retry
+        // with the original translation columns so Persian titles still work.
+        let translationRows: Array<{
+          title_id: string
+          display_title: string
+          display_mode: 'persian_only' | 'original_and_persian'
+          short_description: string
+          full_description: string
+          persian_genre?: string | null
+        }> = []
         try {
-          const translationRows = await fetchAllPages((from, to) => client
+          translationRows = await fetchAllPages((from, to) => client
             .from('title_translations')
-            .select('title_id,display_title,display_mode,short_description,full_description')
+            .select('title_id,display_title,display_mode,short_description,full_description,persian_genre')
             .eq('language_code', 'fa')
             .order('title_id', { ascending: true })
             .range(from, to))
-          translationsByTitle = new Map(translationRows.map((row) => [row.title_id, row] as const))
         } catch (error) {
-          console.info('Persian title translations are not available yet:', error instanceof Error ? error.message : error)
+          console.info('Combined Persian title translations are not available yet; retrying the base translation fields:', error instanceof Error ? error.message : error)
+          try {
+            translationRows = await fetchAllPages((from, to) => client
+              .from('title_translations')
+              .select('title_id,display_title,display_mode,short_description,full_description')
+              .eq('language_code', 'fa')
+              .order('title_id', { ascending: true })
+              .range(from, to))
+          } catch (fallbackError) {
+            console.info('Persian title translations are not available yet:', fallbackError instanceof Error ? fallbackError.message : fallbackError)
+          }
         }
+        translationsByTitle = new Map(translationRows.map((row) => [row.title_id, row] as const))
+        persianGenresByTitle = new Map(translationRows.map((row) => [row.title_id, row.persian_genre ?? ''] as const))
       }
 
       cachedTitles = catalogRows.map((item) => {
@@ -125,6 +150,7 @@ async function loadCatalog(force = false) {
         slug: item.slug,
         title: item.title,
         persianTitle: translation?.display_title ?? undefined,
+        persianGenre: persianGenresByTitle.get(item.id) ?? undefined,
         persianDisplayMode: translation?.display_mode ?? 'persian_only',
         persianShortDescription: translation?.short_description ?? undefined,
         persianFullDescription: translation?.full_description ?? undefined,
@@ -138,6 +164,7 @@ async function loadCatalog(force = false) {
         poster_url: item.poster_url,
         banner_url: item.banner_url ?? null,
         featured: item.featured,
+        persianOriginal: item.persian_original === true,
         createdAt: item.created_at,
       }
       })

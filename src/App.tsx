@@ -3,7 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import SiteFooter from './components/SiteFooter'
 import SiteHeader from './components/SiteHeader'
 import ViewportPreloader from './components/ViewportPreloader'
-import { applyLanguageFontSettings, applyPalette, defaultSeo, getPalette, loadLanguageFontSettings, readAllSeo } from './lib/siteStorage'
+import { applyPalette, defaultSeo, getPalette, prepareLanguageFontSettings, readAllSeo } from './lib/siteStorage'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { installScrollRestoration } from './lib/scrollRestoration'
 import { refreshPersonalLists } from './lib/personalLists'
@@ -13,7 +13,6 @@ import './index.css'
 const Navbar = lazy(() => import('./components/Navbar'))
 const HomePage = lazy(() => import('./components/HomePage'))
 const CategoryPage = lazy(() => import('./components/CategoryPage'))
-const ExperiencePage = lazy(() => import('./components/ExperiencePage'))
 const AiDiscoveryPage = lazy(() => import('./components/AiDiscoveryPage'))
 const AuthPage = lazy(() => import('./components/AuthPage'))
 const AuthConfirmPage = lazy(() => import('./components/AuthConfirmPage'))
@@ -22,13 +21,14 @@ const AdminPage = lazy(() => import('./components/AdminPage'))
 const TitlePage = lazy(() => import('./components/TitlePage'))
 const PrivacyPolicyPage = lazy(() => import('./components/PrivacyPolicyPage'))
 const TermsOfServicePage = lazy(() => import('./components/TermsOfServicePage'))
+const AboutPage = lazy(() => import('./components/AboutPage'))
 
 function RouteLoadingFallback() {
   return <main data-preloader-pending="true" className="min-h-screen bg-[var(--page)]" aria-hidden="true" />
 }
 
 type Mode = 'dark' | 'light'
-const specialPaths = ['/categories', '/experience', '/ai-discovery', '/login', '/register', '/admin', '/account', '/auth/confirm', '/privacy-policy', '/terms-of-service']
+const specialPaths = ['/categories', '/ai-discovery', '/login', '/register', '/admin', '/account', '/auth/confirm', '/privacy-policy', '/terms-of-service', '/about']
 
 function AdminRoute() {
   const [status, setStatus] = useState<'checking' | 'allowed' | 'denied' | 'unconfigured'>('checking')
@@ -85,6 +85,7 @@ function App() {
   const locale = getLocaleFromPath(path)
   const routePath = getRoutePath(path)
   const [paletteReady, setPaletteReady] = useState(false)
+  const [languageFontsReady, setLanguageFontsReady] = useState(false)
   const [visitReloadKey, setVisitReloadKey] = useState(0)
   const [preloaderComplete, setPreloaderComplete] = useState(false)
   const [historyRefreshRequested, setHistoryRefreshRequested] = useState(false)
@@ -189,10 +190,13 @@ function App() {
   useEffect(() => {
     let active = true
     const loadFonts = async () => {
-      const fonts = await loadLanguageFontSettings()
-      if (active) applyLanguageFontSettings(fonts)
+      await prepareLanguageFontSettings()
+      if (active) setLanguageFontsReady(true)
     }
-    const refreshFonts = () => { void loadFonts() }
+    const refreshFonts = () => {
+      setLanguageFontsReady(false)
+      void loadFonts()
+    }
     void loadFonts()
     window.addEventListener('glacier:language-fonts-updated', refreshFonts)
     return () => {
@@ -234,7 +238,7 @@ function App() {
 
       if (routePath.startsWith('/title/')) return
       const pageKey = routePath === '/' ? 'home' : routePath.replace('/', '')
-      const isHardCodedPage = pageKey === 'privacy-policy' || pageKey === 'terms-of-service' || pageKey === 'admin'
+      const isHardCodedPage = pageKey === 'privacy-policy' || pageKey === 'terms-of-service' || pageKey === 'admin' || pageKey === 'about'
       let seo = isHardCodedPage ? defaultSeo[pageKey] : (readAllSeo()[pageKey] ?? defaultSeo.home)
       if (!isHardCodedPage && isSupabaseConfigured && supabase) {
         const { data } = await supabase.from('site_pages').select('seo_title,seo_description').eq('slug', pageKey).maybeSingle()
@@ -282,11 +286,10 @@ function App() {
   const isSpecialPage = specialPaths.includes(routePath) || isTitlePage
 
   return (
-    <div data-preloader-pending={paletteReady ? undefined : 'true'} className={isSpecialPage ? 'app-shell min-h-screen' : 'site-home min-h-screen'}>
+    <div data-preloader-pending={paletteReady && languageFontsReady ? undefined : 'true'} className={isSpecialPage ? 'app-shell min-h-screen' : 'site-home min-h-screen'}>
       {routePath === '/' && <Suspense fallback={<RouteLoadingFallback />}><Navbar mode={mode} onToggleMode={onToggleMode} /></Suspense>}
       {routePath !== '/' && <SiteHeader mode={mode} onToggleMode={onToggleMode} />}
       {routePath === '/categories' && <Suspense fallback={<RouteLoadingFallback />}><CategoryPage /></Suspense>}
-      {routePath === '/experience' && <Suspense fallback={<RouteLoadingFallback />}><ExperiencePage /></Suspense>}
       {routePath === '/ai-discovery' && <Suspense fallback={<RouteLoadingFallback />}><AiDiscoveryPage /></Suspense>}
       {(routePath === '/login' || routePath === '/register') && <Suspense fallback={<RouteLoadingFallback />}><AuthPage key={routePath} initialMode={routePath === '/register' ? 'register' : 'login'} /></Suspense>}
       {routePath === '/auth/confirm' && <Suspense fallback={<RouteLoadingFallback />}><AuthConfirmPage /></Suspense>}
@@ -294,6 +297,7 @@ function App() {
       {routePath === '/admin' && <Suspense fallback={<RouteLoadingFallback />}><AdminRoute /></Suspense>}
       {routePath === '/privacy-policy' && <Suspense fallback={<RouteLoadingFallback />}><PrivacyPolicyPage /></Suspense>}
       {routePath === '/terms-of-service' && <Suspense fallback={<RouteLoadingFallback />}><TermsOfServicePage /></Suspense>}
+      {routePath === '/about' && <Suspense fallback={<RouteLoadingFallback />}><AboutPage /></Suspense>}
       {isTitlePage && (titleId || titleSlug) && <Suspense fallback={<RouteLoadingFallback />}><TitlePage titleId={titleId ?? undefined} titleSlug={titleSlug} /></Suspense>}
       {isTitlePage && !titleId && !titleSlug && <main className="flex min-h-screen items-center justify-center px-6 pt-32 text-center"><div><h1 className="font-serif text-4xl text-[var(--text)]">Title link unavailable</h1><p className="mt-4 text-sm text-[var(--muted)]">This link does not contain a valid title slug.</p><a href={localizePath("/categories", locale)} className="mt-6 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">Browse the catalogue</a></div></main>}
       {!isSpecialPage && <Suspense fallback={<RouteLoadingFallback />}><HomePage visitReloadKey={visitReloadKey} /></Suspense>}

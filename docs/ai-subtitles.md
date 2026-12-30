@@ -1,6 +1,6 @@
 # Glacier subtitle tracks
 
-Subtitle tracks are independent from the existing Experience feature. A track belongs to one catalogue title and, for series, a specific season and episode.
+Each subtitle track belongs to one catalogue title and, for series, a specific season and episode.
 
 ## Capabilities
 
@@ -25,7 +25,7 @@ It creates:
 - A public read/signing policy limited to tracks that are both approved and explicitly allowed for download.
 - A synchronization trigger that approves or hides all AI chunks when the parent track's approval or AI permission changes, plus a one-time backfill for existing tracks.
 
-The migration does not copy, modify, or delete existing title data or Experience tables. It creates a new AI-specific table and bucket. Review the SQL before applying it to a shared Supabase project.
+The migration creates a separate AI-specific table and bucket without changing catalogue titles or existing AI Discovery documents. Review the SQL before applying it to a shared Supabase project.
 
 ## Upload and review workflow
 

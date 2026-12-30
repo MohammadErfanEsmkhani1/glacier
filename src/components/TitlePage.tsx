@@ -8,14 +8,38 @@ import { useSiteBranding } from '../lib/siteStorage'
 import { recordRecentlyWatched } from '../lib/personalLists'
 import { getPersonDisplayName, type Person } from '../lib/people'
 import LocalizedTitle from './LocalizedTitle'
-import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
+import { getCurrentLocale, getRoutePath, localizePath, translate, translateGenres } from '../lib/i18n'
+import AdSlot from './AdSlot'
+import { useAdsEnabled } from '../lib/ads'
 
 type TitlePageProps = { titleId?: string; titleSlug?: string }
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
-type DownloadVersion = 'subbed' | 'dubbed'
+type DownloadVersion = 'subbed' | 'dubbed' | 'persian'
 type TitlePerson = Person & { sort_order: number }
 type DisplayPerson = { id: string; name: string; profilePosterUrl: string | null }
 type SubtitleDownload = { id: string; language_code: 'en' | 'fa'; track_label: string; file_name: string; file_format: string; season_number: number | null; episode_number: number | null; signedUrl: string }
+
+function TitleBrief({ title }: { title: CatalogTitle }) {
+  return (
+    <aside className="title-brief" aria-label={translate('Brief')}>
+      <h2 id="title-brief-heading" className="title-brief-heading">{translate('Brief')}</h2>
+      <dl className="title-brief-list">
+        <div className="title-brief-item">
+          <dt>{translate('Type')}</dt>
+          <dd>{translate(title.kind === 'movie' ? 'Movie' : 'Series')}</dd>
+        </div>
+        {title.year > 0 && <div className="title-brief-item">
+          <dt>{translate('Year')}</dt>
+          <dd>{title.year}</dd>
+        </div>}
+        {title.genre?.trim() && <div className="title-brief-item">
+          <dt>{translate('Genre')}</dt>
+          <dd>{translateGenres(title.genre, title.persianGenre)}</dd>
+        </div>}
+      </dl>
+    </aside>
+  )
+}
 
 const downloadQualities: {
   value: DownloadQuality
@@ -34,9 +58,7 @@ function getSafeReturnPath() {
   try {
     if (!document.referrer) return fallback
     const previousPage = new URL(document.referrer)
-    const previousPagePath = previousPage.pathname.startsWith('/fa/')
-      ? previousPage.pathname.slice(3)
-      : previousPage.pathname
+    const previousPagePath = getRoutePath(previousPage.pathname)
     if (previousPage.origin !== window.location.origin || previousPagePath.startsWith('/title/')) return fallback
     return previousPage.pathname + previousPage.search + previousPage.hash
   } catch {
@@ -67,6 +89,7 @@ function handleTitlePageBack(event: MouseEvent<HTMLAnchorElement>) {
 }
 
 export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
+  const adsEnabled = useAdsEnabled()
   const branding = useSiteBranding()
   const { userId, favoriteIds, toggleFavorite, loading: favoritesLoading } = useFavorites()
   const [title, setTitle] = useState<CatalogTitle | null>(null)
@@ -79,18 +102,21 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
   const [selectedVersion, setSelectedVersion] = useState<DownloadVersion>('subbed')
   const [downloadLinks, setDownloadLinks] = useState<Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>>>({})
   const [subtitleDownloads, setSubtitleDownloads] = useState<SubtitleDownload[]>([])
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false)
 
   useEffect(() => {
     let active = true
     const loadTitle = async () => {
       setTitlePeople([])
       setPeopleDirectoryReady(false)
+      setDescriptionExpanded(false)
+      setDownloadLinks({})
       if (!supabase) {
         if (active) { setLoadError(`The ${branding.name} catalogue is not connected.`); setLoading(false) }
         return
       }
       const titleQuery = supabase.from('titles')
-        .select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured')
+        .select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured,persian_original')
       const { data, error } = titleId
         ? await titleQuery.eq('id', titleId).maybeSingle()
         : await titleQuery.eq('slug', titleSlug ?? '').maybeSingle()
@@ -102,12 +128,18 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         return
       }
       let titleTranslation: { display_title: string; display_mode: 'persian_only' | 'original_and_persian'; short_description: string; full_description: string } | null = null
+      let persianGenreTranslation = ''
       if (getCurrentLocale() === 'fa') {
         const { data: translation, error: translationError } = await supabase.from('title_translations')
           .select('display_title,display_mode,short_description,full_description')
           .eq('title_id', data.id).eq('language_code', 'fa').maybeSingle()
         if (!translationError && translation) titleTranslation = translation
         else if (translationError) console.info('Persian title translation is not available yet:', translationError.message)
+        const { data: genreTranslation, error: genreTranslationError } = await supabase.from('title_translations')
+          .select('persian_genre')
+          .eq('title_id', data.id).eq('language_code', 'fa').maybeSingle()
+        if (!genreTranslationError) persianGenreTranslation = genreTranslation?.persian_genre ?? ''
+        else console.info('Admin-managed Persian genre is not available yet:', genreTranslationError.message)
       }
       if (!active) return
       const item: CatalogTitle = {
@@ -115,6 +147,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         slug: data.slug,
         title: data.title,
         persianTitle: titleTranslation?.display_title ?? undefined,
+        persianGenre: persianGenreTranslation || undefined,
         persianDisplayMode: titleTranslation?.display_mode ?? 'persian_only',
         persianShortDescription: titleTranslation?.short_description ?? undefined,
         persianFullDescription: titleTranslation?.full_description ?? undefined,
@@ -128,6 +161,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         poster_url: data.poster_url,
         banner_url: data.banner_url ?? null,
         featured: data.featured,
+        persianOriginal: data.persian_original === true,
       }
       // Save this public title record locally before the visitor returns Home.
       // The Home catalogue can then render it without waiting for a full-table query.
@@ -189,11 +223,12 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
       const nextLinks: Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>> = {
         subbed: {},
         dubbed: {},
+        persian: {},
       }
       for (const row of linkRows ?? []) {
         const version = row.version as DownloadVersion
         if (
-          (version === 'subbed' || version === 'dubbed')
+          (version === 'subbed' || version === 'dubbed' || version === 'persian')
           && ['360p', '480p', '720p', '1080p'].includes(row.quality)
           && typeof row.url === 'string'
           && row.url.trim()
@@ -202,18 +237,15 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         }
       }
       setDownloadLinks(nextLinks)
-      const currentSelectionExists = Boolean(nextLinks[selectedVersion]?.[selectedQuality])
-      if (!currentSelectionExists) {
-        const preferredSelections: [DownloadVersion, DownloadQuality][] = [
-          ['subbed', '720p'], ['subbed', '1080p'], ['subbed', '480p'], ['subbed', '360p'],
-          ['dubbed', '720p'], ['dubbed', '1080p'], ['dubbed', '480p'], ['dubbed', '360p'],
-        ]
-        const firstAvailable = preferredSelections.find(([version, quality]) => Boolean(nextLinks[version]?.[quality]))
-        if (firstAvailable) {
-          setSelectedVersion(firstAvailable[0])
-          setSelectedQuality(firstAvailable[1])
-        }
-      }
+      const preferredSelections: [DownloadVersion, DownloadQuality][] = item.persianOriginal
+        ? [['persian', '720p'], ['persian', '1080p'], ['persian', '480p'], ['persian', '360p']]
+        : [
+            ['subbed', '720p'], ['subbed', '1080p'], ['subbed', '480p'], ['subbed', '360p'],
+            ['dubbed', '720p'], ['dubbed', '1080p'], ['dubbed', '480p'], ['dubbed', '360p'],
+          ]
+      const firstAvailable = preferredSelections.find(([version, quality]) => Boolean(nextLinks[version]?.[quality]))
+      setSelectedVersion(firstAvailable?.[0] ?? (item.persianOriginal ? 'persian' : 'subbed'))
+      if (firstAvailable) setSelectedQuality(firstAvailable[1])
       setLoading(false)
 
 
@@ -267,14 +299,19 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
     if (recorded) lastRecordedRecentKey.current = userId + ':' + title.id
   }, [title, userId])
 
-  const availableSubbedQualities = downloadQualities.filter((quality) => Boolean(downloadLinks.subbed?.[quality.value]))
-  const availableDubbedQualities = downloadQualities.filter((quality) => Boolean(downloadLinks.dubbed?.[quality.value]))
-  const totalDownloadOptions = availableSubbedQualities.length + availableDubbedQualities.length
-  const requestedQualityAvailable = Boolean(downloadLinks[selectedVersion]?.[selectedQuality])
+  const availableSubbedQualities = title?.persianOriginal ? [] : downloadQualities.filter((quality) => Boolean(downloadLinks.subbed?.[quality.value]))
+  const availableDubbedQualities = title?.persianOriginal ? [] : downloadQualities.filter((quality) => Boolean(downloadLinks.dubbed?.[quality.value]))
+  const availablePersianQualities = title?.persianOriginal ? downloadQualities.filter((quality) => Boolean(downloadLinks.persian?.[quality.value])) : []
+  const totalDownloadOptions = availableSubbedQualities.length + availableDubbedQualities.length + availablePersianQualities.length
+  const requestedQualityAvailable = title?.persianOriginal
+    ? selectedVersion === 'persian' && Boolean(downloadLinks.persian?.[selectedQuality])
+    : selectedVersion !== 'persian' && Boolean(downloadLinks[selectedVersion]?.[selectedQuality])
   const activeDownloadVersion: DownloadVersion = requestedQualityAvailable
     ? selectedVersion
-    : availableSubbedQualities.length > 0 ? 'subbed' : 'dubbed'
-  const activeDownloadList = activeDownloadVersion === 'subbed' ? availableSubbedQualities : availableDubbedQualities
+    : title?.persianOriginal ? 'persian' : availableSubbedQualities.length > 0 ? 'subbed' : 'dubbed'
+  const activeDownloadList = activeDownloadVersion === 'persian'
+    ? availablePersianQualities
+    : activeDownloadVersion === 'subbed' ? availableSubbedQualities : availableDubbedQualities
   const activeDownloadQuality = activeDownloadList.find((quality) => quality.value === selectedQuality) ?? activeDownloadList[0]
   const castDisplay: DisplayPerson[] = peopleDirectoryReady
     ? titlePeople.filter((person) => person.role === 'actor').map((person) => ({ id: person.id, name: getPersonDisplayName(person), profilePosterUrl: person.profile_poster_url }))
@@ -284,6 +321,23 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
     : (title?.director ?? '').split(/\r?\n/).map((name, index) => ({ id: 'legacy-director-' + index, name: name.trim(), profilePosterUrl: null })).filter((person) => person.name)
   const isFavorite = Boolean(title && favoriteIds.includes(title.id))
   const returnTo = getSafeReturnPath()
+  // Use the configured wide banner unchanged. The poster transformer creates
+  // portrait crops, so it is only appropriate for the fallback poster.
+  const bannerImage = title?.banner_url || getPosterImageUrl(title?.poster_url, 1600)
+
+  // Mirror the banner source onto the document canvas so the artwork can also
+  // show through a transparent scrollbar gutter outside the layout viewport.
+  useEffect(() => {
+    const root = document.documentElement
+    if (!bannerImage) {
+      root.style.removeProperty('--title-page-banner-source')
+      return
+    }
+    root.style.setProperty('--title-page-banner-source', `url(${JSON.stringify(bannerImage)})`)
+    return () => {
+      root.style.removeProperty('--title-page-banner-source')
+    }
+  }, [bannerImage])
 
   const renderDownloadGroup = (
     version: DownloadVersion,
@@ -293,13 +347,13 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
   ) => (
     <div key={version} className="min-w-0">
       <div>
-        <h3 className="font-serif text-xl text-[var(--text)]">{translate(heading)}</h3>
-        <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{translate(description)}</p>
+        <h3 className="download-group-heading font-serif text-xl text-[var(--text)]">{translate(heading)}</h3>
+        <p className="download-group-description mt-2 text-sm leading-6 text-[var(--muted)]">{translate(description)}</p>
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-3" role="group" aria-label={heading + ' download qualities'}>
+      <div className="download-quality-grid mt-3 grid grid-cols-2 gap-2 sm:gap-3" role="group" aria-label={heading + ' download qualities'}>
         {availableQualities.map((quality, qualityIndex) => {
           const isSelected = selectedVersion === version && selectedQuality === quality.value
-          const versionLabel = translate(version === 'subbed' ? 'Subbed' : 'Dubbed')
+          const versionLabel = translate(version === 'persian' ? 'Persian original' : version === 'subbed' ? 'Subbed' : 'Dubbed')
           return (
             <button
               key={quality.value}
@@ -317,7 +371,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                   <span className="download-quality-radio" aria-hidden="true" />
                 )}
               </span>
-              <span className="download-quality-name">{quality.value} ({translate(quality.name)}) - {versionLabel}</span>
+              <span className="download-quality-name">{quality.value} ({translate(quality.name)}){version === 'persian' ? '' : ' - ' + versionLabel}</span>
               <span className="download-quality-description">{translate(quality.description)}</span>
               <span className="download-quality-meter" aria-label={translate('Quality level') + ' ' + (qualityIndex + 1) + ' ' + translate('of') + ' ' + availableQualities.length}>
                 {Array.from({ length: availableQualities.length }, (_, index) => (
@@ -334,12 +388,12 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
 
 
   return (
-    <main data-preloader-pending={loading || favoritesLoading ? 'true' : undefined} className="title-page-main relative isolate min-h-screen px-5 pb-24 pt-36 sm:px-8">
+    <main dir={getCurrentLocale() === 'fa' ? 'rtl' : 'ltr'} data-preloader-pending={loading || favoritesLoading ? 'true' : undefined} className="title-page-main relative isolate min-h-screen px-5 pb-24 pt-36 sm:px-8">
       {!loading && title && (
         <div className="title-page-banner" aria-hidden="true">
-          {(title.banner_url || title.poster_url) && (
+          {bannerImage && (
             <img
-              src={getPosterImageUrl(title.banner_url || title.poster_url, 1600)}
+              src={bannerImage}
               alt=""
               className="title-page-banner-image"
             />
@@ -348,34 +402,90 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
         </div>
       )}
       <div className="relative z-10 mx-auto max-w-6xl">
-        <a href={returnTo} onClick={handleTitlePageBack} className="inline-flex items-center gap-2 text-sm text-[var(--muted)] transition hover:text-[var(--text)]">← {translate("Back")}</a>
+        <a
+          href={returnTo}
+          onClick={handleTitlePageBack}
+          aria-label={translate("Back")}
+          className="back-navigation-button mb-7 inline-flex items-center gap-2 rounded-full border border-[var(--line)] px-4 py-2 text-sm text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]"
+        >
+          <span aria-hidden="true">←</span>
+          {translate("Back")}
+        </a>
         {loading ? (
           <div className="py-28 text-center text-sm text-[var(--muted)]">{translate("Loading title…")}</div>
         ) : loadError || !title ? (
-          <div className="mx-auto max-w-xl py-24 text-center"><h1 className="font-serif text-4xl text-[var(--text)]">{translate("Title unavailable")}</h1><p className="mt-4 text-sm leading-7 text-[var(--muted)]">{loadError}</p><a href={returnTo} onClick={handleTitlePageBack} className="mt-7 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">{translate("Back")}</a></div>
+          <div className="mx-auto max-w-xl py-24 text-center"><h1 className="font-serif text-4xl text-[var(--text)]">{translate("Title unavailable")}</h1><p className="mt-4 text-sm leading-7 text-[var(--muted)]">{loadError}</p><a href={returnTo} onClick={handleTitlePageBack} className="back-navigation-button mt-7 inline-flex rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-[#101628]">{translate("Back")}</a></div>
         ) : (
           <>
-            <motion.article initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55 }} className="mt-10 grid items-start gap-10 md:grid-cols-[minmax(184px,0.55fr)_1.45fr] md:gap-16">
-              <div className="mx-auto w-full max-w-[184px]">
+            <motion.article initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55 }} className="title-page-layout mt-10 grid items-start gap-10 md:grid-cols-[minmax(184px,0.55fr)_1.45fr] md:gap-16">
+              <div className="title-page-poster-column mx-auto w-full max-w-[184px]">
                 {title.poster_url ? <img src={getPosterImageUrl(title.poster_url, 360)} srcSet={getPosterImageSrcSet(title.poster_url)} sizes="184px" alt={translate('Poster for') + ' ' + title.title} className="aspect-[2/3] w-full rounded-xl border border-[var(--line)] object-cover shadow-2xl" /> : <div className="catalogue-artwork home-artwork artwork-0 aspect-[2/3] w-full rounded-xl"><span className="rounded-full border border-white/25 bg-black/20 px-3 py-1 text-[10px] uppercase tracking-[0.16em] text-white" >{translate(title.kind === 'movie' ? 'Movie' : 'Series')}</span></div>}
               </div>
-              <div className="flex flex-col justify-center py-1 md:min-h-[276px]">
-                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{translate(title.kind === 'movie' ? 'Movie' : 'Series')} · {branding.name} catalogue</p>
+              <div className="title-page-details flex min-w-0 flex-col justify-center py-1 md:min-h-[276px]">
+                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{branding.name} catalogue</p>
                 <h1 className="mt-5 font-serif text-4xl leading-tight text-[var(--text)] sm:text-5xl"><LocalizedTitle title={title} /></h1>
-                <p className="mt-5 text-sm text-[var(--muted)]">{title.year}{title.genre ? ' · ' + title.genre : ''}</p>
+                
                 {userId ? (
                   <button type="button" disabled={favoritesLoading} aria-pressed={isFavorite} onClick={() => void toggleFavorite(title.id)} className="favorite-action mt-5 self-start rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:bg-[var(--surface)] disabled:opacity-50">{translate(isFavorite ? '♥ Saved to favorites' : '♡ Add to favorites')}</button>
                 ) : (
                   <a href={localizePath("/register")} className="favorite-action mt-5 inline-flex self-start rounded-full border border-[var(--line)] px-6 py-3 text-sm font-medium text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]">{translate("Sign in to save")}</a>
                 )}
                 <div className="mt-8 h-px w-20 bg-[var(--accent)]/60" />
-                <div className="title-info-stack mt-8">
-                  <details className="title-info-accordion">
-                    <summary><span>{translate("About the movie")}</span><span className="title-info-summary-hint">{translate("Full description")}</span></summary>
-                    <div className="title-info-content">
-                      <p className="whitespace-pre-line text-sm leading-7 text-[var(--muted)]">{(getCurrentLocale() === 'fa' ? title.persianFullDescription : title.full_description) || translate('A full description for this title will be added soon.')}</p>
-                    </div>
-                  </details>
+              </div>
+              <div className="title-info-stack md:col-span-2">
+                  <div className="title-info-primary">
+                  <section className="title-info-accordion" aria-labelledby="title-description-heading">
+                    <button
+                      type="button"
+                      className="title-info-toggle"
+                      aria-expanded={descriptionExpanded}
+                      aria-controls="title-full-description"
+                      onClick={() => setDescriptionExpanded((expanded) => !expanded)}
+                    >
+                      <span className="title-info-toggle-copy">
+                        <span id="title-description-heading">{translate("About the movie")}</span>
+                        <span className="title-info-summary-hint">{translate("Full description")}</span>
+                      </span>
+                      <motion.span
+                        className="title-info-toggle-icon"
+                        aria-hidden="true"
+                      >
+                        <motion.span
+                          className="title-info-toggle-symbol title-info-toggle-plus"
+                          animate={{
+                            opacity: descriptionExpanded ? 0 : 1,
+                            scale: descriptionExpanded ? 0.65 : 1,
+                            rotate: descriptionExpanded ? 45 : 0,
+                          }}
+                          transition={{ duration: 0.22, ease: 'easeInOut' }}
+                        >+</motion.span>
+                        <motion.span
+                          className="title-info-toggle-symbol title-info-toggle-minus"
+                          animate={{
+                            opacity: descriptionExpanded ? 1 : 0,
+                            scale: descriptionExpanded ? 1 : 0.65,
+                            rotate: descriptionExpanded ? 0 : -45,
+                          }}
+                          transition={{ duration: 0.22, ease: 'easeInOut' }}
+                        >−</motion.span>
+                      </motion.span>
+                    </button>
+                    <motion.div
+                      id="title-full-description"
+                      className="title-info-content-clip"
+                      initial={false}
+                      animate={{
+                        height: descriptionExpanded ? 'auto' : 0,
+                        opacity: descriptionExpanded ? 1 : 0,
+                      }}
+                      transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+                      aria-hidden={!descriptionExpanded}
+                    >
+                      <div className="title-info-content">
+                        <p className="whitespace-pre-line text-base leading-8 text-start text-[var(--muted)]">{(getCurrentLocale() === 'fa' ? title.persianFullDescription : title.full_description) || translate('A full description for this title will be added soon.')}</p>
+                      </div>
+                    </motion.div>
+                  </section>
                   <section className="title-people-section" aria-labelledby="cast-heading">
                     <h2 id="cast-heading" className="title-people-heading">{translate("Cast")}</h2>
                     {castDisplay.length > 0 ? (
@@ -410,8 +520,13 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                       </div>
                     ) : <p className="text-sm text-[var(--muted)]">{translate("Director information will be added soon.")}</p>}
                   </section>
-                </div>
-
+                  </div>
+                  {adsEnabled ? (
+                    <div className="title-brief-column">
+                      <TitleBrief title={title} />
+                      <AdSlot placement="title-page-brief" variant="title-card" />
+                    </div>
+                  ) : <TitleBrief title={title} />}
               </div>
             </motion.article>
 
@@ -420,15 +535,15 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.12 }}
               aria-labelledby="download-heading"
-              className="download-panel mt-16"
+              className="download-panel mt-10"
             >
               <div className="download-panel-glow" aria-hidden="true" />
               <div className="relative z-10">
-                <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+                <div className="download-panel-header flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
                   <div>
                     <p className="download-eyebrow">{translate("Your viewing experience")}</p>
                     <h2 id="download-heading" className="mt-3 font-serif text-3xl text-[var(--text)] sm:text-4xl">{translate("Download")}</h2>
-                    <p className="mt-3 max-w-xl text-sm leading-7 text-[var(--muted)]">{translate("Choose a subtitled or Persian-dubbed version and select the picture quality you prefer.")}</p>
+                    <p className="download-panel-description mt-3 max-w-xl text-sm leading-7 text-[var(--muted)]">{translate(title.persianOriginal ? "Download the original Persian-language version in your preferred quality." : "Choose a subtitled or Persian-dubbed version and select the picture quality you prefer.")}</p>
                   </div>
                   <div className="download-format-chip">
                     <span className="download-format-dot" aria-hidden="true" />
@@ -438,26 +553,30 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                   </div>
                 </div>
 
-                <div className={availableSubbedQualities.length > 0 && availableDubbedQualities.length > 0 ? 'mt-8 grid gap-8 md:grid-cols-2' : 'mt-8 grid gap-8'}>
-                  {availableSubbedQualities.length > 0 && renderDownloadGroup(
-                    'subbed',
-                    'Subtitled',
-                    'Movie with Persian subtitles',
-                    availableSubbedQualities,
-                  )}
-                  {availableDubbedQualities.length > 0 && renderDownloadGroup(
-                    'dubbed',
-                    'Dubbed',
-                    'Movie dubbed in Persian',
-                    availableDubbedQualities,
-                  )}
+                <div className={availableSubbedQualities.length > 0 && availableDubbedQualities.length > 0 ? 'download-groups mt-6 grid gap-6 md:grid-cols-2' : 'download-groups mt-6 grid gap-6'}>
+                  {title.persianOriginal
+                    ? renderDownloadGroup('persian', 'Persian original', 'Original Persian-language release.', availablePersianQualities)
+                    : <>
+                        {availableSubbedQualities.length > 0 && renderDownloadGroup(
+                          'subbed',
+                          'Subtitled',
+                          'Movie with Persian subtitles',
+                          availableSubbedQualities,
+                        )}
+                        {availableDubbedQualities.length > 0 && renderDownloadGroup(
+                          'dubbed',
+                          'Dubbed',
+                          'Movie dubbed in Persian',
+                          availableDubbedQualities,
+                        )}
+                      </>}
                 </div>
 
                 <div className="download-action-row">
                   <div className="min-w-0">
                     <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">{translate("Selected quality")}</p>
                     <p className="mt-1 text-sm font-semibold text-[var(--text)]">
-                      {activeDownloadQuality ? activeDownloadQuality.value + ' (' + activeDownloadQuality.name + ') - ' + (activeDownloadVersion === 'subbed' ? 'Subbed' : 'Dubbed') : ''}
+                      {activeDownloadQuality ? activeDownloadQuality.value + ' (' + activeDownloadQuality.name + ')' + (activeDownloadVersion === 'persian' ? '' : ' - ' + (activeDownloadVersion === 'subbed' ? 'Subbed' : 'Dubbed')) : ''}
                     </p>
                   </div>
                   <a
@@ -475,7 +594,38 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                 </div>
               </div>
             </motion.section>}
-            {subtitleDownloads.length > 0 && <section className="mt-8 rounded-2xl border border-[var(--line)] bg-[var(--surface)]/70 p-5 sm:p-7" aria-labelledby="subtitle-downloads-heading">
+            {totalDownloadOptions === 0 && <motion.section
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.12 }}
+              aria-labelledby="coming-soon-heading"
+              dir={getCurrentLocale() === 'fa' ? 'rtl' : 'ltr'}
+              lang={getCurrentLocale()}
+              className="relative mt-10 overflow-hidden rounded-3xl border border-[var(--line)] bg-[var(--surface)]/80 px-6 py-10 text-center shadow-[0_20px_55px_rgba(0,0,0,.12)] sm:px-10 sm:py-12"
+            >
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent)] to-transparent" aria-hidden="true" />
+              <div className="relative mx-auto flex max-w-xl flex-col items-center">
+                <div className="grid h-16 w-16 place-items-center rounded-2xl border border-[var(--line)] bg-[var(--page)] text-[var(--accent)] shadow-inner">
+                  <svg viewBox="0 0 48 48" className="h-8 w-8" fill="none" aria-hidden="true">
+                    <circle cx="24" cy="25" r="15" stroke="currentColor" strokeWidth="1.8" />
+                    <path d="M24 16v9l6 4M18 5h12M24 5v5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M37 9l1.5 3.5L42 14l-3.5 1.5L37 19l-1.5-3.5L32 14l3.5-1.5L37 9Z" fill="currentColor" opacity=".8" />
+                  </svg>
+                </div>
+                <h2
+                  id="coming-soon-heading"
+                  className={getCurrentLocale() === 'fa'
+                    ? 'mt-5 text-3xl font-bold leading-relaxed tracking-normal text-[var(--text)] sm:text-4xl'
+                    : 'mt-5 font-serif text-4xl text-[var(--text)] sm:text-5xl'}
+                >
+                  {translate('Coming Soon')}
+                </h2>
+                <p className="mt-3 max-w-lg text-sm leading-8 text-[var(--muted)]">
+                  {translate('Download links for this title will be available here soon.')}
+                </p>
+              </div>
+            </motion.section>}
+            {subtitleDownloads.length > 0 && <section className="subtitle-download-panel mt-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)]/70 p-4 sm:p-5" aria-labelledby="subtitle-downloads-heading">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">{translate('Subtitle files')}</p>
                 <h2 id="subtitle-downloads-heading" className="mt-2 font-serif text-2xl text-[var(--text)]">{translate('Available subtitles')}</h2>

@@ -82,13 +82,13 @@ export default function AccountPage() {
   }
 
   if (checkingSession) {
-    return <main data-preloader-pending="true" className="account-page flex min-h-screen items-center justify-center px-4 pt-28 sm:px-6 sm:pt-32"><p className="text-sm text-[var(--muted)]">Opening your {branding.name} account…</p></main>
+    return <main data-preloader-pending="true" className="account-page flex min-h-screen items-center justify-center px-4 pt-28 sm:px-6 sm:pt-32"><p className="text-sm text-[var(--muted)]">{translate('Opening your Glacier account…').replace('Glacier', branding.name)}</p></main>
   }
 
   if (!signedIn) {
     return (
       <main className="account-page relative flex min-h-screen items-center justify-center px-4 pb-12 pt-28 sm:px-5 sm:pb-16 sm:pt-36">
-        <button type="button" onClick={goBack} className="glacier-focus absolute left-4 top-24 z-10 inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)]/80 px-4 py-2 text-sm font-medium text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--surface)] sm:left-8 sm:top-32">
+        <button type="button" onClick={goBack} className="back-navigation-button glacier-focus absolute left-4 top-24 z-10 inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)]/80 px-4 py-2 text-sm font-medium text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--surface)] sm:left-8 sm:top-32">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7" /></svg>
           {translate('Back')}
         </button>
@@ -108,13 +108,13 @@ export default function AccountPage() {
   return (
     <main data-preloader-pending={!catalogReady ? 'true' : undefined} className="account-page min-h-screen w-full min-w-0 overflow-x-clip px-4 pb-20 pt-28 sm:px-8 sm:pb-24 sm:pt-36">
       <div className="mx-auto w-full min-w-0 max-w-6xl">
-        <button type="button" onClick={goBack} className="glacier-focus mb-7 inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)]/80 px-4 py-2 text-sm font-medium text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--surface)] sm:mb-8">
+        <button type="button" onClick={goBack} className="back-navigation-button glacier-focus mb-7 inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)]/80 px-4 py-2 text-sm font-medium text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--surface)] sm:mb-8">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7" /></svg>
           {translate('Back')}
         </button>
         <motion.header initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="mx-auto w-full min-w-0 max-w-3xl px-1 text-center">
           <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--accent)] sm:text-xs sm:tracking-[0.25em]">{translate("Your own little corner of Glacier").replace("Glacier", branding.name)}</p>
-          <h1 className="mt-3 break-words font-serif text-[clamp(1.8rem,8vw,3rem)] leading-[1.12] text-[var(--text)] sm:text-5xl [overflow-wrap:anywhere]">{'Welcome back' + (emailName ? ', ' + emailName : '')}</h1>
+          <h1 className="mt-3 break-words font-serif text-[clamp(1.8rem,8vw,3rem)] leading-[1.12] text-[var(--text)] sm:text-5xl [overflow-wrap:anywhere]">{translate('Welcome back') + (emailName ? (getCurrentLocale() === 'fa' ? '، ' : ', ') + emailName : '')}</h1>
         </motion.header>
 
         <section aria-labelledby="account-favorites-heading" className="mt-12 sm:mt-16">
@@ -181,6 +181,14 @@ export default function AccountPage() {
                     </a>
                     <p className="mt-1 text-[10px] text-[var(--muted)]">{item.year} · {item.genre}</p>
                     {item.short_description && <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-[var(--muted)]">{(getCurrentLocale() === 'fa' ? item.persianShortDescription : item.short_description) || item.short_description}</p>}
+                    <button
+                      type="button"
+                      aria-pressed={favoriteIds.includes(item.id)}
+                      onClick={() => void toggleFavorite(item.id)}
+                      className="favorite-action mt-3 inline-flex min-h-9 w-full items-center justify-center rounded-full border border-[var(--line)] px-3 py-2 text-center text-xs font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:bg-[var(--surface)]"
+                    >
+                      {translate(favoriteIds.includes(item.id) ? '♥ Saved' : '♡ Add to favorites')}
+                    </button>
                   </motion.article>
                 ))}
               </div>
@@ -199,7 +207,7 @@ export default function AccountPage() {
             </div>
             <button type="button" onClick={() => void logOut()} disabled={signingOut} className="glacier-focus inline-flex min-h-12 w-full shrink-0 items-center justify-center rounded-full border border-red-400/50 bg-red-500 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-red-950/20 transition hover:-translate-y-0.5 hover:bg-red-600 hover:shadow-red-950/30 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:px-8">{translate(signingOut ? 'Signing out…' : 'Log out')}</button>
           </div>
-          {signOutError && <p role="alert" className="mt-3 text-left text-xs text-[var(--muted)] sm:text-right">{signOutError}</p>}
+          {signOutError && <p role="alert" className="mt-3 text-left text-xs text-[var(--muted)] sm:text-right">{translate(signOutError)}</p>}
         </section>
       </div>
     </main>
