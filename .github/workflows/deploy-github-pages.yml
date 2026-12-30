@@ -3,6 +3,7 @@ name: Deploy Glacier to GitHub Pages
 on:
   push:
     branches:
+      - main
       - feature/glacier-pr-5
   workflow_dispatch:
 
@@ -64,7 +65,7 @@ jobs:
           path: dist
 
   deploy:
-    if: github.ref == 'refs/heads/feature/glacier-pr-5'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/glacier-pr-5'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

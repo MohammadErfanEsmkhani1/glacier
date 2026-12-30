@@ -5,6 +5,7 @@ name: Validate Glacier build
 on:
   push:
     branches:
+      - main
       - feature/glacier-pages-admin-foundation
       - feature/ai-search-recommendations
     paths:
@@ -20,6 +21,7 @@ on:
       - ".github/workflows/validate-glacier-build.yml"
   pull_request:
     branches:
+      - main
       - redesign/movie-discovery
   workflow_dispatch:
 
