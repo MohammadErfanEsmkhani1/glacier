@@ -36,6 +36,7 @@ const CatalogTitleCard = memo(function CatalogTitleCard({
             alt={translate('Poster for') + ' ' + item.title}
             className="aspect-[2/3] w-full rounded-xl border border-[var(--line)] object-cover shadow-lg transition duration-300 group-hover:-translate-y-1"
             loading="lazy"
+            decoding="async"
           />
         ) : (
           <div className={'catalogue-artwork home-artwork artwork-' + (index % 4)}>
