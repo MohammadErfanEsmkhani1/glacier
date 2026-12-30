@@ -108,29 +108,39 @@ async function loadCatalog(force = false) {
       let translationsByTitle = new Map<string, { display_title: string; display_mode: 'persian_only' | 'original_and_persian'; short_description: string; full_description: string }>()
       let persianGenresByTitle = new Map<string, string>()
       if (getCurrentLocale() === 'fa') {
+        // Fetch title translations and their optional custom genres together.
+        // On databases that have not applied the genre migration yet, retry
+        // with the original translation columns so Persian titles still work.
+        let translationRows: Array<{
+          title_id: string
+          display_title: string
+          display_mode: 'persian_only' | 'original_and_persian'
+          short_description: string
+          full_description: string
+          persian_genre?: string | null
+        }> = []
         try {
-          const translationRows = await fetchAllPages((from, to) => client
+          translationRows = await fetchAllPages((from, to) => client
             .from('title_translations')
-            .select('title_id,display_title,display_mode,short_description,full_description')
+            .select('title_id,display_title,display_mode,short_description,full_description,persian_genre')
             .eq('language_code', 'fa')
             .order('title_id', { ascending: true })
             .range(from, to))
-          translationsByTitle = new Map(translationRows.map((row) => [row.title_id, row] as const))
         } catch (error) {
-          console.info('Persian title translations are not available yet:', error instanceof Error ? error.message : error)
+          console.info('Combined Persian title translations are not available yet; retrying the base translation fields:', error instanceof Error ? error.message : error)
+          try {
+            translationRows = await fetchAllPages((from, to) => client
+              .from('title_translations')
+              .select('title_id,display_title,display_mode,short_description,full_description')
+              .eq('language_code', 'fa')
+              .order('title_id', { ascending: true })
+              .range(from, to))
+          } catch (fallbackError) {
+            console.info('Persian title translations are not available yet:', fallbackError instanceof Error ? fallbackError.message : fallbackError)
+          }
         }
-        try {
-          const genreRows = await fetchAllPages((from, to) => client
-            .from('title_translations')
-            .select('title_id,persian_genre')
-            .eq('language_code', 'fa')
-            .order('title_id', { ascending: true })
-            .range(from, to))
-          persianGenresByTitle = new Map(genreRows.map((row) => [row.title_id, row.persian_genre ?? ''] as const))
-        } catch (error) {
-          // Older databases keep serving existing Persian title fields; only custom genres are unavailable.
-          console.info('Admin-managed Persian genres are not available yet:', error instanceof Error ? error.message : error)
-        }
+        translationsByTitle = new Map(translationRows.map((row) => [row.title_id, row] as const))
+        persianGenresByTitle = new Map(translationRows.map((row) => [row.title_id, row.persian_genre ?? ''] as const))
       }
 
       cachedTitles = catalogRows.map((item) => {

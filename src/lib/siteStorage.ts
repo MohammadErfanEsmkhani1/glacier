@@ -396,6 +396,73 @@ export function replaceBrandName(value: string, siteName: string) {
   return value.replace(/\bGlacier\b/g, siteName)
 }
 
+type StoredSectionRow = {
+  section_key: string
+  title?: string | null
+  description?: string | null
+  eyebrow?: string | null
+  button_text?: string | null
+  supporting_text?: string | null
+  extra_copy?: Record<string, unknown> | null
+}
+
+// All visible sections share one base-content request and, on Persian pages,
+// one translation request. This prevents every hook from opening its own
+// Supabase round trip while preserving the existing per-section fallbacks.
+let siteSectionsRequest: Promise<Map<string, StoredSectionRow>> | null = null
+let persianSectionTranslationsRequest: Promise<Map<string, StoredSectionRow>> | null = null
+
+function invalidateSectionCopyRequests() {
+  siteSectionsRequest = null
+  persianSectionTranslationsRequest = null
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('glacier:site-copy-updated', invalidateSectionCopyRequests)
+  window.addEventListener('storage', (event: StorageEvent) => {
+    if (event.key === 'glacier-site-copy' || event.key === null) {
+      invalidateSectionCopyRequests()
+    }
+  })
+}
+
+function loadSiteSections() {
+  if (!supabase) return Promise.resolve(new Map<string, StoredSectionRow>())
+  if (!siteSectionsRequest) {
+    siteSectionsRequest = (async () => {
+      const { data, error } = await supabase
+        .from('site_sections')
+        .select('section_key,title,description,eyebrow,button_text,supporting_text,extra_copy')
+      if (error) throw error
+      return new Map((data ?? []).map((row) => [row.section_key, row as StoredSectionRow]))
+    })().catch((error: unknown) => {
+      siteSectionsRequest = null
+      throw error
+    })
+  }
+  return siteSectionsRequest
+}
+
+function loadPersianSectionTranslations() {
+  if (!supabase) return Promise.resolve(new Map<string, StoredSectionRow>())
+  if (!persianSectionTranslationsRequest) {
+    persianSectionTranslationsRequest = (async () => {
+      const { data, error } = await supabase
+        .from('site_section_translations')
+        .select('section_key,title,description,eyebrow,button_text,supporting_text,extra_copy')
+        .eq('language_code', 'fa')
+      if (error) throw error
+      return new Map((data ?? []).map((row) => [row.section_key, row as StoredSectionRow]))
+    })().catch((error: unknown) => {
+      // Keep the failure shared across mounted hooks; the next content update
+      // or page visit can retry without starting a request for every section.
+      console.info('Persian section copy is not available yet:', error instanceof Error ? error.message : error)
+      return new Map<string, StoredSectionRow>()
+    })
+  }
+  return persianSectionTranslationsRequest
+}
+
 export function useSectionCopy(key: string) {
   const branding = useSiteBranding()
   const [copy, setCopy] = useState<SiteCopy>(() => readSectionCopy(key))
@@ -409,10 +476,8 @@ export function useSectionCopy(key: string) {
       try {
         const fallback = defaultCopy[key] ?? { title: '', description: '' }
         let nextCopy = readSectionCopy(key)
-        const { data, error } = await supabase.from('site_sections')
-          .select('title,description,eyebrow,button_text,supporting_text,extra_copy')
-          .eq('section_key', key).maybeSingle()
-        if (!error && data) {
+        const data = (await loadSiteSections()).get(key)
+        if (data) {
           const savedExtras = Object.fromEntries(
             Object.entries((data.extra_copy ?? {}) as Record<string, string>)
               .filter(([, value]) => typeof value !== 'string' || value.trim().length > 0)
@@ -427,18 +492,11 @@ export function useSectionCopy(key: string) {
             supportingText: data.supporting_text?.trim() ? data.supporting_text : fallback.supportingText || '',
             extras: { ...(fallback.extras ?? {}), ...savedExtras },
           }
-        } else if (error) {
-          console.error('Glacier section copy could not be loaded:', error.message)
         }
 
         if (getCurrentLocale() === 'fa') {
-          const { data: translation, error: translationError } = await supabase
-            .from('site_section_translations')
-            .select('title,description,eyebrow,button_text,supporting_text,extra_copy')
-            .eq('section_key', key)
-            .eq('language_code', 'fa')
-            .maybeSingle()
-          if (!translationError && translation) {
+          const translation = (await loadPersianSectionTranslations()).get(key)
+          if (translation) {
             nextCopy = {
               ...nextCopy,
               title: translation.title?.trim() ? translation.title : nextCopy.title,
@@ -454,8 +512,6 @@ export function useSectionCopy(key: string) {
                 ),
               },
             }
-          } else if (translationError) {
-            console.info('Persian section copy is not available yet:', translationError.message)
           }
         }
 
@@ -468,12 +524,16 @@ export function useSectionCopy(key: string) {
     }
     void load()
     const refresh = () => { void load() }
+    const refreshFromStorage = (event: StorageEvent) => {
+      if (event.key !== 'glacier-site-copy' && event.key !== null) return
+      refresh()
+    }
     window.addEventListener('glacier:site-copy-updated', refresh)
-    window.addEventListener('storage', refresh)
+    window.addEventListener('storage', refreshFromStorage)
     return () => {
       active = false
       window.removeEventListener('glacier:site-copy-updated', refresh)
-      window.removeEventListener('storage', refresh)
+      window.removeEventListener('storage', refreshFromStorage)
     }
   }, [key])
   const localizedBrandName = getLocalizedBrandName(branding)

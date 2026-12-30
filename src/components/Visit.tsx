@@ -6,6 +6,7 @@ import { useFavorites } from '../lib/favorites'
 import { useSectionCopy, useSiteBranding } from '../lib/siteStorage'
 import LocalizedTitle from './LocalizedTitle'
 import { getCurrentLocale, localizePath, translate, translateGenres } from '../lib/i18n'
+import { getPosterImageSrcSet, getPosterImageUrl } from '../lib/imagekit'
 
 export default function Visit() {
   const isPersian = getCurrentLocale() === 'fa'
@@ -49,7 +50,7 @@ export default function Visit() {
       {items.map((item, index) => (
         <article key={item.id} className="min-w-0">
           <a href={getTitleUrl(item)} className="group block rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]">
-            {item.poster_url ? <img src={item.poster_url} alt={translate('Poster for') + ' ' + item.title} className="aspect-[2/3] w-full rounded-xl border border-[var(--line)] object-cover shadow-lg transition group-hover:-translate-y-1" loading="lazy" /> : <div className={'catalogue-artwork home-artwork artwork-' + (index % 4)}><span className="rounded-full border border-white/25 bg-black/20 px-2 py-1 text-[8px] uppercase tracking-[0.16em] text-white" >{translate(item.kind === 'movie' ? 'Movie' : 'Series')}</span></div>}
+            {item.poster_url ? <img src={getPosterImageUrl(item.poster_url, 360)} srcSet={getPosterImageSrcSet(item.poster_url)} sizes="(min-width: 768px) 176px, (min-width: 640px) calc((100vw - 7rem) / 3), calc((100vw - 4.5rem) / 2)" alt={translate('Poster for') + ' ' + item.title} className="aspect-[2/3] w-full rounded-xl border border-[var(--line)] object-cover shadow-lg transition group-hover:-translate-y-1" loading="lazy" decoding="async" /> : <div className={'catalogue-artwork home-artwork artwork-' + (index % 4)}><span className="rounded-full border border-white/25 bg-black/20 px-2 py-1 text-[8px] uppercase tracking-[0.16em] text-white" >{translate(item.kind === 'movie' ? 'Movie' : 'Series')}</span></div>}
             <h3 className="mt-3 font-serif text-lg leading-tight text-[var(--text)] group-hover:text-[var(--accent)]" ><LocalizedTitle title={item} /></h3>
           </a>
           <p className="mt-1 text-[10px] text-[var(--muted)]">{item.year} · {translateGenres(item.genre, item.persianGenre)}</p>
