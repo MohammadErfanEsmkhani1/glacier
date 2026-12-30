@@ -180,13 +180,28 @@ export const defaultCopy: Record<string, SiteCopy> = {
     eyebrow: 'Your personal space',
     supportingText: 'Your latest watches and the titles you most recently saved.',
     extras: {
+      accountBadge: 'account',
+      panelTitle: 'Your watchlist, all in one place.',
+      panelDescription: 'Save films for later and pick up where your discovery journey left off.',
+      favoriteTitle: 'Favourite movies & series',
+      favoriteDescription: 'Build a personal collection of stories you want to remember.',
+      recentTitle: 'Recently viewed',
+      recentDescription: 'Find the titles you explored recently without searching again.',
+      visitorButtonText: 'Sign in / Create account ↗',
+      footnote: 'You can still explore recommendations without an account.',
       recentEyebrow: 'Pick up where you left off',
       favoritesEyebrow: 'Freshly saved',
       recentHeading: 'Recently watched',
       favoritesHeading: 'Recently added to favorites',
+      favoritesLinkText: 'View all ↗',
       emptyRecentMessage: 'Your recently watched titles will appear here as you visit title pages.',
       emptyFavoritesMessage: 'Your favorite titles will appear here when you save them from the catalogue.',
     },
+  },
+  dnaTasteInvitation: {
+    title: 'DNA Taste',
+    description: 'Find your movie taste with DNA Taste.',
+    buttonText: 'Explore your DNA taste',
   },
   about: {
     title: 'Great stories deserve to be found, remembered, and shared.',
@@ -398,15 +413,19 @@ export function useSectionCopy(key: string) {
           .select('title,description,eyebrow,button_text,supporting_text,extra_copy')
           .eq('section_key', key).maybeSingle()
         if (!error && data) {
+          const savedExtras = Object.fromEntries(
+            Object.entries((data.extra_copy ?? {}) as Record<string, string>)
+              .filter(([, value]) => typeof value !== 'string' || value.trim().length > 0)
+          )
           nextCopy = {
             ...fallback,
             ...nextCopy,
-            title: data.title ?? fallback.title,
-            description: data.description ?? fallback.description,
-            eyebrow: data.eyebrow || fallback.eyebrow || '',
-            buttonText: data.button_text || fallback.buttonText || '',
-            supportingText: data.supporting_text || fallback.supportingText || '',
-            extras: { ...(fallback.extras ?? {}), ...((data.extra_copy ?? {}) as Record<string, string>) },
+            title: data.title?.trim() ? data.title : fallback.title,
+            description: data.description?.trim() ? data.description : fallback.description,
+            eyebrow: data.eyebrow?.trim() ? data.eyebrow : fallback.eyebrow || '',
+            buttonText: data.button_text?.trim() ? data.button_text : fallback.buttonText || '',
+            supportingText: data.supporting_text?.trim() ? data.supporting_text : fallback.supportingText || '',
+            extras: { ...(fallback.extras ?? {}), ...savedExtras },
           }
         } else if (error) {
           console.error('Glacier section copy could not be loaded:', error.message)

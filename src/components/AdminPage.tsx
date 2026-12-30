@@ -473,24 +473,27 @@ export default function AdminPage() {
       setDownloadLinks(linksByTitle)
       setDownloadTitleId((current) => loadedTitles.some((item) => item.id === current) ? current : '')
       const hiddenExtras: Record<string, string[]> = {
-        myMovies: ['visitorButtonText', 'accountBadge', 'panelTitle', 'panelDescription', 'favoriteTitle', 'favoriteDescription', 'recentTitle', 'recentDescription', 'footnote', 'memberButtonText', 'favoritesLinkText'],
         categories: ['allFilterLabel', 'moviesFilterLabel', 'seriesFilterLabel', 'allHeading', 'moviesHeading', 'seriesHeading', 'searchPlaceholder', 'resultSingular', 'resultPlural', 'emptyMessage'],
       }
       const nextCopy = { ...defaultCopy }
       for (const item of sectionResult.data ?? []) {
         if (item.section_key === 'loading') continue
         const fallback = defaultCopy[item.section_key] ?? { title: '', description: '' }
+        const savedExtras = Object.fromEntries(
+          Object.entries((item.extra_copy ?? {}) as Record<string, string>)
+            .filter(([, value]) => typeof value !== 'string' || value.trim().length > 0)
+        )
         const extras = Object.fromEntries(
-          Object.entries({ ...(fallback.extras ?? {}), ...((item.extra_copy ?? {}) as Record<string, string>) })
+          Object.entries({ ...(fallback.extras ?? {}), ...savedExtras })
             .filter(([field]) => !hiddenExtras[item.section_key]?.includes(field))
         )
         nextCopy[item.section_key] = {
           ...fallback,
-          title: item.title ?? fallback.title,
-          description: item.section_key === 'myMovies' ? fallback.description : item.description ?? fallback.description,
-          eyebrow: item.eyebrow || fallback.eyebrow || '',
-          buttonText: item.section_key === 'myMovies' ? '' : item.button_text || fallback.buttonText || '',
-          supportingText: item.supporting_text || fallback.supportingText || '',
+          title: item.title?.trim() ? item.title : fallback.title,
+          description: item.description?.trim() ? item.description : fallback.description,
+          eyebrow: item.eyebrow?.trim() ? item.eyebrow : fallback.eyebrow || '',
+          buttonText: item.button_text?.trim() ? item.button_text : fallback.buttonText || '',
+          supportingText: item.supporting_text?.trim() ? item.supporting_text : fallback.supportingText || '',
           extras,
         }
       }
@@ -516,14 +519,18 @@ export default function AdminPage() {
       )
       for (const item of sectionTranslationsResult.data ?? []) {
         const fallback = nextPersianCopy[item.section_key] ?? { title: '', description: '' }
+        const savedExtras = Object.fromEntries(
+          Object.entries((item.extra_copy ?? {}) as Record<string, string>)
+            .filter(([, value]) => typeof value !== 'string' || value.trim().length > 0)
+        )
         nextPersianCopy[item.section_key] = {
           ...fallback,
-          title: item.title ?? fallback.title,
-          description: item.description ?? fallback.description,
-          eyebrow: item.eyebrow ?? fallback.eyebrow ?? '',
-          buttonText: item.button_text ?? fallback.buttonText ?? '',
-          supportingText: item.supporting_text ?? fallback.supportingText ?? '',
-          extras: { ...(fallback.extras ?? {}), ...((item.extra_copy ?? {}) as Record<string, string>) },
+          title: item.title?.trim() ? item.title : fallback.title,
+          description: item.description?.trim() ? item.description : fallback.description,
+          eyebrow: item.eyebrow?.trim() ? item.eyebrow : fallback.eyebrow || '',
+          buttonText: item.button_text?.trim() ? item.button_text : fallback.buttonText || '',
+          supportingText: item.supporting_text?.trim() ? item.supporting_text : fallback.supportingText || '',
+          extras: { ...(fallback.extras ?? {}), ...savedExtras },
         }
       }
       setPersianCopy(nextPersianCopy)
@@ -1475,19 +1482,43 @@ export default function AdminPage() {
           </div>
           <div className="admin-panel">
             <h2 className="font-serif text-2xl text-[var(--text)]">{translateAdminText("My movies")}</h2>
-            <p className="mt-2 text-sm text-[var(--muted)]">{translateAdminText("Edit the section heading and signed-in shelves. The visitor card stays fixed.")}</p>
+            <p className="mt-2 text-sm text-[var(--muted)]">{translateAdminText("Edit the visitor introduction and the signed-in shelves.")}</p>
             <div className="mt-5 grid gap-4 md:grid-cols-2">
               <label className="admin-label">{translateAdminText("Eyebrow")}<input value={activeCopy.myMovies?.eyebrow ?? ''} onChange={(e) => updateCopyField('myMovies', 'eyebrow', e.target.value)} className="admin-field" /></label>
               <label className="admin-label">{translateAdminText("Section title")}<input value={activeCopy.myMovies?.title ?? ''} onChange={(e) => updateCopyField('myMovies', 'title', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">{translateAdminText("Visitor introduction")}<textarea rows={2} value={activeCopy.myMovies?.description ?? ''} onChange={(e) => updateCopyField('myMovies', 'description', e.target.value)} className="admin-field" /></label>
               <label className="admin-label md:col-span-2">{translateAdminText("Signed-in description")}<textarea rows={2} value={activeCopy.myMovies?.supportingText ?? ''} onChange={(e) => updateCopyField('myMovies', 'supportingText', e.target.value)} className="admin-field" /></label>
+              <div className="md:col-span-2 mt-2"><h3 className="text-sm font-semibold text-[var(--text)]">{translateAdminText("Visitor card copy")}</h3></div>
+              {([
+                ['accountBadge', 'Account badge suffix'],
+                ['panelTitle', 'Watchlist card heading'],
+                ['panelDescription', 'Watchlist card description'],
+                ['favoriteTitle', 'Favorites card heading'],
+                ['favoriteDescription', 'Favorites card description'],
+                ['recentTitle', 'Recently viewed card heading'],
+                ['recentDescription', 'Recently viewed card description'],
+                ['visitorButtonText', 'Visitor sign-in button'],
+                ['footnote', 'Visitor footnote'],
+              ] as const).map(([field, label]) => <label key={field} className="admin-label">{translateAdminText(label)}<textarea rows={field.toLowerCase().includes('description') || field === 'footnote' ? 2 : 1} value={activeCopy.myMovies?.extras?.[field] ?? ''} onChange={(e) => updateCopyExtra('myMovies', field, e.target.value)} className="admin-field" /></label>)}
+              <div className="md:col-span-2 mt-2"><h3 className="text-sm font-semibold text-[var(--text)]">{translateAdminText("Signed-in shelves")}</h3></div>
               {([
                 ['recentEyebrow', 'Recently watched eyebrow'],
                 ['favoritesEyebrow', 'Favorites eyebrow'],
                 ['recentHeading', 'Recently watched heading'],
                 ['favoritesHeading', 'Favorites heading'],
+                ['favoritesLinkText', 'Favorites link text'],
                 ['emptyRecentMessage', 'Empty recently watched message'],
                 ['emptyFavoritesMessage', 'Empty favorites message'],
               ] as const).map(([field, label]) => <label key={field} className="admin-label">{translateAdminText(label)}<textarea rows={field.includes('Message') ? 2 : 1} value={activeCopy.myMovies?.extras?.[field] ?? ''} onChange={(e) => updateCopyExtra('myMovies', field, e.target.value)} className="admin-field" /></label>)}
+            </div>
+          </div>
+          <div className="admin-panel">
+            <h2 className="font-serif text-2xl text-[var(--text)]">{translateAdminText("DNA Taste invitation")}</h2>
+            <p className="mt-2 text-sm text-[var(--muted)]">{translateAdminText("Edit the label, sentence and button shown in the DNA Taste invitation on the home page.")}</p>
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <label className="admin-label">{translateAdminText("Invitation label")}<input value={activeCopy.dnaTasteInvitation?.title ?? ''} onChange={(e) => updateCopyField('dnaTasteInvitation', 'title', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label md:col-span-2">{translateAdminText("Invitation sentence")}<textarea rows={3} value={activeCopy.dnaTasteInvitation?.description ?? ''} onChange={(e) => updateCopyField('dnaTasteInvitation', 'description', e.target.value)} className="admin-field" /></label>
+              <label className="admin-label">{translateAdminText("Invitation button")}<input value={activeCopy.dnaTasteInvitation?.buttonText ?? ''} onChange={(e) => updateCopyField('dnaTasteInvitation', 'buttonText', e.target.value)} className="admin-field" /></label>
             </div>
           </div>
           <div className="admin-panel">

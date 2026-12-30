@@ -618,6 +618,26 @@ const adminFa: Record<string, string> = {
   "Browse all titles count": "نمایش همه {count} عنوان",
   "Searching Wikipedia…": "در حال جست‌وجو در ویکی‌پدیا…",
   "Searching English and Persian Wikipedia for matching titles. Please wait.": "در حال جست‌وجوی عنوان‌های منطبق در ویکی‌پدیای انگلیسی و فارسی هستیم. لطفاً صبر کنید."
+
+  "Edit the visitor introduction and the signed-in shelves.": "معرفی بازدیدکنندگان و فهرست‌های کاربران واردشده را ویرایش کنید.",
+  "Visitor introduction": "معرفی بازدیدکننده",
+  "Visitor card copy": "متن کارت بازدیدکننده",
+  "Account badge suffix": "پسوند نشان حساب",
+  "Watchlist card heading": "عنوان کارت فهرست تماشا",
+  "Watchlist card description": "توضیح کارت فهرست تماشا",
+  "Favorites card heading": "عنوان کارت علاقه‌مندی‌ها",
+  "Favorites card description": "توضیح کارت علاقه‌مندی‌ها",
+  "Recently viewed card heading": "عنوان کارت بازدیدهای اخیر",
+  "Recently viewed card description": "توضیح کارت بازدیدهای اخیر",
+  "Visitor sign-in button": "متن دکمه ورود بازدیدکننده",
+  "Visitor footnote": "توضیح کوتاه بازدیدکننده",
+  "Signed-in shelves": "فهرست‌های کاربران واردشده",
+  "Favorites link text": "متن پیوند علاقه‌مندی‌ها",
+  "DNA Taste invitation": "دعوت به کشف سلیقه DNA",
+  "Edit the label, sentence and button shown in the DNA Taste invitation on the home page.": "برچسب، جمله و دکمه دعوت سلیقه DNA در صفحه اصلی را ویرایش کنید.",
+  "Invitation label": "برچسب دعوت",
+  "Invitation sentence": "جمله دعوت",
+  "Invitation button": "دکمه دعوت",
 }
 
 export default adminFa

@@ -29,6 +29,7 @@ export default function Visit() {
     refreshing: listsRefreshing,
   } = useFavorites()
   const copy = useSectionCopy('myMovies')
+  const dnaInvitationCopy = useSectionCopy('dnaTasteInvitation')
   const branding = useSiteBranding()
 
   // Prefer account-scoped cached title records so the recent shelf never has
@@ -76,7 +77,7 @@ export default function Visit() {
         <SectionHeading
           eyebrow={copy.eyebrow || 'Your personal space'}
           title={copy.title || 'My movies'}
-          intro={translate("Keep the stories you love close. Your favourites and recently viewed titles will live here when you create an account.")}
+          intro={copy.description || translate("Keep the stories you love close. Your favourites and recently viewed titles will live here when you create an account.")}
         />
 
         <motion.div
@@ -91,10 +92,10 @@ export default function Visit() {
             <div aria-hidden="true" className="absolute -right-5 -top-5 h-44 w-44 rounded-full border border-white/15" />
             <div aria-hidden="true" className="absolute bottom-[-5rem] left-[-3rem] h-52 w-52 rounded-full bg-[#f1bf79]/10 blur-3xl" />
             <div className="relative">
-              <span className="inline-flex rounded-full border border-[#78d8ce]/30 bg-[#78d8ce]/10 px-3 py-1.5 text-[9px] font-semibold uppercase tracking-[0.2em] text-[#c9f3ec]">{branding.name} account</span>
-              <h3 className="mt-8 max-w-xs font-serif text-4xl leading-tight text-white">{translate('Your watchlist, all in one place.')}</h3>
+              <span className="inline-flex rounded-full border border-[#78d8ce]/30 bg-[#78d8ce]/10 px-3 py-1.5 text-[9px] font-semibold uppercase tracking-[0.2em] text-[#c9f3ec]">{branding.name} {copy.extras?.accountBadge || translate("account")}</span>
+              <h3 className="mt-8 max-w-xs font-serif text-4xl leading-tight text-white">{copy.extras?.panelTitle || translate('Your watchlist, all in one place.')}</h3>
             </div>
-            <p className="relative mt-8 max-w-xs text-sm leading-6 text-slate-100/75">{translate('Save films for later and pick up where your discovery journey left off.')}</p>
+            <p className="relative mt-8 max-w-xs text-sm leading-6 text-slate-100/75">{copy.extras?.panelDescription || translate('Save films for later and pick up where your discovery journey left off.')}</p>
           </div>
 
           <div className="flex flex-col justify-center bg-[#142b3b]/60 p-8 md:p-10">
@@ -102,19 +103,19 @@ export default function Visit() {
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#f18f80]/12 text-[#f5a394]">
                 <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M20.8 8.7c0 5.1-8.8 10.1-8.8 10.1S3.2 13.8 3.2 8.7A4.2 4.2 0 0111 6.2l1 1 1-1a4.2 4.2 0 017.8 2.5Z" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </div>
-              <div><h3 className="text-base font-semibold text-white">{translate('Favourite movies & series')}</h3><p className="mt-1 text-sm leading-6 text-slate-300/70">{translate('Build a personal collection of stories you want to remember.')}</p></div>
+              <div><h3 className="text-base font-semibold text-white">{copy.extras?.favoriteTitle || translate('Favourite movies & series')}</h3><p className="mt-1 text-sm leading-6 text-slate-300/70">{copy.extras?.favoriteDescription || translate('Build a personal collection of stories you want to remember.')}</p></div>
             </div>
             <div className="my-7 h-px bg-[#78d8ce]/15" />
             <div className="flex items-start gap-4">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#f1bf79]/12 text-[#f1bf79]">
                 <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3.2 2" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </div>
-              <div><h3 className="text-base font-semibold text-white">{translate('Recently viewed')}</h3><p className="mt-1 text-sm leading-6 text-slate-300/70">{translate('Find the titles you explored recently without searching again.')}</p></div>
+              <div><h3 className="text-base font-semibold text-white">{copy.extras?.recentTitle || translate('Recently viewed')}</h3><p className="mt-1 text-sm leading-6 text-slate-300/70">{copy.extras?.recentDescription || translate('Find the titles you explored recently without searching again.')}</p></div>
             </div>
             <a href={localizePath("/register")} className="glacier-focus mt-8 inline-flex w-fit items-center gap-3 rounded-full bg-[#a28dff] px-6 py-3.5 text-sm font-semibold text-[#101628] transition hover:-translate-y-0.5 hover:bg-[#b5a5ff]">
-              {translate('Sign in / Create account ↗')} <span aria-hidden="true">↗</span>
+              {copy.extras?.visitorButtonText || translate('Sign in / Create account ↗')}
             </a>
-            <p className="mt-5 text-xs leading-5 text-slate-300/55">{translate('You can still explore recommendations without an account.')}</p>
+            <p className="mt-5 text-xs leading-5 text-slate-300/55">{copy.extras?.footnote || translate('You can still explore recommendations without an account.')}</p>
           </div>
         </motion.div>
           </>
@@ -142,13 +143,11 @@ export default function Visit() {
               <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -left-12 h-52 w-52 rounded-full bg-[#a28dff]/10 blur-3xl" />
               <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
                 <div className="max-w-3xl">
-                  <p className="text-[9px] font-semibold uppercase tracking-[.28em] text-[#9be2d8]">{translate('DNA Taste')}</p>
+                  <p className="text-[9px] font-semibold uppercase tracking-[.28em] text-[#9be2d8]">{dnaInvitationCopy.title || translate('DNA Taste')}</p>
                   <span aria-hidden="true" className="mt-3 block font-serif text-5xl leading-none text-[#9be2d8]/60">“</span>
                   <blockquote>
                     <p dir={isPersian ? 'rtl' : 'ltr'} className="max-w-3xl font-serif text-xl italic leading-relaxed text-white sm:text-2xl">
-                      {getCurrentLocale() === 'fa'
-                        ? <>سلیقه سینمایی خود را در <bdi dir="ltr" className="inline-block">DNA</bdi> خود جویا باشید</>
-                        : translate('Find your movie taste with DNA Taste.')}
+                      {dnaInvitationCopy.description || translate('Find your movie taste with DNA Taste.')}
                     </p>
                   </blockquote>
                 </div>
@@ -156,7 +155,7 @@ export default function Visit() {
                   href={localizePath('/ai-discovery?tab=dna')} dir={isPersian ? 'rtl' : 'ltr'}
                   className="glacier-focus inline-flex w-fit shrink-0 items-center justify-center gap-3 rounded-full border border-[#b7fff0]/20 bg-[#9be2d8] px-6 py-3.5 text-sm font-semibold text-[#102333] shadow-[0_10px_28px_rgba(120,216,206,.18)] transition hover:-translate-y-0.5 hover:bg-[#b7fff0]"
                 >
-                  {isPersian ? 'کاوش در سلیقه‌ی DNA' : translate('Explore DNA Taste')}
+                  {dnaInvitationCopy.buttonText || (isPersian ? 'کاوش در سلیقه‌ی DNA' : translate('Explore DNA Taste'))}
                   <span aria-hidden="true" className="text-base">↗</span>
                 </a>
               </div>
@@ -164,7 +163,7 @@ export default function Visit() {
             <section aria-labelledby="latest-favorites-heading" className="mt-12">
               <div className="mb-6 flex items-end justify-between gap-4">
                 <div><p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--accent)]">{copy.extras?.favoritesEyebrow || 'Freshly saved'}</p><h3 id="latest-favorites-heading" className="mt-2 font-serif text-3xl text-[var(--text)]">{copy.extras?.favoritesHeading || 'Recently added to favorites'}</h3></div>
-                <a href={localizePath("/account")} className="text-xs font-medium text-[var(--muted)] transition hover:text-[var(--text)]">{translate('View all ↗')}</a>
+                <a href={localizePath("/account")} className="text-xs font-medium text-[var(--muted)] transition hover:text-[var(--text)]">{copy.extras?.favoritesLinkText || translate('View all ↗')}</a>
               </div>
               <div className="rounded-3xl border border-[var(--line)] bg-[var(--surface)]/60 p-5 sm:p-8">
                 {favoritesLoading ? <p className="py-8 text-center text-sm text-[var(--muted)]">{translate('Loading your favorites…')}</p> : favoriteTitles.length ? titleGrid(favoriteTitles) : <p className="py-8 text-center text-sm leading-6 text-[var(--muted)]">{copy.extras?.emptyFavoritesMessage || 'Your favorite titles will appear here when you save them from the catalogue.'}</p>}
