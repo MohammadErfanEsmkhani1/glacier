@@ -93,7 +93,10 @@ function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleT
     )}
     <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
       <label className="inline-flex w-fit max-w-full items-center gap-2 text-sm text-[var(--muted)]"><input type="checkbox" checked={value.featured} onChange={(e) => onChange('featured', e.target.checked)} /> {translateAdminText("Feature on the home page")}</label>
-      <label className="inline-flex w-fit max-w-full items-center gap-2 text-sm text-[var(--muted)]"><input type="checkbox" checked={value.persianOriginal ?? false} onChange={(e) => onChange('persianOriginal', e.target.checked)} /> {translateAdminText("Persian original (no subtitles or dubbing)")}</label>
+      <button type="button" aria-pressed={value.persianOriginal ?? false} onClick={() => onChange('persianOriginal', !(value.persianOriginal ?? false))} className={value.persianOriginal ? "inline-flex w-fit max-w-full items-center gap-2 rounded-full border border-[var(--accent)] bg-[var(--accent)]/10 px-3 py-2 text-sm font-medium text-[var(--text)] transition" : "inline-flex w-fit max-w-full items-center gap-2 rounded-full border border-[var(--line)] px-3 py-2 text-sm text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]"}>
+        <span aria-hidden="true" className="font-semibold">{value.persianOriginal ? '✓' : '+'}</span>
+        {translateAdminText("Persian original (no subtitles or dubbing)")}
+      </button>
     </div>
   </>
 }
