@@ -594,6 +594,37 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
                 </div>
               </div>
             </motion.section>}
+            {totalDownloadOptions === 0 && <motion.section
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.12 }}
+              aria-labelledby="coming-soon-heading"
+              dir={getCurrentLocale() === 'fa' ? 'rtl' : 'ltr'}
+              lang={getCurrentLocale()}
+              className="relative mt-10 overflow-hidden rounded-3xl border border-[var(--line)] bg-[var(--surface)]/80 px-6 py-10 text-center shadow-[0_20px_55px_rgba(0,0,0,.12)] sm:px-10 sm:py-12"
+            >
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent)] to-transparent" aria-hidden="true" />
+              <div className="relative mx-auto flex max-w-xl flex-col items-center">
+                <div className="grid h-16 w-16 place-items-center rounded-2xl border border-[var(--line)] bg-[var(--page)] text-[var(--accent)] shadow-inner">
+                  <svg viewBox="0 0 48 48" className="h-8 w-8" fill="none" aria-hidden="true">
+                    <circle cx="24" cy="25" r="15" stroke="currentColor" strokeWidth="1.8" />
+                    <path d="M24 16v9l6 4M18 5h12M24 5v5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M37 9l1.5 3.5L42 14l-3.5 1.5L37 19l-1.5-3.5L32 14l3.5-1.5L37 9Z" fill="currentColor" opacity=".8" />
+                  </svg>
+                </div>
+                <h2
+                  id="coming-soon-heading"
+                  className={getCurrentLocale() === 'fa'
+                    ? 'mt-5 text-3xl font-bold leading-relaxed tracking-normal text-[var(--text)] sm:text-4xl'
+                    : 'mt-5 font-serif text-4xl text-[var(--text)] sm:text-5xl'}
+                >
+                  {translate('Coming Soon')}
+                </h2>
+                <p className="mt-3 max-w-lg text-sm leading-8 text-[var(--muted)]">
+                  {translate('Download links for this title will be available here soon.')}
+                </p>
+              </div>
+            </motion.section>}
             {subtitleDownloads.length > 0 && <section className="subtitle-download-panel mt-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)]/70 p-4 sm:p-5" aria-labelledby="subtitle-downloads-heading">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">{translate('Subtitle files')}</p>

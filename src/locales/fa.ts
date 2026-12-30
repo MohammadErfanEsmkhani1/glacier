@@ -98,6 +98,8 @@ const fa: Record<string, string> = {
   "Dubbed": "دوبله",
   "Movie with Persian subtitles": "فیلم با زیرنویس فارسی",
   "Movie dubbed in Persian": "فیلم با دوبله فارسی",
+  "Coming Soon": "به‌زودی",
+  "Download links for this title will be available here soon.": "پیوندهای دانلود این عنوان به‌زودی در همین بخش قرار می‌گیرند.",
   "Persian original": "نسخهٔ اصلی فارسی",
   "Original Persian-language release.": "نسخهٔ اصلی فارسی این عنوان.",
   "Download the original Persian-language version in your preferred quality.": "نسخهٔ اصلی فارسی را با کیفیت دلخواه دریافت کنید.",
