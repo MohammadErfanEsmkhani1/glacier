@@ -137,24 +137,24 @@ export default function Visit() {
             </section>
             <section
               aria-label={translate('DNA Taste invitation')}
-              className="relative my-12 overflow-hidden rounded-[2rem] border border-[#78d8ce]/20 bg-[linear-gradient(125deg,#142c3d_0%,#17283a_52%,#282843_100%)] px-6 py-8 shadow-[0_24px_70px_rgba(0,0,0,.2)] sm:px-10 sm:py-9"
+              className="relative my-12 overflow-hidden rounded-[2rem] border border-[#4b9f98]/20 bg-[linear-gradient(125deg,#f0faf8_0%,#f2f6fb_52%,#f5f2fb_100%)] px-6 py-8 shadow-[0_24px_70px_rgba(15,35,50,.08)] dark:border-[#78d8ce]/20 dark:bg-[linear-gradient(125deg,#142c3d_0%,#17283a_52%,#282843_100%)] dark:shadow-[0_24px_70px_rgba(0,0,0,.2)] sm:px-10 sm:py-9"
             >
-              <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-20 h-56 w-56 rounded-full border border-[#78d8ce]/15" />
-              <div aria-hidden="true" className="pointer-events-none absolute -right-1 -top-11 h-40 w-40 rounded-full border border-[#78d8ce]/10" />
+              <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-20 h-56 w-56 rounded-full border border-[#4b9f98]/15 dark:border-[#78d8ce]/15" />
+              <div aria-hidden="true" className="pointer-events-none absolute -right-1 -top-11 h-40 w-40 rounded-full border border-[#4b9f98]/10 dark:border-[#78d8ce]/10" />
               <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -left-12 h-52 w-52 rounded-full bg-[#a28dff]/10 blur-3xl" />
               <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
                 <div className="max-w-3xl">
-                  <p className="text-[9px] font-semibold uppercase tracking-[.28em] text-[#9be2d8]">{dnaInvitationCopy.title || translate('DNA Taste')}</p>
-                  <span aria-hidden="true" className="mt-3 block font-serif text-5xl leading-none text-[#9be2d8]/60">“</span>
+                  <p className="text-[9px] font-semibold uppercase tracking-[.28em] text-[#397e78] dark:text-[#9be2d8]">{dnaInvitationCopy.title || translate('DNA Taste')}</p>
+                  <span aria-hidden="true" className="mt-3 block font-serif text-5xl leading-none text-[#397e78]/45 dark:text-[#9be2d8]/60">“</span>
                   <blockquote>
-                    <p dir={isPersian ? 'rtl' : 'ltr'} className="max-w-3xl font-serif text-xl italic leading-relaxed text-white sm:text-2xl">
+                    <p dir={isPersian ? 'rtl' : 'ltr'} className="max-w-3xl font-serif text-xl italic leading-relaxed text-[#263c4b] dark:text-white sm:text-2xl">
                       {dnaInvitationCopy.description || translate('Find your movie taste with DNA Taste.')}
                     </p>
                   </blockquote>
                 </div>
                 <a
                   href={localizePath('/ai-discovery?tab=dna')} dir={isPersian ? 'rtl' : 'ltr'}
-                  className="glacier-focus inline-flex w-fit shrink-0 items-center justify-center gap-3 rounded-full border border-[#b7fff0]/20 bg-[#9be2d8] px-6 py-3.5 text-sm font-semibold text-[#102333] shadow-[0_10px_28px_rgba(120,216,206,.18)] transition hover:-translate-y-0.5 hover:bg-[#b7fff0]"
+                  className="glacier-focus inline-flex w-fit shrink-0 items-center justify-center gap-3 rounded-full border border-[#276f69]/20 bg-[#287c74] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_10px_28px_rgba(25,90,85,.14)] transition hover:-translate-y-0.5 hover:bg-[#206b64] dark:border-[#b7fff0]/20 dark:bg-[#9be2d8] dark:text-[#102333] dark:shadow-[0_10px_28px_rgba(120,216,206,.18)] dark:hover:bg-[#b7fff0]"
                 >
                   {dnaInvitationCopy.buttonText || (isPersian ? 'کاوش در سلیقه‌ی DNA' : translate('Explore DNA Taste'))}
                   <span aria-hidden="true" className="text-base">↗</span>
