@@ -638,6 +638,11 @@ const adminFa: Record<string, string> = {
   "Invitation label": "برچسب دعوت",
   "Invitation sentence": "جمله دعوت",
   "Invitation button": "دکمه دعوت",
+  "Persian original (no subtitles or dubbing)": "نسخهٔ اصلی فارسی (بدون زیرنویس یا دوبله)",
+  "Persian original": "نسخهٔ اصلی فارسی",
+  "Original Persian-language release.": "نسخهٔ اصلی فارسی این عنوان.",
+  "Add download links for the original Persian-language release.": "پیوندهای دانلود نسخهٔ اصلی فارسی این عنوان را اضافه کنید.",
+  "Available download formats depend on the title type.": "نوع پیوندهای دانلود به نوع عنوان بستگی دارد.",
   "Heart": "قلب",
   "Sunburst": "خورشید درخشان",
 }
