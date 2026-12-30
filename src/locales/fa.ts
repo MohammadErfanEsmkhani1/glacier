@@ -1,4 +1,5 @@
 const fa: Record<string, string> = {
+  'Titles in the catalogue': 'عنوان در مجموعه',
   'The Godfather': 'پدرخوانده',
   'The Shawshank Redemption': 'رستگاری در شاوشنک',
   'Pulp Fiction': 'داستان عامه‌پسند',

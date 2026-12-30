@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react'
 import { getCurrentLocale, localizePath, translate } from '../lib/i18n'
+import { supabase } from '../lib/supabase'
 
 type Feature = {
   number: string
@@ -51,6 +53,30 @@ const features: Feature[] = [
 
 export default function AboutPage() {
   const isPersian = getCurrentLocale() === 'fa'
+  const [catalogueCount, setCatalogueCount] = useState<number | null>(null)
+
+  useEffect(() => {
+    let active = true
+    const loadCatalogueCount = async () => {
+      if (!supabase) return
+      try {
+        const { count, error } = await supabase
+          .from('titles')
+          .select('id', { count: 'exact', head: true })
+        if (!active || error || count === null) return
+        setCatalogueCount(count)
+      } catch {
+        // Keep the stat unobtrusive when the catalogue count cannot be read.
+      }
+    }
+
+    void loadCatalogueCount()
+    window.addEventListener('glacier:catalogue-updated', loadCatalogueCount)
+    return () => {
+      active = false
+      window.removeEventListener('glacier:catalogue-updated', loadCatalogueCount)
+    }
+  }, [])
 
   return (
     <main
@@ -82,6 +108,14 @@ export default function AboutPage() {
             >
               {translate('Explore Detective')}
             </a>
+          </div>
+          <div className="mt-7 flex justify-center">
+            <div className="inline-flex items-center gap-4 rounded-full border border-[var(--line)] bg-[var(--surface)] px-5 py-3 shadow-sm">
+              <span dir="ltr" className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent)]">
+                {catalogueCount === null ? '—' : new Intl.NumberFormat(isPersian ? 'fa-IR' : 'en-US').format(catalogueCount)}
+              </span>
+              <span className="text-sm font-medium text-[var(--muted)]">{translate('Titles in the catalogue')}</span>
+            </div>
           </div>
         </header>
 

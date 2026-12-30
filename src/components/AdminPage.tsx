@@ -214,6 +214,10 @@ export default function AdminPage() {
   const [palette, setPalette] = useState<Palette>(getPalette())
   const [notice, setNotice] = useState('')
   const [adminDialog, setAdminDialog] = useState<AdminDialogContent | null>(null)
+  const [statisticsOpen, setStatisticsOpen] = useState(false)
+  const [statisticsLoading, setStatisticsLoading] = useState(false)
+  const [statisticsError, setStatisticsError] = useState('')
+  const [adminStatistics, setAdminStatistics] = useState<{ catalogueTitleCount: number; signedInAccountCount: number } | null>(null)
   const [pendingDeleteTitleId, setPendingDeleteTitleId] = useState<string | null>(null)
   const [pendingDeletePersonId, setPendingDeletePersonId] = useState<string | null>(null)
   const closeAdminDialog = useCallback(() => setAdminDialog(null), [])
@@ -278,6 +282,15 @@ export default function AdminPage() {
     document.addEventListener('keydown', handleEscape)
     return () => document.removeEventListener('keydown', handleEscape)
   }, [personModalOpen])
+
+  useEffect(() => {
+    if (!statisticsOpen) return
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setStatisticsOpen(false)
+    }
+    document.addEventListener('keydown', handleEscape)
+    return () => document.removeEventListener('keydown', handleEscape)
+  }, [statisticsOpen])
 
   const updateDraft: DraftUpdater = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }))
   const updateAddDraft: DraftUpdater = <K extends keyof Draft>(key: K, value: Draft[K]) => setAddDraft((current) => ({ ...current, [key]: value }))
@@ -1251,6 +1264,34 @@ export default function AdminPage() {
     if (outcome) setAdminDialog(outcome)
   }
 
+  const openAdminStatistics = async () => {
+    setStatisticsOpen(true)
+    setStatisticsLoading(true)
+    setStatisticsError('')
+    setAdminStatistics(null)
+
+    try {
+      if (!supabase) throw new Error('Supabase is not configured.')
+      const { data, error } = await supabase.rpc('get_glacier_admin_statistics')
+      if (error) throw error
+
+      const row = Array.isArray(data) ? data[0] : data
+      if (!row) throw new Error('The statistics function returned no data.')
+      const result = row as { catalogue_title_count?: unknown; signed_in_account_count?: unknown }
+      const catalogueTitleCount = Number(result.catalogue_title_count)
+      const signedInAccountCount = Number(result.signed_in_account_count)
+      if (!Number.isFinite(catalogueTitleCount) || !Number.isFinite(signedInAccountCount)) {
+        throw new Error('The statistics response was incomplete.')
+      }
+
+      setAdminStatistics({ catalogueTitleCount, signedInAccountCount })
+    } catch {
+      setStatisticsError('Statistics are unavailable. Apply the latest Supabase migration, then try again.')
+    } finally {
+      setStatisticsLoading(false)
+    }
+  }
+
   const currentTabLabel = adminTabGroups.flatMap((group) => group.items).find(([key]) => key === tab)?.[1] ?? 'Catalogue'
 
   return (
@@ -1260,7 +1301,18 @@ export default function AdminPage() {
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--accent)]">{translateAdminText("Glacier control room")}</p>
           <div className="mt-3 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div><h1 className="font-serif text-5xl text-[var(--text)]">{translateAdminText("Admin panel")}</h1><p className="mt-3 text-sm text-[var(--muted)]">{translateAdminText("Manage your shared Glacier catalogue and website content.")}</p></div>
-            <span className="w-fit rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-medium text-[var(--text)]">{translateAdminText("Supabase connected")}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={statisticsOpen}
+                onClick={() => void openAdminStatistics()}
+                className="admin-secondary"
+              >
+                {translateAdminText("Statistics")}
+              </button>
+              <span className="w-fit rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-medium text-[var(--text)]">{translateAdminText("Supabase connected")}</span>
+            </div>
           </div>
 
           <AdminSectionNavigation
@@ -1696,6 +1748,82 @@ export default function AdminPage() {
           </div>
         </div>
       </div>
+      {statisticsOpen && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setStatisticsOpen(false)
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="admin-statistics-heading"
+            className="admin-panel w-full max-w-lg shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 id="admin-statistics-heading" className="font-serif text-2xl text-[var(--text)]">
+                  {translateAdminText("Glacier statistics")}
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
+                  {translateAdminText("View the current catalogue and member totals.")}
+                </p>
+              </div>
+              <button
+                type="button"
+                autoFocus
+                aria-label={translateAdminText("Close statistics")}
+                onClick={() => setStatisticsOpen(false)}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--line)] text-[var(--text)] transition hover:border-[var(--accent)] hover:bg-[var(--page)]"
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-4 w-4">
+                  <path d="m18 6-12 12M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            {statisticsLoading && (
+              <p role="status" className="mt-6 rounded-xl border border-[var(--line)] bg-[var(--page)]/60 px-4 py-5 text-sm text-[var(--muted)]">
+                {translateAdminText("Loading statistics…")}
+              </p>
+            )}
+            {statisticsError && (
+              <p role="alert" className="mt-6 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-4 text-sm leading-6 text-[var(--muted)]">
+                {translateAdminText(statisticsError)}
+              </p>
+            )}
+            {adminStatistics && (
+              <>
+                <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-2xl border border-[var(--line)] bg-[var(--page)]/60 p-5">
+                    <p className="text-xs font-medium text-[var(--muted)]">{translateAdminText("Catalogue titles")}</p>
+                    <p dir="ltr" className="mt-3 font-mono text-4xl font-semibold tabular-nums text-[var(--accent)]">
+                      {new Intl.NumberFormat(isPersianAdmin ? 'fa-IR' : 'en-US').format(adminStatistics.catalogueTitleCount)}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-[var(--line)] bg-[var(--page)]/60 p-5">
+                    <p className="text-xs font-medium text-[var(--muted)]">{translateAdminText("Accounts that have signed in")}</p>
+                    <p dir="ltr" className="mt-3 font-mono text-4xl font-semibold tabular-nums text-[var(--accent)]">
+                      {new Intl.NumberFormat(isPersianAdmin ? 'fa-IR' : 'en-US').format(adminStatistics.signedInAccountCount)}
+                    </p>
+                  </div>
+                </div>
+                <p className="mt-4 text-xs leading-6 text-[var(--muted)]">
+                  {translateAdminText("The signed-in total counts accounts that have signed in at least once; it is not a live online-user count.")}
+                </p>
+              </>
+            )}
+
+            <div className="mt-6 flex justify-end">
+              <button type="button" onClick={() => setStatisticsOpen(false)} className="admin-primary">
+                {translateAdminText("Close")}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
       <AdminFeedbackLayer busy={isSaving} dialog={adminDialog} onConfirm={confirmPendingDelete} onClose={closeAdminDialog} />
     </main>
   )
