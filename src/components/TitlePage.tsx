@@ -110,6 +110,7 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
       setTitlePeople([])
       setPeopleDirectoryReady(false)
       setDescriptionExpanded(false)
+      setDownloadLinks({})
       if (!supabase) {
         if (active) { setLoadError(`The ${branding.name} catalogue is not connected.`); setLoading(false) }
         return
@@ -302,7 +303,9 @@ export default function TitlePage({ titleId, titleSlug }: TitlePageProps) {
   const availableDubbedQualities = title?.persianOriginal ? [] : downloadQualities.filter((quality) => Boolean(downloadLinks.dubbed?.[quality.value]))
   const availablePersianQualities = title?.persianOriginal ? downloadQualities.filter((quality) => Boolean(downloadLinks.persian?.[quality.value])) : []
   const totalDownloadOptions = availableSubbedQualities.length + availableDubbedQualities.length + availablePersianQualities.length
-  const requestedQualityAvailable = Boolean(downloadLinks[selectedVersion]?.[selectedQuality])
+  const requestedQualityAvailable = title?.persianOriginal
+    ? selectedVersion === 'persian' && Boolean(downloadLinks.persian?.[selectedQuality])
+    : selectedVersion !== 'persian' && Boolean(downloadLinks[selectedVersion]?.[selectedQuality])
   const activeDownloadVersion: DownloadVersion = requestedQualityAvailable
     ? selectedVersion
     : title?.persianOriginal ? 'persian' : availableSubbedQualities.length > 0 ? 'subbed' : 'dubbed'
