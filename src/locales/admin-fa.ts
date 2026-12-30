@@ -638,6 +638,8 @@ const adminFa: Record<string, string> = {
   "Invitation label": "برچسب دعوت",
   "Invitation sentence": "جمله دعوت",
   "Invitation button": "دکمه دعوت",
+  "Heart": "قلب",
+  "Sunburst": "خورشید درخشان",
 }
 
 export default adminFa

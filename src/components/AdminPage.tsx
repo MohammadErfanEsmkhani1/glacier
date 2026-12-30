@@ -94,6 +94,15 @@ function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleT
   </>
 }
 
+const cardIconOptions = [
+  { value: '✳', label: 'Sparkle' },
+  { value: '✦', label: 'Star' },
+  { value: '♡', label: 'Heart' },
+  { value: '◇', label: 'Diamond' },
+  { value: '❄', label: 'Snowflake' },
+  { value: '☼', label: 'Sunburst' },
+] as const
+
 const pageLabels: Record<string, string> = { home: 'Home', categories: 'Categories', 'ai-discovery': 'AI Discovery', login: 'Sign in', register: 'Registration' }
 const fontMimeTypes: Record<LanguageFontFormat, string> = {
   woff2: 'font/woff2',
@@ -1545,7 +1554,11 @@ export default function AdminPage() {
                   <label className="admin-label">{translateAdminText("Short description")}<input value={activeCopy[key]?.description ?? ''} onChange={(e) => updateCopyField(key, 'description', e.target.value)} className="admin-field" /></label>
                   <label className="admin-label md:col-span-2">{translateAdminText("Full card description")}<textarea rows={4} value={activeCopy[key]?.extras?.detail ?? ''} onChange={(e) => updateCopyExtra(key, 'detail', e.target.value)} className="admin-field" /></label>
                   <label className="admin-label">{translateAdminText("Card number")}<input value={activeCopy[key]?.extras?.number ?? ''} onChange={(e) => updateCopyExtra(key, 'number', e.target.value)} className="admin-field" /></label>
-                  <label className="admin-label">{translateAdminText("Card icon / symbol")}<input value={activeCopy[key]?.extras?.symbol ?? ''} onChange={(e) => updateCopyExtra(key, 'symbol', e.target.value)} className="admin-field" /></label>
+                  <label className="admin-label">{translateAdminText("Card icon / symbol")}
+                    <select value={activeCopy[key]?.extras?.symbol ?? '✳'} onChange={(e) => updateCopyExtra(key, 'symbol', e.target.value)} className="admin-field">
+                      {cardIconOptions.map((option) => <option key={option.value} value={option.value}>{option.value} · {translateAdminText(option.label)}</option>)}
+                    </select>
+                  </label>
                   <label className="admin-label">{translateAdminText("Accent colour")}<input type="color" value={activeCopy[key]?.extras?.accent ?? '#78d8ce'} onChange={(e) => updateCopyExtra(key, 'accent', e.target.value)} className="admin-field h-12 p-1" /></label>
                 </div>
               </details>)}
