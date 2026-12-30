@@ -14,11 +14,12 @@ import { applyPalette, applySiteBranding, defaultBranding, defaultCopy, defaultS
 import AdminSectionNavigation, { adminTabGroups, type AdminTab } from './AdminSectionNavigation'
 
 type DownloadQuality = '360p' | '480p' | '720p' | '1080p'
-type DownloadVersion = 'subbed' | 'dubbed'
-const downloadVersions: DownloadVersion[] = ['subbed', 'dubbed']
+type DownloadVersion = 'subbed' | 'dubbed' | 'persian'
+const downloadVersions: DownloadVersion[] = ['subbed', 'dubbed', 'persian']
+const standardDownloadVersions: DownloadVersion[] = ['subbed', 'dubbed']
 const downloadQualities: DownloadQuality[] = ['360p', '480p', '720p', '1080p']
 type Draft = Omit<CatalogTitle, 'id'> & { id?: string; actorIds: string[]; directorIds: string[] }
-const emptyDraft: Draft = { title: '', persianTitle: '', persianGenre: '', persianDisplayMode: 'persian_only', persianShortDescription: '', persianFullDescription: '', kind: 'movie', year: new Date().getFullYear(), genre: '', short_description: '', full_description: '', actors: '', director: '', actorIds: [], directorIds: [], poster_url: null, banner_url: null, featured: false }
+const emptyDraft: Draft = { title: '', persianOriginal: false, persianTitle: '', persianGenre: '', persianDisplayMode: 'persian_only', persianShortDescription: '', persianFullDescription: '', kind: 'movie', year: new Date().getFullYear(), genre: '', short_description: '', full_description: '', actors: '', director: '', actorIds: [], directorIds: [], poster_url: null, banner_url: null, featured: false }
 
 function matchesTitleSearch(item: CatalogTitle, query: string) {
   const normalizedQuery = normalizeSearchText(query)
@@ -90,7 +91,10 @@ function TitleFormFields({ value, onChange, people, peopleDirectoryReady, titleT
         <label className="admin-label">{translateAdminText("Directors")}<textarea rows={3} value={value.director} onChange={(e) => onChange('director', e.target.value)} className="admin-field" placeholder={translateAdminText("Add directors, one per line.")} /></label>
       </div>
     )}
-    <label className="inline-flex w-fit max-w-full items-center gap-2 text-sm text-[var(--muted)]"><input type="checkbox" checked={value.featured} onChange={(e) => onChange('featured', e.target.checked)} /> {translateAdminText("Feature on the home page")}</label>
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+      <label className="inline-flex w-fit max-w-full items-center gap-2 text-sm text-[var(--muted)]"><input type="checkbox" checked={value.featured} onChange={(e) => onChange('featured', e.target.checked)} /> {translateAdminText("Feature on the home page")}</label>
+      <label className="inline-flex w-fit max-w-full items-center gap-2 text-sm text-[var(--muted)]"><input type="checkbox" checked={value.persianOriginal ?? false} onChange={(e) => onChange('persianOriginal', e.target.checked)} /> {translateAdminText("Persian original (no subtitles or dubbing)")}</label>
+    </div>
   </>
 }
 
@@ -158,6 +162,7 @@ export default function AdminPage() {
   const [downloadDraft, setDownloadDraft] = useState<Record<DownloadVersion, Record<DownloadQuality, string>>>({
     subbed: { '360p': '', '480p': '', '720p': '', '1080p': '' },
     dubbed: { '360p': '', '480p': '', '720p': '', '1080p': '' },
+    persian: { '360p': '', '480p': '', '720p': '', '1080p': '' },
   })
   const [draft, setDraft] = useState<Draft>(emptyDraft)
   const [copy, setCopy] = useState<Record<string, SiteCopy>>(defaultCopy)
@@ -406,7 +411,7 @@ export default function AdminPage() {
     if (!item) return
     setEditTitleId(item.id)
     const titleCredits = titlePeopleByTitle[item.id] ?? { actorIds: [], directorIds: [] }
-    setDraft({ slug: item.slug, title: item.title, persianTitle: item.persianTitle ?? '', persianGenre: item.persianGenre ?? '', persianDisplayMode: item.persianDisplayMode ?? 'persian_only', persianShortDescription: item.persianShortDescription ?? '', persianFullDescription: item.persianFullDescription ?? '', kind: item.kind, year: item.year, genre: item.genre, short_description: item.short_description, full_description: item.full_description, actors: item.actors, director: item.director, actorIds: titleCredits.actorIds, directorIds: titleCredits.directorIds, poster_url: item.poster_url, banner_url: item.banner_url ?? null, featured: item.featured })
+    setDraft({ slug: item.slug, title: item.title, persianTitle: item.persianTitle ?? '', persianGenre: item.persianGenre ?? '', persianDisplayMode: item.persianDisplayMode ?? 'persian_only', persianShortDescription: item.persianShortDescription ?? '', persianFullDescription: item.persianFullDescription ?? '', kind: item.kind, year: item.year, genre: item.genre, short_description: item.short_description, full_description: item.full_description, actors: item.actors, director: item.director, actorIds: titleCredits.actorIds, directorIds: titleCredits.directorIds, poster_url: item.poster_url, banner_url: item.banner_url ?? null, featured: item.featured, persianOriginal: item.persianOriginal ?? false })
     setEditSearch('')
     setEditSearchOpen(false)
   }
@@ -418,7 +423,7 @@ export default function AdminPage() {
     }
     try {
       const [catalogResult, sectionResult, pageResult, settingsResult, adsSettingsResult, downloadResult, peopleResult, titlePeopleResult, titleTranslationsResult, persianGenreResult, sectionTranslationsResult, pageTranslationsResult, fontsResult] = await Promise.all([
-        supabase.from('titles').select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured,created_at').order('release_year', { ascending: false }).order('created_at', { ascending: false }),
+        supabase.from('titles').select('id,slug,title,kind,release_year,genre,short_description,full_description,actors,director,poster_url,banner_url,featured,persian_original,created_at').order('release_year', { ascending: false }).order('created_at', { ascending: false }),
         supabase.from('site_sections').select('section_key,title,description,eyebrow,button_text,supporting_text,extra_copy'),
         supabase.from('site_pages').select('slug,seo_title,seo_description'),
         supabase.from('site_settings').select('palette,site_name,site_name_fa,brand_icon,brand_tagline').eq('id', true).maybeSingle(),
@@ -446,7 +451,7 @@ export default function AdminPage() {
       const translationByTitle = new Map((titleTranslationsResult.data ?? []).map((row) => [row.title_id, row] as const))
       const loadedTitles = (catalogResult.data ?? []).map((item) => {
         const translation = translationByTitle.get(item.id)
-        return { id: item.id, slug: item.slug, title: item.title, persianTitle: translation?.display_title ?? '', persianGenre: persianGenreByTitle.get(item.id) ?? '', persianDisplayMode: (translation?.display_mode as 'persian_only' | 'original_and_persian' | undefined) ?? 'persian_only', persianShortDescription: translation?.short_description ?? '', persianFullDescription: translation?.full_description ?? '', kind: item.kind, year: item.release_year ?? 0, genre: item.genre, short_description: item.short_description ?? '', full_description: item.full_description ?? '', actors: item.actors ?? '', director: item.director ?? '', poster_url: item.poster_url, banner_url: item.banner_url ?? null, featured: item.featured, createdAt: item.created_at ?? undefined }
+        return { id: item.id, slug: item.slug, title: item.title, persianTitle: translation?.display_title ?? '', persianGenre: persianGenreByTitle.get(item.id) ?? '', persianDisplayMode: (translation?.display_mode as 'persian_only' | 'original_and_persian' | undefined) ?? 'persian_only', persianShortDescription: translation?.short_description ?? '', persianFullDescription: translation?.full_description ?? '', kind: item.kind, year: item.release_year ?? 0, genre: item.genre, short_description: item.short_description ?? '', full_description: item.full_description ?? '', actors: item.actors ?? '', director: item.director ?? '', poster_url: item.poster_url, banner_url: item.banner_url ?? null, featured: item.featured, persianOriginal: item.persian_original === true, createdAt: item.created_at ?? undefined }
       })
       setTitles(loadedTitles)
       if (peopleResult.error || titlePeopleResult.error) {
@@ -684,7 +689,7 @@ export default function AdminPage() {
           const directorNames = peopleDirectoryReady
             ? formDraft.directorIds.map((id) => people.find((person) => person.id === id)).filter((person): person is Person => Boolean(person)).map(getPersonDisplayName)
             : formDraft.director.split(/\r?\n/).map((name) => name.trim()).filter(Boolean)
-          const payload = { title: normalizedTitle, slug, kind: formDraft.kind, release_year: formDraft.year, genre: formDraft.genre, short_description: formDraft.short_description, full_description: formDraft.full_description, actors: actorNames.join('\n'), director: directorNames.join('\n'), description: formDraft.short_description, poster_url: formDraft.poster_url, banner_url: formDraft.banner_url, featured: formDraft.featured }
+          const payload = { title: normalizedTitle, slug, kind: formDraft.kind, release_year: formDraft.year, genre: formDraft.genre, short_description: formDraft.short_description, full_description: formDraft.full_description, actors: actorNames.join('\n'), director: directorNames.join('\n'), description: formDraft.short_description, poster_url: formDraft.poster_url, banner_url: formDraft.banner_url, featured: formDraft.featured, persian_original: Boolean(formDraft.persianOriginal) }
 
           let savedTitleId = targetId
           let titleSaveError: string | null = null
@@ -898,11 +903,13 @@ export default function AdminPage() {
     const links = downloadLinks[downloadTitleId] ?? {}
     const subbed = links.subbed ?? {}
     const dubbed = links.dubbed ?? {}
+    const persian = links.persian ?? {}
     setDownloadDraft({
       subbed: { '360p': subbed['360p'] ?? '', '480p': subbed['480p'] ?? '', '720p': subbed['720p'] ?? '', '1080p': subbed['1080p'] ?? '' },
       dubbed: { '360p': dubbed['360p'] ?? '', '480p': dubbed['480p'] ?? '', '720p': dubbed['720p'] ?? '', '1080p': dubbed['1080p'] ?? '' },
+      persian: { '360p': persian['360p'] ?? '', '480p': persian['480p'] ?? '', '720p': persian['720p'] ?? '', '1080p': persian['1080p'] ?? '' },
     })
-  }, [downloadTitleId, downloadLinks])
+  }, [downloadTitleId, downloadLinks, selectedDownloadTitle?.persianOriginal])
 
   const saveDownloadLinks = async () => {
     if (!supabase || !downloadTitleId || savingDownloadLinks) return
@@ -911,7 +918,8 @@ export default function AdminPage() {
 
     let outcome: AdminDialogContent | null = null
     try {
-      const rows = downloadVersions.flatMap((version) => downloadQualities.flatMap((quality) => {
+      const allowedVersions = selectedDownloadTitle?.persianOriginal ? ['persian'] as DownloadVersion[] : standardDownloadVersions
+      const rows = allowedVersions.flatMap((version) => downloadQualities.flatMap((quality) => {
         const url = downloadDraft[version][quality].trim()
         return url ? [{ title_id: downloadTitleId, version, quality, url }] : []
       }))
@@ -925,7 +933,7 @@ export default function AdminPage() {
         let clearFailure: string | null = null
         for (const version of downloadVersions) {
           for (const quality of downloadQualities) {
-            if (downloadDraft[version][quality].trim()) continue
+            if (allowedVersions.includes(version) && downloadDraft[version][quality].trim()) continue
             const { error } = await supabase.from('title_download_links')
               .delete()
               .eq('title_id', downloadTitleId)
@@ -944,9 +952,11 @@ export default function AdminPage() {
           outcome = { variant: 'error', title: 'Save failed', message: clearFailure }
         } else {
           const nextVersions: Partial<Record<DownloadVersion, Partial<Record<DownloadQuality, string>>>> = {
-            subbed: Object.fromEntries(rows.filter((row) => row.version === 'subbed').map((row) => [row.quality, row.url])),
-            dubbed: Object.fromEntries(rows.filter((row) => row.version === 'dubbed').map((row) => [row.quality, row.url])),
+            subbed: {},
+            dubbed: {},
+            persian: {},
           }
+          for (const row of rows) nextVersions[row.version]![row.quality] = row.url
           setDownloadLinks((current) => ({ ...current, [downloadTitleId]: nextVersions }))
           outcome = { variant: 'success', title: 'Saved!', message: 'Download links updated.' }
         }
@@ -1340,7 +1350,7 @@ export default function AdminPage() {
             </div>
           </div>}
         </>}
-        {tab === 'downloads' && <section className="mt-7"><header className="mb-6"><h2 className="font-serif text-2xl text-[var(--text)]">{translateAdminText("Title download links")}</h2><p className="mt-2 max-w-xl text-sm leading-7 text-[var(--muted)]">{translateAdminText("Add download links for subtitled and dubbed versions.")}</p></header>{titles.length === 0 ? <div className="admin-panel"><p className="text-sm text-[var(--muted)]">{translateAdminText("Add a title to the catalogue first.")}</p></div> : <div className="admin-panel">
+        {tab === 'downloads' && <section className="mt-7"><header className="mb-6"><h2 className="font-serif text-2xl text-[var(--text)]">{translateAdminText("Title download links")}</h2><p className="mt-2 max-w-xl text-sm leading-7 text-[var(--muted)]">{selectedDownloadTitle?.persianOriginal ? translateAdminText("Add download links for the original Persian-language release.") : translateAdminText("Available download formats depend on the title type.")}</p></header>{titles.length === 0 ? <div className="admin-panel"><p className="text-sm text-[var(--muted)]">{translateAdminText("Add a title to the catalogue first.")}</p></div> : <div className="admin-panel">
           <div ref={downloadPickerRef} className="relative w-full">
             <label className="admin-label">{translateAdminText("Search or choose a title")}<div className="admin-search-wrap mt-2"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="admin-search-icon"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg><input type="text" role="combobox" aria-autocomplete="list" aria-expanded={downloadSearchOpen} aria-controls="download-title-results" value={downloadSearchOpen ? downloadSearch : (selectedDownloadTitle?.title ?? '')} onFocus={() => { setDownloadSearch(selectedDownloadTitle?.title ?? ''); setDownloadSearchOpen(true) }} onChange={(e) => { setDownloadSearch(e.target.value); setDownloadSearchOpen(true) }} onKeyDown={(e) => { if (e.key === 'Escape') { setDownloadSearchOpen(false); e.preventDefault() } else if (e.key === 'Enter' && downloadSearchOpen && filteredDownloadTitles.length > 0) { e.preventDefault(); setDownloadTitleId(filteredDownloadTitles[0].id); setDownloadSearch(''); setDownloadSearchOpen(false) } }} className={selectedDownloadTitle && !downloadSearchOpen ? "admin-field admin-search-field is-selected pr-14" : "admin-field admin-search-field pr-14"} placeholder={translateAdminText("Type to search, or open to browse all titles")} />{downloadSearchOpen && downloadSearch.length > 0 && <button type="button" aria-label={translateAdminText("Clear title search")} title={translateAdminText("Clear search")} onClick={() => setDownloadSearch('')} className="absolute right-2 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] shadow-sm transition hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 active:scale-95"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="h-5 w-5"><path d="m18 6-12 12M6 6l12 12" /></svg></button>}</div></label>
             {downloadSearchOpen && <div id="download-title-results" role="listbox" aria-label={translateAdminText("Matching titles")} className="absolute left-0 right-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 shadow-2xl">
@@ -1358,7 +1368,7 @@ export default function AdminPage() {
             </div>}
             {selectedDownloadTitle && <p className="mt-3 text-xs text-[var(--muted)]">{translateAdminText("Selected title:")} <span className="font-medium text-[var(--text)]">{selectedDownloadTitle.title} ({selectedDownloadTitle.year})</span> {translateAdminText("· Click the field to change it.")}</p>}
           </div>
-          {selectedDownloadTitle && <><div className="mt-6 grid gap-6 md:grid-cols-2">{downloadVersions.map((version) => <div key={version} className="rounded-xl border border-[var(--line)] p-4"><h3 className="font-serif text-xl text-[var(--text)]">{version === 'subbed' ? translateAdminText('Subtitled') : translateAdminText('Dubbed')}</h3><p className="mt-2 text-sm text-[var(--muted)]">{version === 'subbed' ? translateAdminText('Movie with Persian subtitles') : translateAdminText('Movie dubbed in Persian')}</p><div className="mt-4 space-y-3">{downloadQualities.map((quality) => <label key={quality} className="admin-label">{quality} {translateAdminText('download URL')}<input type="url" value={downloadDraft[version][quality]} onChange={(e) => setDownloadDraft((current) => ({ ...current, [version]: { ...current[version], [quality]: e.target.value } }))} className="admin-field" placeholder={translateAdminText("https://...")} /></label>)}</div></div>)}</div><div className="mt-6 flex flex-wrap items-center gap-3"><button disabled={savingDownloadLinks || !downloadTitleId} type="button" onClick={() => void saveDownloadLinks()} className="admin-primary">{savingDownloadLinks ? translateAdminText('Saving…') : translateAdminText('Save download links')}</button><span className="text-xs text-[var(--muted)]">{translateAdminText("Only non-empty links appear to visitors.")}</span></div></>}
+          {selectedDownloadTitle && <><div className={selectedDownloadTitle.persianOriginal ? "mt-6 grid gap-6" : "mt-6 grid gap-6 md:grid-cols-2"}>{(selectedDownloadTitle.persianOriginal ? ['persian'] as DownloadVersion[] : standardDownloadVersions).map((version) => <div key={version} className="rounded-xl border border-[var(--line)] p-4"><h3 className="font-serif text-xl text-[var(--text)]">{version === 'persian' ? translateAdminText('Persian original') : version === 'subbed' ? translateAdminText('Subtitled') : translateAdminText('Dubbed')}</h3><p className="mt-2 text-sm text-[var(--muted)]">{version === 'persian' ? translateAdminText('Original Persian-language release.') : version === 'subbed' ? translateAdminText('Movie with Persian subtitles') : translateAdminText('Movie dubbed in Persian')}</p><div className="mt-4 space-y-3">{downloadQualities.map((quality) => <label key={quality} className="admin-label">{quality} {translateAdminText('download URL')}<input type="url" value={downloadDraft[version][quality]} onChange={(e) => setDownloadDraft((current) => ({ ...current, [version]: { ...current[version], [quality]: e.target.value } }))} className="admin-field" placeholder={translateAdminText("https://...")} /></label>)}</div></div>)}</div><div className="mt-6 flex flex-wrap items-center gap-3"><button disabled={savingDownloadLinks || !downloadTitleId} type="button" onClick={() => void saveDownloadLinks()} className="admin-primary">{savingDownloadLinks ? translateAdminText('Saving…') : translateAdminText('Save download links')}</button><span className="text-xs text-[var(--muted)]">{translateAdminText("Only non-empty links appear to visitors.")}</span></div></>}
         </div>}</section>}
         {tab === 'subtitles' && <AiSubtitleAdmin titles={sortedTitles} />}
         {tab === 'people' && <section className="mt-7 space-y-6">
